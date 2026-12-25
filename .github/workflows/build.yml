@@ -1,0 +1,64 @@
+name: Build Android APK & iOS
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  test_and_android_apk:
+    name: Testes e APK Android
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Instalar dependências
+        working-directory: app
+        run: flutter pub get
+      - name: Análise estática e testes das regras
+        working-directory: app
+        run: |
+          flutter analyze
+          flutter test
+      - name: Compilar APK Release (Android)
+        working-directory: app
+        run: flutter build apk --release
+      - name: Publicar APK como artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: detetive-forense-android-apk
+          path: app/build/app/outputs/flutter-apk/app-release.apk
+
+  ios_build:
+    name: Build iOS (macOS / Xcode)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Instalar dependências
+        working-directory: app
+        run: flutter pub get
+      - name: Compilar iOS (sem assinatura)
+        working-directory: app
+        run: flutter build ios --release --no-codesign
+      - name: Empacotar Runner.app (.ipa não assinado)
+        working-directory: app/build/ios/iphoneos
+        run: |
+          mkdir -p Payload
+          cp -r Runner.app Payload/
+          zip -r DetetiveForense-iOS-unsigned.ipa Payload
+      - name: Publicar artefato iOS
+        uses: actions/upload-artifact@v4
+        with:
+          name: detetive-forense-ios
+          path: app/build/ios/iphoneos/DetetiveForense-iOS-unsigned.ipa
