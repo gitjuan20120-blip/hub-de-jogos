@@ -87,7 +87,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          VERSION=$(grep '^version:' app/pubspec.yaml | awk '{print $2}')
+          VERSION=$(grep '^version:' app/pubspec.yaml | awk '{print $2}' | tr -d '\r')
           TITLE="Hub de Jogos v${VERSION} — Android APK & iOS IPA"
           cat <<EOF > release_notes.md
           Download direto da versão mais recente do **Hub de Jogos** (Deception, Coup, UNO, Fishing e Flip 7), compilada automaticamente pelo GitHub Actions no commit \`${GITHUB_SHA::7}\`.

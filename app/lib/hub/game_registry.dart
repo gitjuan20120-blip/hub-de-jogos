@@ -9,6 +9,8 @@ import '../games/fishing/data/fishing_catalog.dart';
 import '../games/fishing/ui/screens/fishing_home_screen.dart';
 import '../games/flip7/data/flip7_catalog.dart';
 import '../games/flip7/ui/screens/flip7_home_screen.dart';
+import '../games/scout/data/scout_catalog.dart';
+import '../games/scout/ui/screens/scout_home_screen.dart';
 import '../games/uno/data/uno_catalog.dart';
 import '../games/uno/ui/screens/uno_home_screen.dart';
 
@@ -110,6 +112,16 @@ class GameRegistry {
       iconQuarterTurns: 0,
       accentColor: const Color(0xFFF5B700),
       screenBuilder: (_) => const Flip7HomeScreen(),
+    ),
+    HubGameEntry(
+      id: 'scout',
+      title: 'Scout',
+      subtitle: 'Mão fixa de cartas duplas, Show, Scout e Scout & Show',
+      playersLabel: '2 a 5 jogadores • Wi-Fi',
+      iconAssetPath: ScoutCatalog.hubIconPath,
+      iconQuarterTurns: 0,
+      accentColor: const Color(0xFFF97316),
+      screenBuilder: (_) => const ScoutHomeScreen(),
     ),
   ];
 }

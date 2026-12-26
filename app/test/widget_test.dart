@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   testWidgets(
-      'Hub de Jogos exibe Biblioteca com os 5 jogos (Deception, Coup, UNO, Fishing e Flip 7) e abre todos',
+      'Hub de Jogos exibe Biblioteca com os 6 jogos (Deception, Coup, UNO, Fishing, Flip 7 e Scout) e abre todos',
       (WidgetTester tester) async {
     await tester.pumpWidget(const MesaHubApp());
     await tester.pump();
@@ -16,7 +16,25 @@ void main() {
     expect(find.text('Detetive Forense'), findsNothing);
     expect(find.text('Coup'), findsOneWidget);
 
-    await tester.scrollUntilVisible(find.text('Flip 7'), 250);
+    await tester.scrollUntilVisible(find.text('Scout'), 250);
+    await tester.ensureVisible(find.text('Scout'));
+    await tester.pumpAndSettle();
+    expect(find.text('Scout'), findsOneWidget);
+
+    // Abre Scout e verifica o botão do Livro de Regras traduzido em Português
+    await tester.tap(find.text('Scout'));
+    await tester.pumpAndSettle();
+    expect(find.text('CRIAR SALA WI-FI'), findsOneWidget);
+    expect(find.text('LIVRO DE REGRAS EM PORTUGUÊS (PT-BR)'), findsOneWidget);
+    await tester.tap(find.text('LIVRO DE REGRAS EM PORTUGUÊS (PT-BR)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Regras do SCOUT (PT-BR)'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Voltar ao Hub'));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(find.text('Flip 7'), -250);
     await tester.ensureVisible(find.text('Flip 7'));
     await tester.pumpAndSettle();
     expect(find.text('Flip 7'), findsOneWidget);

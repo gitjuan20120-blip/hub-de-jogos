@@ -37,8 +37,11 @@ Os botões abaixo apontam sempre para a compilação mais recente publicada auto
 │   │   └── README_UNO.md
 │   ├── fishing/
 │   │   └── README_FISHING.txt
-│   └── flip7/
-│       ├── README_FLIP7.txt
+│   ├── flip7/
+│   │   ├── README_FLIP7.txt
+│   │   └── LIVRO_DE_REGRAS_PTBR.md
+│   └── scout/
+│       ├── README_SCOUT.txt
 │       └── LIVRO_DE_REGRAS_PTBR.md
 └── app/                               # Aplicativo Flutter (Hub + jogos modulares)
     ├── assets/
@@ -47,7 +50,8 @@ Os botões abaixo apontam sempre para a compilação mais recente publicada auto
     │   ├── games/coup/                # Assets originais do Coup (6 personagens, moedas, regras)
     │   ├── games/uno/                 # Assets originais do UNO (baralho completo e verso)
     │   ├── games/fishing/             # Assets originais do Fishing (100 cartas, Barco, Pescador, regras)
-    │   └── games/flip7/               # Assets originais do Flip 7 (94 cartas, verso e 11 páginas de regras)
+    │   ├── games/flip7/               # Assets originais do Flip 7 (94 cartas, verso e 11 páginas de regras)
+    │   └── games/scout/               # Assets originais do Scout (45 cartas duplas, fichas e 8 páginas de regras)
     └── lib/
         ├── core/                      # Rede Wi-Fi/LAN, Voz WebRTC sem retorno, Overlay estilo Discord, Baralhos
         ├── hub/                       # Biblioteca visual extensível de jogos
@@ -56,7 +60,8 @@ Os botões abaixo apontam sempre para a compilação mais recente publicada auto
             ├── coup/                  # Código completo e isolado do Coup
             ├── uno/                   # Código completo e isolado do UNO
             ├── fishing/               # Código completo e isolado do Fishing
-            └── flip7/                 # Código completo e isolado do Flip 7
+            ├── flip7/                 # Código completo e isolado do Flip 7
+            └── scout/                 # Código completo e isolado do Scout
 ```
 
 ## Jogos Disponíveis no Hub
@@ -86,6 +91,12 @@ Os botões abaixo apontam sempre para a compilação mais recente publicada auto
 - 3 ou mais jogadores via **Wi-Fi** (até 18 jogadores em 1 baralho oficial de **94 cartas**: 79 cartas de número `0` a `12`, 6 modificadores `+2/+4/+6/+8/+10/x2` e 9 cartas de ação `Freeze`, `Flip Three` e `Second Chance`).
 - **Forçar a sorte (Push-Your-Luck):** clique no baralho empilhado ao lado com animação de compra para virar cartas (`Hit`) ou pare (`Stay`) para garantir seus pontos; complete 7 números diferentes para ativar o bônus **Flip 7 (+15 pts)** e encerrar a rodada imediatamente!
 - **Livro de Regras Completo Traduzido para Português (PT-BR):** tradução fiel das 11 páginas oficiais do manual + visualização das páginas originais com zoom, acessível pela tela inicial, lobby e barra superior da partida.
+
+### 6. Scout (`games/scout`)
+- 2 a 5 jogadores via **Wi-Fi**, baralho oficial de **45 cartas de dupla face** (pares `1–10`, filtrado automaticamente: 36 cartas em 3J, 44 em 2J/4J e 45 em 5J), fichas oficiais de Scout, Pontuação e Marcador de 1º Jogador.
+- **Regra de Ouro da Mão Fixa:** proibição total de reordenar a mão durante a rodada; opção inicial de girar a mão inteira 180° antes de travar.
+- **Ações oficiais completas:** **Show** (validação estrita de adjacência, Sequência crescente/decrescente, Iguais e hierarquia de força), **Scout** (recrutar ponta esquerda/direita da mesa com rotação opcional 180°, escolha exata do espaço de inserção e animação de voo da carta), **Scout & Show** (1x por rodada) e **variante oficial para 2 jogadores** (22 cartas reservadas, 3 fichas de Scout, turno contínuo após Scout).
+- **Livro de Regras Traduzido (PT-BR):** tradução fiel das 8 páginas oficiais do manual com zoom + Bots opcionais no lobby.
 
 ## Recursos Compartilhados pelo Hub
 - **Conexão Wi-Fi local** sem servidor externo e sem coleta de dados.

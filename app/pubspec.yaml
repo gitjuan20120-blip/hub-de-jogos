@@ -1,7 +1,7 @@
 name: detetive_forense
-description: Hub de jogos de tabuleiro multiplayer via Wi-Fi/LAN (Deception, Coup, UNO, Fishing e Flip 7) com chat de voz integrado sem retorno e zoom nas cartas.
+description: Hub de jogos de tabuleiro multiplayer via Wi-Fi/LAN (Deception, Coup, UNO, Fishing, Flip 7 e Scout) com chat de voz integrado sem retorno e zoom nas cartas.
 publish_to: 'none'
-version: 2.6.0+9
+version: 2.7.0+10
 
 environment:
   sdk: ^3.10.0
@@ -33,3 +33,4 @@ flutter:
     - assets/games/uno/
     - assets/games/fishing/
     - assets/games/flip7/
+    - assets/games/scout/
