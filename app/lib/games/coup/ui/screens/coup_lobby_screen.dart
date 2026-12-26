@@ -206,11 +206,40 @@ class _CoupLobbyScreenState extends State<CoupLobbyScreen> {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
-                                        Text(
-                                          'Jogadores (${state.players.length}/${state.targetPlayerCount})',
-                                          style: const TextStyle(
-                                              fontSize: 15,
-                                              fontWeight: FontWeight.w800),
+                                        Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            Text(
+                                              'Jogadores (${state.players.length}/${state.targetPlayerCount})',
+                                              style: const TextStyle(
+                                                  fontSize: 15,
+                                                  fontWeight: FontWeight.w800),
+                                            ),
+                                            if (isHost &&
+                                                state.players.length <
+                                                    state.targetPlayerCount)
+                                              Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  TextButton.icon(
+                                                    onPressed: widget
+                                                        .controller.addBot,
+                                                    icon: const Icon(
+                                                        Icons
+                                                            .smart_toy_outlined,
+                                                        size: 16),
+                                                    label: const Text('+ Bot'),
+                                                  ),
+                                                  TextButton(
+                                                    onPressed: widget.controller
+                                                        .fillWithBots,
+                                                    child:
+                                                        const Text('Preencher'),
+                                                  ),
+                                                ],
+                                              ),
+                                          ],
                                         ),
                                         const Divider(color: NoirTheme.border),
                                         ...state.players.map((p) => ListTile(
@@ -222,7 +251,9 @@ class _CoupLobbyScreenState extends State<CoupLobbyScreen> {
                                                         .withValues(alpha: 0.25)
                                                     : NoirTheme.surfaceElevated,
                                                 child: Icon(
-                                                  Icons.person,
+                                                  p.isBot
+                                                      ? Icons.smart_toy_outlined
+                                                      : Icons.person,
                                                   color: p.isHost
                                                       ? NoirTheme.badgeGold
                                                       : NoirTheme.textPrimary,
@@ -237,7 +268,9 @@ class _CoupLobbyScreenState extends State<CoupLobbyScreen> {
                                               subtitle: Text(
                                                 p.isHost
                                                     ? 'Anfitrião da Corte'
-                                                    : 'Conectado',
+                                                    : (p.isBot
+                                                        ? 'Bot'
+                                                        : 'Conectado'),
                                                 style: const TextStyle(
                                                   fontSize: 11.5,
                                                   color:

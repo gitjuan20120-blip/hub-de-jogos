@@ -1,7 +1,7 @@
 name: detetive_forense
 description: Hub de jogos de tabuleiro multiplayer via Wi-Fi/LAN (Detetive Forense e Coup) com chat de voz integrado sem retorno e zoom nas cartas.
 publish_to: 'none'
-version: 2.0.0+3
+version: 2.1.0+4
 
 environment:
   sdk: ^3.10.0

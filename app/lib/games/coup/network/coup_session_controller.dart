@@ -21,6 +21,7 @@ class CoupSessionController extends ChangeNotifier implements VoiceSessionView {
 
   WebSocketChannel? _channel;
   StreamSubscription<dynamic>? _wsSub;
+  Timer? _localBotTimer;
 
   CoupState? _state;
   CoupState? _localAuthoritative;
@@ -156,6 +157,10 @@ class CoupSessionController extends ChangeNotifier implements VoiceSessionView {
       hostName: hostName,
     );
     _state = _localAuthoritative!.forPlayer(pid);
+    _localBotTimer = Timer.periodic(
+      const Duration(milliseconds: 1100),
+      (_) => _tickLocalBots(),
+    );
     await voice.initialize(selfId: pid, signalSender: (_) {});
 
     _isConnecting = false;
@@ -295,31 +300,144 @@ class CoupSessionController extends ChangeNotifier implements VoiceSessionView {
     } catch (_) {}
   }
 
+  void _tickLocalBots() {
+    if (!_isLocalFallback || _localAuthoritative == null || _selfId == null) {
+      return;
+    }
+    final next = _localEngine.stepBotIfNeeded(_localAuthoritative!);
+    if (next != null) {
+      _localAuthoritative = next;
+      _state = _localAuthoritative!.forPlayer(_selfId!);
+      notifyListeners();
+    }
+  }
+
   void _handleLocalAction(Map<String, dynamic> payload) {
     if (_localAuthoritative == null || _selfId == null) return;
     final pid = _selfId!;
     final type = payload['type'] as String? ?? '';
     CoupEngineResult res = CoupEngineResult(_localAuthoritative!);
 
-    if (type == 'update_settings') {
-      res = _localEngine.updateSettings(
-        _localAuthoritative!,
-        targetPlayerCount: (payload['targetPlayerCount'] as num?)?.toInt(),
-        deckMode: payload['deckMode'] != null
-            ? CoupDeckMode.values.firstWhere(
-                (m) => m.name == payload['deckMode'],
-                orElse: () => _localAuthoritative!.deckMode,
-              )
-            : null,
-      );
-    } else if (type == 'toggle_mute') {
-      res = _localEngine.toggleMute(
-        _localAuthoritative!,
-        pid,
-        payload['isMuted'] as bool? ?? false,
-      );
-    } else if (type == 'start_game') {
-      res = _localEngine.startGame(_localAuthoritative!);
+    switch (type) {
+      case 'update_settings':
+        res = _localEngine.updateSettings(
+          _localAuthoritative!,
+          targetPlayerCount: (payload['targetPlayerCount'] as num?)?.toInt(),
+          deckMode: payload['deckMode'] != null
+              ? CoupDeckMode.values.firstWhere(
+                  (m) => m.name == payload['deckMode'],
+                  orElse: () => _localAuthoritative!.deckMode,
+                )
+              : null,
+        );
+        break;
+      case 'add_bot':
+        final n = _localAuthoritative!.players.length + 1;
+        res = _localEngine.addPlayer(
+          _localAuthoritative!,
+          playerId: 'cbot_${DateTime.now().microsecondsSinceEpoch}_$n',
+          name: 'Nobre Bot $n',
+          isBot: true,
+        );
+        break;
+      case 'fill_bots':
+        var cur = _localAuthoritative!;
+        while (cur.players.length < cur.targetPlayerCount) {
+          final n = cur.players.length + 1;
+          final r = _localEngine.addPlayer(
+            cur,
+            playerId: 'cbot_${DateTime.now().microsecondsSinceEpoch}_$n',
+            name: 'Nobre Bot $n',
+            isBot: true,
+          );
+          if (!r.isOk) break;
+          cur = r.state;
+        }
+        res = CoupEngineResult(cur);
+        break;
+      case 'remove_player':
+        res = _localEngine.removePlayer(
+          _localAuthoritative!,
+          payload['targetId'] as String,
+        );
+        break;
+      case 'toggle_mute':
+        res = _localEngine.toggleMute(
+          _localAuthoritative!,
+          pid,
+          payload['isMuted'] as bool? ?? false,
+        );
+        break;
+      case 'start_game':
+        res = _localEngine.startGame(_localAuthoritative!);
+        break;
+      case 'reset_to_lobby':
+        res = CoupEngineResult(_localEngine.resetToLobby(_localAuthoritative!));
+        break;
+      case 'declare_action':
+        final action = CoupActionType.values.firstWhere(
+          (a) => a.name == payload['action'],
+          orElse: () => CoupActionType.income,
+        );
+        final guessed = payload['guessedCharacter'] != null
+            ? CoupCharacterX.fromId(payload['guessedCharacter'] as String)
+            : null;
+        res = _localEngine.declareAction(
+          _localAuthoritative!,
+          playerId: pid,
+          action: action,
+          targetPlayerId: payload['targetPlayerId'] as String?,
+          guessedCharacter: guessed,
+        );
+        break;
+      case 'pass_action':
+        res = _localEngine.passOnAction(_localAuthoritative!, pid);
+        break;
+      case 'challenge_action':
+        res = _localEngine.challengeAction(_localAuthoritative!, pid);
+        break;
+      case 'block_action':
+        res = _localEngine.blockAction(
+          _localAuthoritative!,
+          blockerId: pid,
+          character: CoupCharacterX.fromId(payload['character'] as String),
+        );
+        break;
+      case 'pass_block':
+        res = _localEngine.passOnBlock(_localAuthoritative!, pid);
+        break;
+      case 'challenge_block':
+        res = _localEngine.challengeBlock(_localAuthoritative!, pid);
+        break;
+      case 'choose_influence_loss':
+        res = _localEngine.chooseInfluenceToLose(
+          _localAuthoritative!,
+          playerId: pid,
+          cardId: payload['cardId'] as String,
+        );
+        break;
+      case 'confirm_exchange':
+        res = _localEngine.confirmExchangeReturn(
+          _localAuthoritative!,
+          playerId: pid,
+          returnCardIds:
+              (payload['returnCardIds'] as List<dynamic>).cast<String>(),
+        );
+        break;
+      case 'examine_target_pick':
+        res = _localEngine.targetChooseCardToExamine(
+          _localAuthoritative!,
+          playerId: pid,
+          cardId: payload['cardId'] as String,
+        );
+        break;
+      case 'examine_decide':
+        res = _localEngine.inquisitorDecideExamine(
+          _localAuthoritative!,
+          playerId: pid,
+          forceSwap: payload['forceSwap'] as bool? ?? false,
+        );
+        break;
     }
 
     if (!res.isOk) {
@@ -328,6 +446,7 @@ class CoupSessionController extends ChangeNotifier implements VoiceSessionView {
       return;
     }
     _localAuthoritative = res.state;
+    _errorMessage = null;
     _state = _localAuthoritative!.forPlayer(pid);
     notifyListeners();
   }
@@ -346,6 +465,10 @@ class CoupSessionController extends ChangeNotifier implements VoiceSessionView {
         if (targetPlayerCount != null) 'targetPlayerCount': targetPlayerCount,
         if (deckMode != null) 'deckMode': deckMode.name,
       });
+
+  void addBot() => _sendRaw({'type': 'add_bot'});
+
+  void fillWithBots() => _sendRaw({'type': 'fill_bots'});
 
   void removePlayer(String targetId) =>
       _sendRaw({'type': 'remove_player', 'targetId': targetId});
@@ -398,6 +521,8 @@ class CoupSessionController extends ChangeNotifier implements VoiceSessionView {
       });
 
   Future<void> leaveSession({bool notify = true}) async {
+    _localBotTimer?.cancel();
+    _localBotTimer = null;
     await _wsSub?.cancel();
     _wsSub = null;
     try {

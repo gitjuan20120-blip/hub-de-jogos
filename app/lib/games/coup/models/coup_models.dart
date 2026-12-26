@@ -274,6 +274,7 @@ class CoupPlayer {
   final String id;
   final String name;
   final bool isHost;
+  final bool isBot;
   final bool isConnected;
   final bool isMuted;
   final int coins;
@@ -283,6 +284,7 @@ class CoupPlayer {
     required this.id,
     required this.name,
     this.isHost = false,
+    this.isBot = false,
     this.isConnected = true,
     this.isMuted = false,
     this.coins = 2,
@@ -296,6 +298,7 @@ class CoupPlayer {
     String? id,
     String? name,
     bool? isHost,
+    bool? isBot,
     bool? isConnected,
     bool? isMuted,
     int? coins,
@@ -305,6 +308,7 @@ class CoupPlayer {
       id: id ?? this.id,
       name: name ?? this.name,
       isHost: isHost ?? this.isHost,
+      isBot: isBot ?? this.isBot,
       isConnected: isConnected ?? this.isConnected,
       isMuted: isMuted ?? this.isMuted,
       coins: coins ?? this.coins,
@@ -316,6 +320,7 @@ class CoupPlayer {
         'id': id,
         'name': name,
         'isHost': isHost,
+        'isBot': isBot,
         'isConnected': isConnected,
         'isMuted': isMuted,
         'coins': coins,
@@ -326,6 +331,7 @@ class CoupPlayer {
         id: json['id'] as String,
         name: json['name'] as String,
         isHost: json['isHost'] as bool? ?? false,
+        isBot: json['isBot'] as bool? ?? false,
         isConnected: json['isConnected'] as bool? ?? true,
         isMuted: json['isMuted'] as bool? ?? false,
         coins: (json['coins'] as num?)?.toInt() ?? 0,

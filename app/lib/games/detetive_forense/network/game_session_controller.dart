@@ -380,9 +380,24 @@ class GameSessionController extends ChangeNotifier implements VoiceSessionView {
         res = _localDemoEngine.addPlayer(
           _localAuthoritativeState!,
           playerId: 'bot_${DateTime.now().microsecondsSinceEpoch}_$n',
-          name: 'Detetive $n (Bot)',
+          name: 'Detetive Bot $n',
           isBot: true,
         );
+        break;
+      case 'fill_bots':
+        var cur = _localAuthoritativeState!;
+        while (cur.players.length < cur.targetPlayerCount) {
+          final n = cur.players.length + 1;
+          final r = _localDemoEngine.addPlayer(
+            cur,
+            playerId: 'bot_${DateTime.now().microsecondsSinceEpoch}_$n',
+            name: 'Detetive Bot $n',
+            isBot: true,
+          );
+          if (!r.isOk) break;
+          cur = r.state;
+        }
+        res = EngineResult(cur);
         break;
       case 'remove_player':
         res = _localDemoEngine.removePlayer(
@@ -572,6 +587,8 @@ class GameSessionController extends ChangeNotifier implements VoiceSessionView {
       _sendRaw({'type': 'update_target_count', 'count': count});
 
   void addBot() => _sendRaw({'type': 'add_bot'});
+
+  void fillWithBots() => _sendRaw({'type': 'fill_bots'});
 
   void removePlayer(String targetId) =>
       _sendRaw({'type': 'remove_player', 'targetId': targetId});

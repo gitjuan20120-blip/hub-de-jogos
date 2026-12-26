@@ -209,6 +209,27 @@ class _LobbyScreenState extends State<LobbyScreen> {
                                             fontWeight: FontWeight.w800,
                                           ),
                                         ),
+                                        if (isHost &&
+                                            state.players.length <
+                                                state.targetPlayerCount)
+                                          Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              TextButton.icon(
+                                                onPressed:
+                                                    widget.controller.addBot,
+                                                icon: const Icon(
+                                                    Icons.smart_toy_outlined,
+                                                    size: 16),
+                                                label: const Text('+ Bot'),
+                                              ),
+                                              TextButton(
+                                                onPressed: widget
+                                                    .controller.fillWithBots,
+                                                child: const Text('Preencher'),
+                                              ),
+                                            ],
+                                          ),
                                       ],
                                     ),
                                     if (isHost) ...[
@@ -261,7 +282,9 @@ class _LobbyScreenState extends State<LobbyScreen> {
                                                     .withValues(alpha: 0.25)
                                                 : NoirTheme.surfaceElevated,
                                             child: Icon(
-                                              Icons.person,
+                                              p.isBot
+                                                  ? Icons.smart_toy_outlined
+                                                  : Icons.person,
                                               color: p.isHost
                                                   ? NoirTheme.badgeGold
                                                   : NoirTheme.textPrimary,
@@ -276,7 +299,9 @@ class _LobbyScreenState extends State<LobbyScreen> {
                                           subtitle: Text(
                                             p.isHost
                                                 ? 'Anfitrião da Sala'
-                                                : 'Conectado',
+                                                : (p.isBot
+                                                    ? 'Bot'
+                                                    : 'Conectado'),
                                             style: const TextStyle(
                                               fontSize: 11.5,
                                               color: NoirTheme.textSecondary,

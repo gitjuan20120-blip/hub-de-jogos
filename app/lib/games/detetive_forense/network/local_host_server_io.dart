@@ -336,6 +336,23 @@ class _IoLocalHostServer implements LocalHostServer {
           );
         }
         break;
+      case 'fill_bots':
+        if (_state!.playerById(playerId)?.isHost == true) {
+          var cur = _state!;
+          while (cur.players.length < cur.targetPlayerCount) {
+            final botNum = cur.players.length + 1;
+            final r = _engine.addPlayer(
+              cur,
+              playerId: 'bot_${DateTime.now().microsecondsSinceEpoch}_$botNum',
+              name: 'Detetive Bot $botNum',
+              isBot: true,
+            );
+            if (!r.isOk) break;
+            cur = r.state;
+          }
+          res = EngineResult(cur);
+        }
+        break;
       case 'remove_player':
         if (_state!.playerById(playerId)?.isHost == true) {
           res = _engine.removePlayer(_state!, payload['targetId'] as String);

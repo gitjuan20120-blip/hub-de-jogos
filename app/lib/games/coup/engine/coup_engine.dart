@@ -61,6 +61,7 @@ class CoupEngine {
     CoupState state, {
     required String playerId,
     required String name,
+    bool isBot = false,
   }) {
     if (state.phase != CoupPhase.lobby) {
       return CoupEngineResult(state, error: 'A partida já está em andamento.');
@@ -78,7 +79,7 @@ class CoupEngine {
     return CoupEngineResult(state.copyWith(
       players: [
         ...state.players,
-        CoupPlayer(id: playerId, name: clean),
+        CoupPlayer(id: playerId, name: clean, isBot: isBot),
       ],
       logs: _appendLog(state.logs, '$clean entrou na Corte.'),
     ));
@@ -1084,6 +1085,237 @@ class CoupEngine {
           .map((p) => p.id == updated.id ? updated : p)
           .toList(),
     );
+  }
+
+  /// Avança um passo automático quando o jogador pendente da fase atual for um Bot.
+  /// Retorna `null` se nenhum bot tiver ação pendente.
+  CoupState? stepBotIfNeeded(CoupState state) {
+    switch (state.phase) {
+      case CoupPhase.lobby:
+      case CoupPhase.gameOver:
+        return null;
+
+      case CoupPhase.awaitingAction:
+        final actor = state.currentTurnPlayer;
+        if (actor == null || !actor.isBot || !actor.isAlive) return null;
+        return _botTakeAction(state, actor);
+
+      case CoupPhase.awaitingActionResponse:
+        final pending = state.pendingAction;
+        if (pending == null) return null;
+        final waitingBots = state.alivePlayers.where((p) =>
+            p.isBot &&
+            p.id != pending.actorId &&
+            !pending.passedPlayerIds.contains(p.id));
+        if (waitingBots.isEmpty) return null;
+        return _botRespondToAction(state, waitingBots.first, pending);
+
+      case CoupPhase.awaitingBlockResponse:
+        final pending = state.pendingAction;
+        if (pending == null) return null;
+        final waitingBots = state.alivePlayers.where((p) =>
+            p.isBot &&
+            p.id != pending.blockerId &&
+            !pending.blockPassedPlayerIds.contains(p.id));
+        if (waitingBots.isEmpty) return null;
+        final bot = waitingBots.first;
+        // 15% de chance de contestar o bloqueio, senão aceita.
+        if (_rng.nextDouble() < 0.15) {
+          return challengeBlock(state, bot.id).state;
+        }
+        return passOnBlock(state, bot.id).state;
+
+      case CoupPhase.awaitingInfluenceLoss:
+        final pending = state.pendingAction;
+        if (pending == null) return null;
+        final victim = state.playerById(pending.influenceLossPlayerId);
+        if (victim == null || !victim.isBot) return null;
+        final aliveCards = victim.cards.where((c) => !c.isRevealed).toList();
+        if (aliveCards.isEmpty) return null;
+        final pick = aliveCards[_rng.nextInt(aliveCards.length)];
+        return chooseInfluenceToLose(state,
+                playerId: victim.id, cardId: pick.id)
+            .state;
+
+      case CoupPhase.awaitingExchange:
+        final pending = state.pendingAction;
+        if (pending == null) return null;
+        final actor = state.playerById(pending.actorId);
+        if (actor == null || !actor.isBot) return null;
+        final pool = [...pending.exchangePoolCards]..shuffle(_rng);
+        final toReturn =
+            pool.take(pending.exchangeReturnCount).map((c) => c.id).toList();
+        return confirmExchangeReturn(state,
+                playerId: actor.id, returnCardIds: toReturn)
+            .state;
+
+      case CoupPhase.awaitingExamineTargetPick:
+        final pending = state.pendingAction;
+        if (pending == null) return null;
+        final target = state.playerById(pending.targetId);
+        if (target == null || !target.isBot) return null;
+        final aliveCards = target.cards.where((c) => !c.isRevealed).toList();
+        if (aliveCards.isEmpty) return null;
+        final pick = aliveCards[_rng.nextInt(aliveCards.length)];
+        return targetChooseCardToExamine(state,
+                playerId: target.id, cardId: pick.id)
+            .state;
+
+      case CoupPhase.awaitingExamineDecision:
+        final pending = state.pendingAction;
+        if (pending == null) return null;
+        final actor = state.playerById(pending.actorId);
+        if (actor == null || !actor.isBot) return null;
+        final c = pending.examinedCardCharacter;
+        final forceSwap = c == CoupCharacter.duque ||
+            c == CoupCharacter.assassino ||
+            c == CoupCharacter.capitao;
+        return inquisitorDecideExamine(state,
+                playerId: actor.id, forceSwap: forceSwap)
+            .state;
+    }
+  }
+
+  CoupState _botTakeAction(CoupState state, CoupPlayer bot) {
+    final targets =
+        state.alivePlayers.where((p) => p.id != bot.id).toList();
+    if (targets.isEmpty) return state;
+
+    final aliveChars = bot.cards
+        .where((c) => !c.isRevealed && c.character != null)
+        .map((c) => c.character!)
+        .toSet();
+    final activeDeckChars = state.deckMode.activeCharacters;
+
+    // 1) Obrigatório com 10+ moedas ou opção com 7+ moedas -> Golpe de Estado customizado!
+    if (bot.coins >= mandatoryCoupCoins ||
+        (bot.coins >= coupCost && _rng.nextDouble() < 0.7)) {
+      final target = targets[_rng.nextInt(targets.length)];
+      final guess = activeDeckChars[_rng.nextInt(activeDeckChars.length)];
+      return declareAction(
+        state,
+        playerId: bot.id,
+        action: CoupActionType.coup,
+        targetPlayerId: target.id,
+        guessedCharacter: guess,
+      ).state;
+    }
+
+    // 2) Assassinar se tiver 3+ moedas e (tem Assassino ou pequeno blefe)
+    if (bot.coins >= assassinateCost &&
+        activeDeckChars.contains(CoupCharacter.assassino) &&
+        (aliveChars.contains(CoupCharacter.assassino) ||
+            _rng.nextDouble() < 0.18)) {
+      final target = targets[_rng.nextInt(targets.length)];
+      return declareAction(
+        state,
+        playerId: bot.id,
+        action: CoupActionType.assassinate,
+        targetPlayerId: target.id,
+      ).state;
+    }
+
+    // 3) Duque (Taxas +3)
+    if (activeDeckChars.contains(CoupCharacter.duque) &&
+        (aliveChars.contains(CoupCharacter.duque) ||
+            _rng.nextDouble() < 0.22)) {
+      return declareAction(state, playerId: bot.id, action: CoupActionType.tax)
+          .state;
+    }
+
+    // 4) Capitão (Extorquir) se houver alvo com moedas
+    final richTargets = targets.where((p) => p.coins > 0).toList();
+    if (richTargets.isNotEmpty &&
+        activeDeckChars.contains(CoupCharacter.capitao) &&
+        (aliveChars.contains(CoupCharacter.capitao) ||
+            _rng.nextDouble() < 0.2)) {
+      final target = richTargets[_rng.nextInt(richTargets.length)];
+      return declareAction(
+        state,
+        playerId: bot.id,
+        action: CoupActionType.steal,
+        targetPlayerId: target.id,
+      ).state;
+    }
+
+    // 5) Inquisidor (Investigar ou Trocar)
+    if (activeDeckChars.contains(CoupCharacter.inquisidor) &&
+        aliveChars.contains(CoupCharacter.inquisidor) &&
+        _rng.nextDouble() < 0.45) {
+      if (_rng.nextBool()) {
+        final target = targets[_rng.nextInt(targets.length)];
+        return declareAction(
+          state,
+          playerId: bot.id,
+          action: CoupActionType.examineInquisitor,
+          targetPlayerId: target.id,
+        ).state;
+      }
+      return declareAction(
+        state,
+        playerId: bot.id,
+        action: CoupActionType.exchangeInquisitor,
+      ).state;
+    }
+
+    // 6) Embaixador (Trocar 2)
+    if (activeDeckChars.contains(CoupCharacter.embaixador) &&
+        aliveChars.contains(CoupCharacter.embaixador) &&
+        _rng.nextDouble() < 0.35) {
+      return declareAction(
+        state,
+        playerId: bot.id,
+        action: CoupActionType.exchangeAmbassador,
+      ).state;
+    }
+
+    // 7) Ajuda Externa (+2) ou Renda (+1)
+    final action =
+        _rng.nextBool() ? CoupActionType.foreignAid : CoupActionType.income;
+    return declareAction(state, playerId: bot.id, action: action).state;
+  }
+
+  CoupState _botRespondToAction(
+    CoupState state,
+    CoupPlayer bot,
+    CoupPendingAction pending,
+  ) {
+    final aliveChars = bot.cards
+        .where((c) => !c.isRevealed && c.character != null)
+        .map((c) => c.character!)
+        .toSet();
+    final blockers = pending.type.validBlockers(state.deckMode);
+
+    // Se pode bloquear e possui o personagem bloqueador real, bloqueia!
+    final canBlock = pending.type.isBlockable &&
+        (pending.type == CoupActionType.foreignAid ||
+            bot.id == pending.targetId);
+    if (canBlock) {
+      for (final b in blockers) {
+        if (aliveChars.contains(b)) {
+          // Bloqueia sempre ataques contra si, e 50% das vezes Ajuda Externa com Duque
+          if (pending.type != CoupActionType.foreignAid || _rng.nextBool()) {
+            return blockAction(state, blockerId: bot.id, character: b).state;
+          }
+        }
+      }
+      // Se é alvo de Assassinar e só tem 1 carta, blefa Condessa às vezes para tentar sobreviver!
+      if (pending.type == CoupActionType.assassinate &&
+          bot.aliveInfluenceCount == 1 &&
+          blockers.contains(CoupCharacter.condessa) &&
+          _rng.nextDouble() < 0.45) {
+        return blockAction(state,
+                blockerId: bot.id, character: CoupCharacter.condessa)
+            .state;
+      }
+    }
+
+    // Pequena chance (14%) de contestar ações de personagem
+    if (pending.type.isChallengeable && _rng.nextDouble() < 0.14) {
+      return challengeAction(state, bot.id).state;
+    }
+
+    return passOnAction(state, bot.id).state;
   }
 
   CoupLogEntry _log(String text) => CoupLogEntry(

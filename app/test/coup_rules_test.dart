@@ -381,5 +381,42 @@ void main() {
       }
       await server.stop();
     });
+
+    test('Bots jogam uma partida completa de Coup até haver um vencedor', () {
+      final engine = CoupEngine(random: Random(77));
+      var state = engine.createLobby(
+        roomCode: 'BOTS',
+        roomName: 'Corte Bots',
+        hostIp: '127.0.0.1',
+        hostPort: 4547,
+        connectionType: NetworkConnectionType.wifi,
+        targetPlayerCount: 4,
+        deckMode: CoupDeckMode.allSix,
+        hostId: 'b1',
+        hostName: 'Bot 1',
+      );
+      state = state.copyWith(
+        players: [state.players.first.copyWith(isBot: true)],
+      );
+      for (int i = 2; i <= 4; i++) {
+        state = engine
+            .addPlayer(state, playerId: 'b$i', name: 'Bot $i', isBot: true)
+            .state;
+      }
+      state = engine.startGame(state).state;
+
+      int steps = 0;
+      while (state.phase != CoupPhase.gameOver && steps < 400) {
+        final next = engine.stepBotIfNeeded(state);
+        expect(next, isNotNull,
+            reason: 'Bot travou na fase ${state.phase} no passo $steps');
+        state = next!;
+        steps++;
+      }
+
+      expect(state.phase, CoupPhase.gameOver);
+      expect(state.winnerId, isNotNull);
+      expect(state.lastWinnerId, state.winnerId);
+    });
   });
 }

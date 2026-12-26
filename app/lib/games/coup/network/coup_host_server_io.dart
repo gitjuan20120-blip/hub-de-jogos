@@ -19,6 +19,7 @@ class _IoCoupHostServer implements CoupHostServer {
   HttpServer? _httpServer;
   RawDatagramSocket? _udpSocket;
   Timer? _beaconTimer;
+  Timer? _botTimer;
 
   CoupState? _state;
 
@@ -73,6 +74,11 @@ class _IoCoupHostServer implements CoupHostServer {
 
     server.listen(_handleHttpRequest);
     await _startUdpBeacon();
+
+    _botTimer = Timer.periodic(
+      const Duration(milliseconds: 1100),
+      (_) => _tickBots(),
+    );
 
     return StartedCoupHostInfo(
       roomCode: roomCode,
@@ -323,6 +329,34 @@ class _IoCoupHostServer implements CoupHostServer {
           );
         }
         break;
+      case 'add_bot':
+        if (_state!.playerById(playerId)?.isHost == true) {
+          final n = _state!.players.length + 1;
+          res = _engine.addPlayer(
+            _state!,
+            playerId: 'cbot_${DateTime.now().microsecondsSinceEpoch}_$n',
+            name: 'Nobre Bot $n',
+            isBot: true,
+          );
+        }
+        break;
+      case 'fill_bots':
+        if (_state!.playerById(playerId)?.isHost == true) {
+          var cur = _state!;
+          while (cur.players.length < cur.targetPlayerCount) {
+            final n = cur.players.length + 1;
+            final r = _engine.addPlayer(
+              cur,
+              playerId: 'cbot_${DateTime.now().microsecondsSinceEpoch}_$n',
+              name: 'Nobre Bot $n',
+              isBot: true,
+            );
+            if (!r.isOk) break;
+            cur = r.state;
+          }
+          res = CoupEngineResult(cur);
+        }
+        break;
       case 'remove_player':
         if (_state!.playerById(playerId)?.isHost == true) {
           res = _engine.removePlayer(_state!, payload['targetId'] as String);
@@ -426,6 +460,15 @@ class _IoCoupHostServer implements CoupHostServer {
     _broadcastState();
   }
 
+  void _tickBots() {
+    if (_state == null) return;
+    final stepped = _engine.stepBotIfNeeded(_state!);
+    if (stepped != null) {
+      _state = stepped;
+      _broadcastState();
+    }
+  }
+
   void _broadcastVoiceLevels() {
     final msg = jsonEncode({
       'type': 'voice_levels',
@@ -453,6 +496,8 @@ class _IoCoupHostServer implements CoupHostServer {
 
   @override
   Future<void> stop() async {
+    _botTimer?.cancel();
+    _botTimer = null;
     _beaconTimer?.cancel();
     _beaconTimer = null;
     _udpSocket?.close();
