@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:detetive_forense/models/game_models.dart';
-import 'package:detetive_forense/network/local_host_server.dart';
+import 'package:detetive_forense/games/detetive_forense/models/game_models.dart';
+import 'package:detetive_forense/games/detetive_forense/network/local_host_server.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

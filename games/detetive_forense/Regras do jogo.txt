@@ -1,0 +1,63 @@
+Regras de jogo
+
+
+1 - JOGADORES
+1.1	Máximo de jogadores 12, mínimo 4.
+1.2	Cada jogador recebe uma carta de jogador no início da rodada.
+
+2 - DISTRIBUIÇÃO DE CARTAS DE JOGADOR
+2.1	Para 4 jogadores, haverá 1 carta de cientista forense, 1 carta de assassino e 2 cartas de investigador.
+2.2	para 5 jogadores, haverá 1 carta de cientista forense, 1 carta de assassino, 1 carta de cumplice, 1 carta de testemunha e 1 cartas de investigador.
+2.3	Para 6 jogadores, haverá 1 carta de cientista forense, 1 carta de assassino, 1 carta de cumplice, 1 carta de testemunha e 2 cartas de investigador. 
+2.4	Para 7 jogadores, haverá 1 carta de cientista forense, 1 carta de assassino, 1 carta de cumplice, 1 carta de testemunha e 3 cartas de investigador. 
+2.5	Para 8 jogadores, haverá 1 carta de cientista forense, 1 carta de assassino, 1 carta de cumplice, 1 carta de testemunha e 4 cartas de investigador. 
+2.6	Para 9 jogadores, haverá 1 carta de cientista forense, 1 carta de assassino, 1 carta de cumplice, 1 carta de testemunha e 5 cartas de investigador. 
+2.7	Para 10 jogadores, haverá 1 carta de cientista forense, 1 carta de assassino, 1 carta de cumplice, 1 carta de testemunha e 6 cartas de investigador. 
+2.8	Para 11 jogadores, haverá 1 carta de cientista forense, 1 carta de assassino, 1 carta de cumplice, 1 carta de testemunha e 7 cartas de investigador. 
+2.9	Para 12 jogadores, haverá 1 carta de cientista forense, 1 carta de assassino, 1 carta de cumplice, 1 carta de testemunha e 8 cartas de investigador. 
+
+
+3 - PREPARAÇÃO PARA O CENÁRIO
+3.1	Após a distribuição de cartas o cientista forense vira sua carta e se identifica, em seguida os jogadores que não são o cientista forense recebem 4 cartas de arma do crime e 4 cartas de pista do crime, essas cartas todos os jogadores devem conseguir visualizar.
+3.2	Após os jogadores terem suas cartas na sua frente, o cientista forense pede para todos fecharem os olhos, em seguida, ele pede apenas para o assassino e o cumplice caso ele esteja em jogo abrirem os olhos. O cientista forense vai pedir para o assassina escolher entre as suas cartas uma arma do crime e uma pista do crime, o cumplice pode ajudar indicando qual ele acha que pode ser uma boa escolha.
+3.3	Após a escolha das cartas do assassino, o cientista pede para eles fecharem os olhos e depois pede para a testemunha, caso esteja em jogo abrir seus olhos. O cientista deve apontar para o assassino e para o cumplice, porém, ele não pode dizer quem é o assassino e quem é o cumplice, apenas mostrar os dois jogadores.
+3.4	Depois que a testemunha souber quem é o cumplice e o assassino o cientista pede para ela fechar os olhos e depois pede para todos abrirem os olhos.
+
+4 - JOGABILIDADE DO CIENTISTA
+
+4.1	Depois que todos estiverem com os olhos abertos o cientista irá retirar 4 cartas do baralho de pistas do cientista, sendo elas a carta de causa de morte e as 4 cartas de local do crime e 2 cartas de pista.
+4.2	Com base na análise do cientista ele ira escolher qual a melhor causa de morte se adequa melhor a carta que o assassino escolheu, e depois irá escolher uma entre as 4 cartas de locais de crime e ira escolher qual o melhor local de crime.(O cientista faz as marcações com a bala, disponível na pasta itens de jogador).
+4.3	Uma carta de evento nunca deve ser retirada na primeira rodada.
+4.4	Após o fim da primeira rodada, o cientista puxa uma carta de pista e também escolhe qual a melhor opção com base na sua decisão, o jogo possui 3 rodadas, portanto, no final deve haver 6 cartas de pistas que o cientista puxou mostrada para os jogadores, a não ser que uma carta de evento mude alguma coisa durante o jogo.
+
+5 JOGABILIDADE DOS INVESTIGADORES
+
+5.1	Os investigadores devem descobrir qual a arma do crime e pista do crime deixada pelo assassino no local do crime, para isso, ele vão seguir as dicas dadas pelo cientista forense com as cartas de pista do crime do crime, cada investigador possui um distintivo que pode funciona como um palpite para que ele consiga usar a qualquer momento durante o jogo, caso o ultimo jogador no final da terceira rodada passe a sua vez e você ainda não tenha usado seu distintivo, você perde a sua chance de usa-lo.
+
+6 JOGABILIDADE DA TESTEMUNHA	
+
+6.1	A testemunha é um investigador que sabe quem é o assassino e o cumplice, seu papel é ajudar os outros investigadores com suas informações, porém ela não pode se expor para os assassinos, caso eles descubram quem é, eles vencem o jogo.
+
+7 JOGABILIDADE DO ASSASSINO E DO CUMPLICE
+
+7.1	O assassino e o cumplice se passam por um investigador, também recebem um distintivo, e seu objetivo é enganar os outros jogadores confundindo eles com as pistas que o cientista da, no final, eles precisam fazer com que os investigadores não consigam descobrir qual a arma e pista do crime foram utilizadas, caso sejam descobertos, eles precisam apontar quem eles acham que é a testemunha, caso ela esteja em jogo.
+
+8 RODADAS
+
+8.1	Depois que o cientista ter escolhido as cartas e colocado na mesa, a rodada começa com o primeiro a esquerda do cientista, ele ira fazer uma pequena investigação com base nas dicas que o cientista deu e dizer quem ele acha que é o assassino qual arma pista do crime ele utilizou, a rodada acaba quando todos falam.
+8.2	Após todos falarem o cientista puxa uma carta de pista aleatória e lê para os investigadores, ele escolhe qual a melhor opção e coloca na mesa, e assim começa a próxima rodada.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

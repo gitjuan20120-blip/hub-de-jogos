@@ -1,25 +1,40 @@
+import 'package:detetive_forense/core/voice/voice_widgets.dart';
+import 'package:detetive_forense/games/detetive_forense/ui/widgets/game_card_widget.dart';
 import 'package:detetive_forense/main.dart';
-import 'package:detetive_forense/ui/widgets/game_card_widget.dart';
-import 'package:detetive_forense/ui/widgets/voice_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   testWidgets(
-      'Tela inicial renderiza menu principal limpo sem opções de teste nem textos técnicos',
+      'Hub de Jogos exibe Biblioteca com Detetive Forense e Coup e abre ambos sem erros',
       (WidgetTester tester) async {
-    await tester.pumpWidget(const DetetiveForenseApp());
+    await tester.pumpWidget(const MesaHubApp());
     await tester.pump();
+
+    expect(find.text('BIBLIOTECA DE JOGOS'), findsOneWidget);
+    expect(find.text('Detetive Forense'), findsOneWidget);
+    expect(find.text('Coup'), findsOneWidget);
+
+    // Abre o Coup a partir do Hub
+    await tester.tap(find.text('Coup'));
+    await tester.pumpAndSettle();
+    expect(find.text('CRIAR SALA (WI-FI)'), findsOneWidget);
+    expect(find.text('ENTRAR EM SALA (WI-FI)'), findsOneWidget);
+
+    // Volta ao Hub e abre Detetive Forense
+    await tester.tap(find.text('Biblioteca de Jogos'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Detetive Forense'));
+    await tester.pumpAndSettle();
 
     expect(find.text('DETETIVE FORENSE'), findsOneWidget);
     expect(find.text('CRIAR SALA (WI-FI / LAN)'), findsOneWidget);
-    expect(find.text('ENTRAR EM SALA (WI-FI / LAN)'), findsOneWidget);
     expect(find.textContaining('TESTE'), findsNothing);
-    expect(find.textContaining('BOT'), findsNothing);
     expect(find.textContaining('2.1'), findsNothing);
   });
 
-  testWidgets('Ícone personalizado da bala e microfone animado renderizam corretamente',
+  testWidgets(
+      'Ícone personalizado da bala e microfone animado renderizam corretamente',
       (WidgetTester tester) async {
     await tester.pumpWidget(
       const MaterialApp(

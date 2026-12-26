@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'network/game_session_controller.dart';
-import 'ui/screens/home_screen.dart';
-import 'ui/theme/noir_theme.dart';
+import 'core/theme/noir_theme.dart';
+import 'hub/hub_screen.dart';
 
 Future<void> _enterImmersiveMode() async {
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
@@ -12,20 +11,17 @@ Future<void> _enterImmersiveMode() async {
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   _enterImmersiveMode();
-  runApp(const DetetiveForenseApp());
+  runApp(const MesaHubApp());
 }
 
-class DetetiveForenseApp extends StatefulWidget {
-  const DetetiveForenseApp({super.key});
+class MesaHubApp extends StatefulWidget {
+  const MesaHubApp({super.key});
 
   @override
-  State<DetetiveForenseApp> createState() => _DetetiveForenseAppState();
+  State<MesaHubApp> createState() => _MesaHubAppState();
 }
 
-class _DetetiveForenseAppState extends State<DetetiveForenseApp>
-    with WidgetsBindingObserver {
-  final GameSessionController _controller = GameSessionController();
-
+class _MesaHubAppState extends State<MesaHubApp> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
@@ -43,17 +39,16 @@ class _DetetiveForenseAppState extends State<DetetiveForenseApp>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Detetive Forense',
+      title: 'Hub de Jogos',
       debugShowCheckedModeBanner: false,
       theme: NoirTheme.buildTheme(),
-      home: HomeScreen(controller: _controller),
+      home: const HubScreen(),
     );
   }
 }

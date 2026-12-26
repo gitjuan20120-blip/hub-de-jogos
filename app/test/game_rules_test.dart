@@ -1,10 +1,10 @@
 import 'dart:io';
 import 'dart:math';
 
-import 'package:detetive_forense/data/card_catalog.dart';
-import 'package:detetive_forense/engine/game_engine.dart';
-import 'package:detetive_forense/models/card_models.dart';
-import 'package:detetive_forense/models/game_models.dart';
+import 'package:detetive_forense/games/detetive_forense/data/card_catalog.dart';
+import 'package:detetive_forense/games/detetive_forense/engine/game_engine.dart';
+import 'package:detetive_forense/games/detetive_forense/models/card_models.dart';
+import 'package:detetive_forense/games/detetive_forense/models/game_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 GameState _setupLobbyWithPlayers(GameEngine engine, int count) {
