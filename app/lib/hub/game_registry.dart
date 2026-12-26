@@ -5,6 +5,8 @@ import '../games/coup/data/coup_catalog.dart';
 import '../games/coup/ui/screens/coup_home_screen.dart';
 import '../games/detetive_forense/network/game_session_controller.dart';
 import '../games/detetive_forense/ui/screens/home_screen.dart';
+import '../games/uno/data/uno_catalog.dart';
+import '../games/uno/ui/screens/uno_home_screen.dart';
 
 /// Definição modular de um jogo na Biblioteca do Hub.
 /// Para adicionar um novo jogo no futuro, basta criar a pasta em `lib/games/<novo_jogo>/`
@@ -74,6 +76,16 @@ class GameRegistry {
       iconQuarterTurns: 0,
       accentColor: NoirTheme.badgeGold,
       screenBuilder: (_) => const CoupHomeScreen(),
+    ),
+    HubGameEntry(
+      id: 'uno',
+      title: 'UNO',
+      subtitle: 'Clássico de 108 cartas com Bloqueio, Reverter, +2 e +4',
+      playersLabel: '2 a 10 jogadores • Wi-Fi',
+      iconAssetPath: UnoCatalog.hubIconPath,
+      iconQuarterTurns: 0,
+      accentColor: const Color(0xFFE53935),
+      screenBuilder: (_) => const UnoHomeScreen(),
     ),
   ];
 }

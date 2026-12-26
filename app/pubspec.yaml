@@ -1,7 +1,7 @@
 name: detetive_forense
-description: Hub de jogos de tabuleiro multiplayer via Wi-Fi/LAN (Detetive Forense e Coup) com chat de voz integrado sem retorno e zoom nas cartas.
+description: Hub de jogos de tabuleiro multiplayer via Wi-Fi/LAN (Detetive Forense, Coup e UNO) com chat de voz integrado sem retorno e zoom nas cartas.
 publish_to: 'none'
-version: 2.1.0+4
+version: 2.2.0+5
 
 environment:
   sdk: ^3.10.0
@@ -31,3 +31,4 @@ flutter:
     - assets/games/coup/
     - assets/games/coup/characters/
     - assets/games/coup/rules/
+    - assets/games/uno/

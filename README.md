@@ -9,19 +9,23 @@ Aplicativo multiplataforma em **Flutter** (Android e iOS) estruturado como uma *
 │   ├── detetive_forense/
 │   │   ├── README.txt
 │   │   └── Regras do jogo.txt
-│   └── coup/
-│       └── README_COUP.txt
+│   ├── coup/
+│   │   └── README_COUP.txt
+│   └── uno/
+│       └── README_UNO.md
 └── app/                               # Aplicativo Flutter (Hub + jogos modulares)
     ├── assets/
     │   ├── hub/                       # Ícones exibidos no Hub
     │   ├── cards/ & items/            # Assets originais do Detetive Forense
-    │   └── games/coup/                # Assets originais do Coup (6 personagens, moedas, regras)
+    │   ├── games/coup/                # Assets originais do Coup (6 personagens, moedas, regras)
+    │   └── games/uno/                 # Assets originais do UNO (baralho completo e verso)
     └── lib/
         ├── core/                      # Rede Wi-Fi/LAN, Voz WebRTC sem retorno, Overlay estilo Discord
         ├── hub/                       # Biblioteca visual extensível de jogos
         └── games/
             ├── detetive_forense/      # Código completo e isolado do Detetive Forense
-            └── coup/                  # Código completo e isolado do Coup
+            ├── coup/                  # Código completo e isolado do Coup
+            └── uno/                   # Código completo e isolado do UNO
 ```
 
 ## Jogos Disponíveis no Hub
@@ -35,6 +39,12 @@ Aplicativo multiplataforma em **Flutter** (Android e iOS) estruturado como uma *
 - Todos os 6 personagens completos: **Duque**, **Capitão**, **Assassino**, **Condessa**, **Embaixador** e **Inquisidor** (*Trocar* e *Investigar*), incluindo bloqueios, contestações e obrigatoriedade de Golpe de Estado com 10+ moedas.
 - **Golpe de Estado customizado:** paga 7 moedas, escolhe o alvo e declara qual carta acredita que ele possui — acertando, o alvo perde aquela carta; errando, o atacante perde apenas as 7 moedas.
 - **Ordem horária:** começa pelo vencedor da última partida na sala (ou por sorteio aleatório se ainda não houver vencedor).
+
+### 3. UNO (`games/uno`)
+- 2 a 10 jogadores via **Wi-Fi**, baralho oficial completo de **108 cartas** com todas as artes originais e zoom interativo nas cartas.
+- **Regras oficiais completas:** 7 cartas iniciais, primeira carta numérica no descarte, **Bloqueio**, **Reverter** (em 2 jogadores funciona como Bloqueio), **+2**, **Coringa**, **Coringa +4**, compra com opção de jogar imediatamente ou passar a vez, reembaralhamento automático do descarte, botão **UNO!** e penalidade **+2** para quem esquecer de gritar.
+- **Opção no Lobby:** empilhamento opcional de `+2` e `+4` e **Bots** (`+ Bot` / `Preencher`) para testar sozinho.
+- **Nova partida:** o vencedor da partida anterior começa automaticamente a próxima rodada.
 
 ## Recursos Compartilhados pelo Hub
 - **Conexão Wi-Fi local** sem servidor externo e sem coleta de dados.

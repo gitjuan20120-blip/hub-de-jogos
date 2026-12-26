@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   testWidgets(
-      'Hub de Jogos exibe Biblioteca com Detetive Forense e Coup e abre ambos sem erros',
+      'Hub de Jogos exibe Biblioteca com Detetive Forense, Coup e UNO e abre os três sem erros',
       (WidgetTester tester) async {
     await tester.pumpWidget(const MesaHubApp());
     await tester.pump();
@@ -14,8 +14,20 @@ void main() {
     expect(find.text('BIBLIOTECA DE JOGOS'), findsOneWidget);
     expect(find.text('Detetive Forense'), findsOneWidget);
     expect(find.text('Coup'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('UNO'), 200);
+    expect(find.text('UNO'), findsOneWidget);
 
-    // Abre o Coup a partir do Hub
+    // Abre o UNO a partir do Hub
+    await tester.tap(find.text('UNO'));
+    await tester.pumpAndSettle();
+    expect(find.text('CRIAR SALA (WI-FI)'), findsOneWidget);
+    expect(find.text('ENTRAR EM SALA (WI-FI)'), findsOneWidget);
+    expect(find.text('Regras do UNO'), findsOneWidget);
+
+    // Volta ao Hub e abre o Coup
+    await tester.tap(find.text('Biblioteca de Jogos'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Coup'), -200);
     await tester.tap(find.text('Coup'));
     await tester.pumpAndSettle();
     expect(find.text('CRIAR SALA (WI-FI)'), findsOneWidget);
@@ -24,6 +36,7 @@ void main() {
     // Volta ao Hub e abre Detetive Forense
     await tester.tap(find.text('Biblioteca de Jogos'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Detetive Forense'), -200);
     await tester.tap(find.text('Detetive Forense'));
     await tester.pumpAndSettle();
 
