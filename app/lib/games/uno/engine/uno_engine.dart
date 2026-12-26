@@ -243,13 +243,6 @@ class UnoEngine {
     if (actor == null || actor.id != playerId) {
       return UnoEngineResult(state, error: 'Aguarde a sua vez de jogar!');
     }
-    if (state.pendingDrawnCardId != null &&
-        state.pendingDrawnCardId != cardId) {
-      return UnoEngineResult(
-        state,
-        error: 'Você acabou de comprar uma carta: jogue-a agora ou passe a vez.',
-      );
-    }
 
     final cardIdx = actor.hand.indexWhere((c) => c.id == cardId);
     if (cardIdx < 0) {
@@ -430,10 +423,13 @@ class UnoEngine {
     }
 
     final drawnCard = updatedActor.hand.last;
-    if (canPlayCard(updated, drawnCard)) {
-      // Regra oficial do UNO: carta comprada é jogável! Pode jogá-la agora ou passar.
+    // Verifica TODA a mão (cartas anteriores + carta recém-comprada):
+    // só passa a vez automaticamente se não houver nenhuma carta jogável!
+    final hasAnyPlayable =
+        updatedActor.hand.any((c) => canPlayCard(updated, c));
+    if (hasAnyPlayable) {
       final msg =
-          '${actor.name} comprou 1 carta (pode jogá-la agora ou passar a vez).';
+          '${actor.name} comprou 1 carta (jogue uma carta válida ou passe a vez).';
       return UnoEngineResult(updated.copyWith(
         pendingDrawnCardId: drawnCard.id,
         clearVulnerableUno: true,
@@ -562,19 +558,22 @@ class UnoEngine {
     final actor = state.currentTurnPlayer;
     if (actor == null || !actor.isBot) return null;
 
-    // Se comprou 1 carta jogável neste turno, joga ela imediatamente!
+    // Se comprou 1 carta neste turno e há alguma carta jogável na mão, joga imediatamente!
     if (state.pendingDrawnCardId != null) {
       final drawn = actor.hand.firstWhere(
         (c) => c.id == state.pendingDrawnCardId,
         orElse: () => actor.hand.last,
       );
-      if (canPlayCard(state, drawn)) {
+      final playableAfterDraw =
+          actor.hand.where((c) => canPlayCard(state, c)).toList();
+      if (playableAfterDraw.isNotEmpty) {
+        final pick = canPlayCard(state, drawn) ? drawn : playableAfterDraw.first;
         return playCard(
           state,
           playerId: actor.id,
-          cardId: drawn.id,
+          cardId: pick.id,
           chosenWildColor:
-              drawn.value.isWild ? _pickBestColorForBot(actor.hand) : null,
+              pick.value.isWild ? _pickBestColorForBot(actor.hand) : null,
         ).state;
       }
       return passAfterDraw(state, actor.id).state;

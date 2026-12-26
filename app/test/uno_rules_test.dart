@@ -258,6 +258,45 @@ void main() {
       expect(s.currentTurnPlayer!.id, 'p2');
     });
 
+    test('Ao comprar carta, só passa a vez automaticamente se NÃO houver nenhuma carta jogável na mão', () {
+      final engine = UnoEngine(random: Random(29));
+      var s = _createUnoGame(engine, 2, forceStartIndex: 0);
+
+      const topRed8 = UnoCard(id: 'top', color: UnoColor.vermelho, value: UnoValue.n8);
+      const red3 = UnoCard(id: 'r3', color: UnoColor.vermelho, value: UnoValue.n3);
+      const blue2 = UnoCard(id: 'b2', color: UnoColor.azul, value: UnoValue.n2);
+      const green9 = UnoCard(id: 'g9', color: UnoColor.verde, value: UnoValue.n9);
+      const yellow4 = UnoCard(id: 'y4', color: UnoColor.amarelo, value: UnoValue.n4);
+
+      // Caso A: p1 JÁ tem Vermelho 3 na mão e compra Verde 9 (não jogável) -> NÃO passa a vez!
+      s = s.copyWith(
+        activeColor: UnoColor.vermelho,
+        topDiscardCard: topRed8,
+        discardPile: [topRed8],
+        drawPile: [green9, yellow4],
+        drawPileCount: 2,
+        players: [
+          s.players[0].copyWith(hand: [red3, blue2]),
+          s.players[1].copyWith(hand: [blue2, yellow4]),
+        ],
+      );
+
+      s = engine.drawCard(s, 'p1').state;
+      expect(s.currentTurnPlayer!.id, 'p1');
+      expect(s.pendingDrawnCardId, 'g9');
+
+      // p1 consegue jogar o Vermelho 3 que já tinha na mão normalmente!
+      final playRes = engine.playCard(s, playerId: 'p1', cardId: 'r3');
+      expect(playRes.isOk, isTrue);
+      s = playRes.state;
+      expect(s.currentTurnPlayer!.id, 'p2');
+
+      // Caso B: p2 NÃO tem nenhuma carta Vermelha nem 3, e compra Amarelo 4 -> agora SIM passa a vez!
+      s = engine.drawCard(s, 'p2').state;
+      expect(s.currentTurnPlayer!.id, 'p1');
+      expect(s.pendingDrawnCardId, isNull);
+    });
+
     test('Esquecer de gritar UNO permite penalidade +2; vencer define quem inicia a próxima', () {
       final engine = UnoEngine(random: Random(31));
       var s = _createUnoGame(engine, 3, forceStartIndex: 0);
@@ -446,9 +485,59 @@ void main() {
         await tester.pump(const Duration(milliseconds: 16));
       }
       await gesture.up();
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 250));
 
       expect(scrollController.offset, greaterThan(200));
+    });
+
+    testWidgets(
+        'Diálogo de escolha de cor no Coringa exibe todos os nomes em uma única linha sem quebra',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(360, 740);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final engine = UnoEngine(random: Random(4));
+      var state = _createUnoGame(engine, 2, forceStartIndex: 0);
+      const wild = UnoCard(
+        id: 'w1',
+        color: UnoColor.coringa,
+        value: UnoValue.coringa,
+      );
+      state = state.copyWith(
+        players: [
+          state.players[0].copyWith(hand: [wild], handCount: 1),
+          state.players[1],
+        ],
+      );
+
+      final fake = _TestUnoSessionController(state, 'p1');
+      addTearDown(fake.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: UnoGameScreen(controller: fake),
+        ),
+      );
+      await tester.pump();
+
+      // Toca na carta Coringa na mão para abrir o diálogo de cores
+      await tester.tap(find.byType(Image).last);
+      await tester.pump(const Duration(milliseconds: 250));
+
+      final dialogFinder = find.byType(AlertDialog);
+      expect(dialogFinder, findsOneWidget);
+      for (final label in ['VERMELHO', 'AZUL', 'VERDE', 'AMARELO']) {
+        final textFinder = find.descendant(
+          of: dialogFinder,
+          matching: find.text(label),
+        );
+        expect(textFinder, findsOneWidget);
+        final textWidget = tester.widget<Text>(textFinder);
+        expect(textWidget.maxLines, 1);
+        expect(textWidget.softWrap, isFalse);
+      }
     });
   });
 }
@@ -467,4 +556,7 @@ class _TestUnoSessionController extends UnoSessionController {
 
   @override
   UnoPlayer? get selfPlayer => _mockState.playerById(_mockSelfId);
+
+  @override
+  bool canPlayCard(UnoCard card) => UnoEngine().canPlayCard(_mockState, card);
 }

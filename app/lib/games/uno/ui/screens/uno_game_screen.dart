@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/voice/voice_widgets.dart';
+import '../../../../core/widgets/card_draw_widgets.dart';
 import '../../data/uno_catalog.dart';
 import '../../models/uno_models.dart';
 import '../../network/uno_session_controller.dart';
@@ -25,10 +26,16 @@ class _UnoGameScreenState extends State<UnoGameScreen> {
   bool _returnedToLobby = false;
   final ScrollController _handScrollController = ScrollController();
   final ScrollController _opponentsScrollController = ScrollController();
+  final CardDrawAnimationController _drawAnim = CardDrawAnimationController();
+  final GlobalKey _stackKey = GlobalKey();
+  final GlobalKey _monteKey = GlobalKey();
+  final GlobalKey _handKey = GlobalKey();
+  int? _lastSelfHandCount;
 
   @override
   void initState() {
     super.initState();
+    _lastSelfHandCount = widget.controller.selfPlayer?.hand.length;
     widget.controller.addListener(_onChanged);
   }
 
@@ -37,6 +44,7 @@ class _UnoGameScreenState extends State<UnoGameScreen> {
     widget.controller.removeListener(_onChanged);
     _handScrollController.dispose();
     _opponentsScrollController.dispose();
+    _drawAnim.dispose();
     super.dispose();
   }
 
@@ -68,6 +76,30 @@ class _UnoGameScreenState extends State<UnoGameScreen> {
     if (err != null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
       widget.controller.clearError();
+    }
+
+    // Dispara animação de carta voando sempre que o jogador recebe cartas compradas (clique no Monte, +2, +4 ou sem UNO)
+    final selfHandCount = widget.controller.selfPlayer?.hand.length;
+    if (state != null &&
+        state.phase == UnoPhase.playing &&
+        selfHandCount != null) {
+      if (_lastSelfHandCount != null && selfHandCount > _lastSelfHandCount!) {
+        final delta = selfHandCount - _lastSelfHandCount!;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _drawAnim.triggerFlight(
+            fromKey: _monteKey,
+            toKey: _handKey,
+            stackKey: _stackKey,
+            cardBackAsset: UnoCatalog.cardBackPath,
+            accentColor: const Color(0xFF4ADE80),
+            count: delta,
+          );
+        });
+      }
+      _lastSelfHandCount = selfHandCount;
+    } else if (state?.phase != UnoPhase.playing) {
+      _lastSelfHandCount = null;
     }
   }
 
@@ -107,33 +139,72 @@ class _UnoGameScreenState extends State<UnoGameScreen> {
   }
 
   Future<UnoColor?> _pickWildColor(BuildContext context) {
+    Widget buildColorBtn(BuildContext ctx, UnoColor color) {
+      final uiColor = unoColorToUiColor(color);
+      return Expanded(
+        child: ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: uiColor,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 16),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+          onPressed: () => Navigator.pop(ctx, color),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              color.displayName.toUpperCase(),
+              maxLines: 1,
+              softWrap: false,
+              style: const TextStyle(
+                fontWeight: FontWeight.w900,
+                fontSize: 13.5,
+                letterSpacing: 0.4,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     return showDialog<UnoColor>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: NoirTheme.surface,
-        title: const Text('Escolha a Cor Ativa', textAlign: TextAlign.center),
-        content: GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          mainAxisSpacing: 12,
-          crossAxisSpacing: 12,
-          childAspectRatio: 1.6,
-          children: UnoColorX.playableColors.map((color) {
-            final uiColor = unoColorToUiColor(color);
-            return ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: uiColor,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14)),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        title: const FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            'Escolha a Cor Ativa',
+            maxLines: 1,
+            softWrap: false,
+            textAlign: TextAlign.center,
+          ),
+        ),
+        content: SizedBox(
+          width: 310,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  buildColorBtn(ctx, UnoColor.vermelho),
+                  const SizedBox(width: 10),
+                  buildColorBtn(ctx, UnoColor.azul),
+                ],
               ),
-              onPressed: () => Navigator.pop(ctx, color),
-              child: Text(
-                color.displayName.toUpperCase(),
-                style: const TextStyle(fontWeight: FontWeight.w900),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  buildColorBtn(ctx, UnoColor.verde),
+                  const SizedBox(width: 10),
+                  buildColorBtn(ctx, UnoColor.amarelo),
+                ],
               ),
-            );
-          }).toList(),
+            ],
+          ),
         ),
       ),
     );
@@ -185,34 +256,42 @@ class _UnoGameScreenState extends State<UnoGameScreen> {
                 children: [
                   const Text('UNO'),
                   const SizedBox(width: 8),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: activeUiColor.withValues(alpha: 0.22),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: activeUiColor),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          state.direction == 1
-                              ? Icons.rotate_right_rounded
-                              : Icons.rotate_left_rounded,
-                          size: 14,
-                          color: activeUiColor,
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: activeUiColor.withValues(alpha: 0.22),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: activeUiColor),
                         ),
-                        const SizedBox(width: 4),
-                        Text(
-                          state.activeColor.displayName.toUpperCase(),
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w900,
-                            color: activeUiColor,
-                          ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              state.direction == 1
+                                  ? Icons.rotate_right_rounded
+                                  : Icons.rotate_left_rounded,
+                              size: 14,
+                              color: activeUiColor,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              state.activeColor.displayName.toUpperCase(),
+                              maxLines: 1,
+                              softWrap: false,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w900,
+                                color: activeUiColor,
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ],
@@ -233,6 +312,7 @@ class _UnoGameScreenState extends State<UnoGameScreen> {
               ],
             ),
             body: Stack(
+              key: _stackKey,
               children: [
                 Column(
                   children: [
@@ -360,6 +440,7 @@ class _UnoGameScreenState extends State<UnoGameScreen> {
                     // Sua mão de cartas na parte inferior
                     if (state.phase == UnoPhase.playing)
                       Container(
+                        key: _handKey,
                         padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
                         decoration: BoxDecoration(
                           color: const Color(0xFF0E121B),
@@ -446,14 +527,8 @@ class _UnoGameScreenState extends State<UnoGameScreen> {
                                           const SizedBox(width: 8),
                                       itemBuilder: (ctx, i) {
                                         final card = sortedHand[i];
-                                        final isPendingDrawn =
-                                            state.pendingDrawnCardId != null;
                                         final canPlayThis = isMyTurn &&
-                                            widget.controller
-                                                .canPlayCard(card) &&
-                                            (!isPendingDrawn ||
-                                                state.pendingDrawnCardId ==
-                                                    card.id);
+                                            widget.controller.canPlayCard(card);
                                         return SizedBox(
                                           width: 84,
                                           child: UnoCardWidget(
@@ -483,6 +558,7 @@ class _UnoGameScreenState extends State<UnoGameScreen> {
                   ],
                 ),
                 SharedDiscordVoiceOverlay(session: widget.controller),
+                CardDrawFlightOverlay(controller: _drawAnim),
               ],
             ),
           ),
@@ -532,33 +608,19 @@ class _UnoGameScreenState extends State<UnoGameScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                // Monte de compra
-                Column(
-                  children: [
-                    SizedBox(
-                      width: 102,
-                      child: UnoCardWidget(
-                        card: null,
-                        playable: canDraw,
-                        onTap: canDraw ? widget.controller.drawCard : null,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      canDraw
-                          ? (state.pendingDrawCount > 0
-                              ? 'COMPRAR +${state.pendingDrawCount}'
-                              : 'COMPRAR (${state.drawPileCount})')
-                          : 'Monte (${state.drawPileCount})',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
-                        color: canDraw
-                            ? const Color(0xFF4ADE80)
-                            : NoirTheme.textSecondary,
-                      ),
-                    ),
-                  ],
+                // Monte de compra empilhado com animação de compra
+                StackedDrawDeckWidget(
+                  key: _monteKey,
+                  title: 'Monte',
+                  cardCount: state.drawPileCount,
+                  cardBackAsset: UnoCatalog.cardBackPath,
+                  accentColor: const Color(0xFF4ADE80),
+                  canDraw: canDraw,
+                  actionLabel: state.pendingDrawCount > 0
+                      ? 'COMPRAR +${state.pendingDrawCount}'
+                      : 'COMPRAR',
+                  width: 96,
+                  onTap: canDraw ? widget.controller.drawCard : null,
                 ),
                 const SizedBox(width: 24),
 
