@@ -188,7 +188,7 @@ class _IoLocalHostServer implements LocalHostServer {
     }
 
     request.response.statusCode = HttpStatus.ok;
-    request.response.write('Detetive Forense Wi-Fi/LAN Host');
+    request.response.write('Deception Wi-Fi/LAN Host');
     await request.response.close();
   }
 

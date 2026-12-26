@@ -38,20 +38,22 @@ class HubScreen extends StatelessWidget {
                           Row(
                             children: [
                               Container(
-                                padding: const EdgeInsets.all(10),
+                                width: 48,
+                                height: 48,
                                 decoration: BoxDecoration(
-                                  color: NoirTheme.badgeGold
-                                      .withValues(alpha: 0.16),
                                   borderRadius: BorderRadius.circular(12),
                                   border: Border.all(
                                     color: NoirTheme.badgeGold
-                                        .withValues(alpha: 0.6),
+                                        .withValues(alpha: 0.7),
+                                    width: 1.4,
                                   ),
                                 ),
-                                child: const Icon(
-                                  Icons.casino_rounded,
-                                  color: NoirTheme.badgeGold,
-                                  size: 24,
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(10.5),
+                                  child: Image.asset(
+                                    'assets/hub/app_icon_hub.png',
+                                    fit: BoxFit.cover,
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 12),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/voice/voice_widgets.dart';
+import '../../../../core/widgets/card_draw_widgets.dart';
 import '../../engine/coup_engine.dart';
 import '../../models/coup_models.dart';
 import '../../network/coup_session_controller.dart';
@@ -21,6 +22,10 @@ class CoupGameScreen extends StatefulWidget {
 class _CoupGameScreenState extends State<CoupGameScreen> {
   bool _returnedToLobby = false;
   final Set<String> _exchangeSelectedIds = {};
+  final CardDrawAnimationController _drawAnim = CardDrawAnimationController();
+  final GlobalKey _stackKey = GlobalKey();
+  final GlobalKey _courtDeckKey = GlobalKey();
+  final GlobalKey _selfHandKey = GlobalKey();
 
   @override
   void initState() {
@@ -31,7 +36,20 @@ class _CoupGameScreenState extends State<CoupGameScreen> {
   @override
   void dispose() {
     widget.controller.removeListener(_onChanged);
+    _drawAnim.dispose();
     super.dispose();
+  }
+
+  void _onClickCourtDeck(int count) {
+    _drawAnim.triggerFlight(
+      fromKey: _courtDeckKey,
+      toKey: _selfHandKey,
+      stackKey: _stackKey,
+      cardBackAsset: null,
+      accentColor: NoirTheme.badgeGold,
+      count: count,
+    );
+    widget.controller.drawFromCourtDeck();
   }
 
   void _onChanged() {
@@ -146,6 +164,7 @@ class _CoupGameScreenState extends State<CoupGameScreen> {
               ],
             ),
             body: Stack(
+              key: _stackKey,
               children: [
                 Column(
                   children: [
@@ -185,12 +204,26 @@ class _CoupGameScreenState extends State<CoupGameScreen> {
                               ),
                             ),
 
-                          // Painel interativo da fase atual
-                          _buildPhasePanel(context, state, self),
+                          // Aviso destacado quando você precisa clicar no Baralho da Corte para comprar carta(s)
+                          if (state.phase == CoupPhase.awaitingCourtDraw &&
+                              state.pendingAction?.drawPlayerId == self.id)
+                            DrawCardPromptBanner(
+                              title:
+                                  'VOCÊ PRECISA COMPRAR ${state.pendingAction!.drawCount} CARTA(S)!',
+                              subtitle: _courtDrawPromptSubtitle(
+                                  state.pendingAction!),
+                              accentColor: NoirTheme.badgeGold,
+                            ),
+
+                          // Painel interativo da fase atual + Baralho da Corte sempre visível ao lado
+                          _buildPhaseAndCourtDeckRow(context, state, self),
                           const SizedBox(height: 12),
 
                           // Suas cartas e moedas
-                          _buildSelfHandCard(context, state, self),
+                          KeyedSubtree(
+                            key: _selfHandKey,
+                            child: _buildSelfHandCard(context, state, self),
+                          ),
                           const SizedBox(height: 14),
 
                           // Demais jogadores na ordem horária
@@ -220,6 +253,7 @@ class _CoupGameScreenState extends State<CoupGameScreen> {
                   ],
                 ),
                 SharedDiscordVoiceOverlay(session: widget.controller),
+                CardDrawFlightOverlay(controller: _drawAnim),
               ],
             ),
           ),
@@ -440,6 +474,85 @@ class _CoupGameScreenState extends State<CoupGameScreen> {
     );
   }
 
+  String _courtDrawPromptSubtitle(CoupPendingAction pending) {
+    switch (pending.drawPurpose) {
+      case CoupDrawPurpose.exchangeAmbassador:
+        return 'Ação do Embaixador aprovada! Clique no Baralho da Corte ao lado para comprar 2 cartas.';
+      case CoupDrawPurpose.exchangeInquisitor:
+        return 'Ação do Inquisidor aprovada! Clique no Baralho da Corte ao lado para comprar 1 carta.';
+      case CoupDrawPurpose.inquisitorForcedSwap:
+        return 'O Inquisidor forçou a troca da sua carta! Clique no Baralho da Corte ao lado para comprar 1 nova carta.';
+      case CoupDrawPurpose.challengeReplacement:
+        return 'Você venceu a contestação! Clique no Baralho da Corte ao lado para comprar 1 nova carta.';
+      case null:
+        return 'Clique no Baralho da Corte ao lado para comprar.';
+    }
+  }
+
+  Widget _buildPhaseAndCourtDeckRow(
+    BuildContext context,
+    CoupState state,
+    CoupPlayer self,
+  ) {
+    final pending = state.pendingAction;
+    final canDrawNow = state.phase == CoupPhase.awaitingCourtDraw &&
+        pending != null &&
+        pending.drawPlayerId == self.id;
+    final drawQty = pending?.drawCount ?? 1;
+
+    final deckCard = Card(
+      color: const Color(0xFF171321),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: canDrawNow
+              ? NoirTheme.badgeGold
+              : NoirTheme.badgeGold.withValues(alpha: 0.4),
+          width: canDrawNow ? 2.0 : 1.1,
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        child: StackedDrawDeckWidget(
+          key: _courtDeckKey,
+          title: 'Baralho da Corte',
+          cardCount: state.deckRemainingCount,
+          accentColor: NoirTheme.badgeGold,
+          canDraw: canDrawNow,
+          actionLabel: 'COMPRAR +$drawQty',
+          width: 78,
+          aspectRatio: 0.66,
+          onTap: canDrawNow ? () => _onClickCourtDeck(drawQty) : null,
+        ),
+      ),
+    );
+
+    final phasePanel = _buildPhasePanel(context, state, self);
+
+    return LayoutBuilder(
+      builder: (ctx, constraints) {
+        if (constraints.maxWidth >= 420) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: phasePanel),
+              const SizedBox(width: 10),
+              SizedBox(width: 118, child: deckCard),
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(child: SizedBox(width: 130, child: deckCard)),
+            const SizedBox(height: 10),
+            phasePanel,
+          ],
+        );
+      },
+    );
+  }
+
   Widget _buildPhasePanel(
       BuildContext context, CoupState state, CoupPlayer self) {
     switch (state.phase) {
@@ -449,6 +562,8 @@ class _CoupGameScreenState extends State<CoupGameScreen> {
         return _buildActionResponsePanel(state, self);
       case CoupPhase.awaitingBlockResponse:
         return _buildBlockResponsePanel(state, self);
+      case CoupPhase.awaitingCourtDraw:
+        return _buildCourtDrawPanel(state, self);
       case CoupPhase.awaitingInfluenceLoss:
         return _buildInfluenceLossPanel(state, self);
       case CoupPhase.awaitingExchange:
@@ -462,6 +577,47 @@ class _CoupGameScreenState extends State<CoupGameScreen> {
       case CoupPhase.lobby:
         return const SizedBox.shrink();
     }
+  }
+
+  Widget _buildCourtDrawPanel(CoupState state, CoupPlayer self) {
+    final pending = state.pendingAction;
+    if (pending == null) return const SizedBox.shrink();
+    final drawer = state.playerById(pending.drawPlayerId);
+    final isMe = pending.drawPlayerId == self.id;
+
+    return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: isMe ? NoirTheme.badgeGold : NoirTheme.border,
+          width: isMe ? 1.8 : 1.1,
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            Icon(
+              isMe ? Icons.style_rounded : Icons.hourglass_top_rounded,
+              color: isMe ? NoirTheme.badgeGold : NoirTheme.weaponCyan,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                isMe
+                    ? 'Clique no Baralho da Corte ao lado para comprar ${pending.drawCount} carta(s)!'
+                    : 'Aguardando ${drawer?.name ?? "..."} comprar ${pending.drawCount} carta(s) no Baralho da Corte...',
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13,
+                  color: isMe ? NoirTheme.badgeGold : NoirTheme.textPrimary,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _buildActionPanel(

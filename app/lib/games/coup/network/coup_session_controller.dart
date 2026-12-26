@@ -438,6 +438,9 @@ class CoupSessionController extends ChangeNotifier implements VoiceSessionView {
           forceSwap: payload['forceSwap'] as bool? ?? false,
         );
         break;
+      case 'draw_court_deck':
+        res = _localEngine.drawFromCourtDeck(_localAuthoritative!, pid);
+        break;
     }
 
     if (!res.isOk) {
@@ -519,6 +522,8 @@ class CoupSessionController extends ChangeNotifier implements VoiceSessionView {
         'type': 'examine_decide',
         'forceSwap': forceSwap,
       });
+
+  void drawFromCourtDeck() => _sendRaw({'type': 'draw_court_deck'});
 
   Future<void> leaveSession({bool notify = true}) async {
     _localBotTimer?.cancel();

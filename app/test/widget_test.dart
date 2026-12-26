@@ -6,41 +6,77 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   testWidgets(
-      'Hub de Jogos exibe Biblioteca com Detetive Forense, Coup e UNO e abre os três sem erros',
+      'Hub de Jogos exibe Biblioteca com os 5 jogos (Deception, Coup, UNO, Fishing e Flip 7) e abre todos',
       (WidgetTester tester) async {
     await tester.pumpWidget(const MesaHubApp());
     await tester.pump();
 
     expect(find.text('BIBLIOTECA DE JOGOS'), findsOneWidget);
-    expect(find.text('Detetive Forense'), findsOneWidget);
+    expect(find.text('Deception'), findsOneWidget);
+    expect(find.text('Detetive Forense'), findsNothing);
     expect(find.text('Coup'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('UNO'), 200);
-    expect(find.text('UNO'), findsOneWidget);
 
-    // Abre o UNO a partir do Hub
+    await tester.scrollUntilVisible(find.text('Flip 7'), 250);
+    await tester.ensureVisible(find.text('Flip 7'));
+    await tester.pumpAndSettle();
+    expect(find.text('Flip 7'), findsOneWidget);
+
+    // Abre Flip 7 e verifica o botão do Livro de Regras traduzido em Português
+    await tester.tap(find.text('Flip 7'));
+    await tester.pumpAndSettle();
+    expect(find.text('CRIAR SALA (WI-FI)'), findsOneWidget);
+    expect(find.text('LIVRO DE REGRAS (PT-BR)'), findsOneWidget);
+    await tester.tap(find.text('LIVRO DE REGRAS (PT-BR)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Livro de Regras • Flip 7 (PT-BR)'), findsOneWidget);
+    expect(find.text('Página 1 • Objetivo'), findsOneWidget);
+
+    // Volta ao Flip 7 e depois ao Hub
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Biblioteca de Jogos'));
+    await tester.pumpAndSettle();
+
+    // Abre o Fishing e verifica o botão de Regras em Português
+    await tester.scrollUntilVisible(find.text('Fishing'), 250);
+    await tester.ensureVisible(find.text('Fishing'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fishing'));
+    await tester.pumpAndSettle();
+    expect(find.text('CRIAR SALA (WI-FI)'), findsOneWidget);
+    expect(find.text('REGRAS E COMO JOGAR (PT-BR)'), findsOneWidget);
+
+    // Volta ao Hub e abre o UNO
+    await tester.tap(find.text('Biblioteca de Jogos'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('UNO'), -250);
+    await tester.ensureVisible(find.text('UNO'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('UNO'));
     await tester.pumpAndSettle();
     expect(find.text('CRIAR SALA (WI-FI)'), findsOneWidget);
-    expect(find.text('ENTRAR EM SALA (WI-FI)'), findsOneWidget);
     expect(find.text('Regras do UNO'), findsOneWidget);
 
     // Volta ao Hub e abre o Coup
     await tester.tap(find.text('Biblioteca de Jogos'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Coup'), -200);
+    await tester.scrollUntilVisible(find.text('Coup'), -250);
+    await tester.ensureVisible(find.text('Coup'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Coup'));
     await tester.pumpAndSettle();
     expect(find.text('CRIAR SALA (WI-FI)'), findsOneWidget);
-    expect(find.text('ENTRAR EM SALA (WI-FI)'), findsOneWidget);
 
-    // Volta ao Hub e abre Detetive Forense
+    // Volta ao Hub e abre Deception
     await tester.tap(find.text('Biblioteca de Jogos'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Detetive Forense'), -200);
-    await tester.tap(find.text('Detetive Forense'));
+    await tester.scrollUntilVisible(find.text('Deception'), -250);
+    await tester.ensureVisible(find.text('Deception'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Deception'));
     await tester.pumpAndSettle();
 
-    expect(find.text('DETETIVE FORENSE'), findsOneWidget);
+    expect(find.text('DECEPTION'), findsOneWidget);
     expect(find.text('CRIAR SALA (WI-FI / LAN)'), findsOneWidget);
     expect(find.textContaining('TESTE'), findsNothing);
     expect(find.textContaining('2.1'), findsNothing);

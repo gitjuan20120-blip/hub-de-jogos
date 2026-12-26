@@ -390,32 +390,30 @@ class CoupEngine {
     );
 
     if (matchingIdx >= 0) {
-      // Ator FALOU A VERDADE! Troca a carta provada por uma nova do Baralho da Corte;
-      // contestador perde 1 influência!
+      // Ator FALOU A VERDADE! Devolve a carta provada ao Baralho da Corte embaralhado
+      // e aguarda o ator clicar no baralho para comprar 1 carta substituta!
+      final matchingCard = actor.cards[matchingIdx];
       final deck = [...state.courtDeck, claimed]..shuffle(_rng);
-      final drawn = deck.removeAt(0);
-      final newCards = [...actor.cards];
-      newCards[matchingIdx] = _newCard(drawn);
-
-      var updated = _replacePlayer(state, actor.copyWith(cards: newCards))
-          .copyWith(courtDeck: deck, deckRemainingCount: deck.length);
-
       final msg =
-          'CONTESTAÇÃO FALHOU! ${actor.name} provou ter ${claimed.displayName} (trocou a carta no baralho). ${challenger.name} perde 1 influência!';
-      updated = updated.copyWith(
-        lastAnnouncement: msg,
-        logs: _appendLog(updated.logs, msg),
-      );
+          'CONTESTAÇÃO FALHOU! ${actor.name} provou ter ${claimed.displayName} e devolveu a carta ao baralho. ${actor.name}, clique no Baralho da Corte para comprar 1 nova carta!';
 
-      // Se a ação era bloqueável (ex: Assassinar / Extorquir), após a perda do contestador
-      // o alvo ainda pode bloquear caso continue vivo; caso contrário executa a ação!
-      return _triggerInfluenceLoss(
-        updated,
-        victimId: challengerId,
-        reason: CoupLossReason.actionChallengeFailed,
-        resumeActionAfterLoss: true,
-        allowBlockAfterLoss: pending.type.isBlockable,
-      );
+      return CoupEngineResult(state.copyWith(
+        phase: CoupPhase.awaitingCourtDraw,
+        courtDeck: deck,
+        deckRemainingCount: deck.length,
+        pendingAction: pending.copyWith(
+          drawPlayerId: actor.id,
+          drawCount: 1,
+          drawPurpose: CoupDrawPurpose.challengeReplacement,
+          drawReplaceCardId: matchingCard.id,
+          drawAfterVictimId: challengerId,
+          drawAfterLossReason: CoupLossReason.actionChallengeFailed,
+          drawAfterResumeAction: true,
+          drawAfterAllowBlock: pending.type.isBlockable,
+        ),
+        lastAnnouncement: msg,
+        logs: _appendLog(state.logs, msg),
+      ));
     } else {
       // Ator ESTAVA BLEFANDO! Ação é cancelada (se Assassinar, devolve as 3 moedas)
       // e o ator perde 1 influência!
@@ -546,30 +544,30 @@ class CoupEngine {
     );
 
     if (matchingIdx >= 0) {
-      // Bloqueador provou que tinha a carta! Bloqueio vence, ação original cancelada,
-      // contestador perde 1 influência.
+      // Bloqueador provou que tinha a carta! Devolve ao Baralho da Corte e aguarda
+      // o bloqueador clicar no baralho para comprar 1 nova carta!
+      final matchingCard = blocker.cards[matchingIdx];
       final deck = [...state.courtDeck, claimed]..shuffle(_rng);
-      final drawn = deck.removeAt(0);
-      final newCards = [...blocker.cards];
-      newCards[matchingIdx] = _newCard(drawn);
-
-      var updated = _replacePlayer(state, blocker.copyWith(cards: newCards))
-          .copyWith(courtDeck: deck, deckRemainingCount: deck.length);
-
       final msg =
-          'BLOQUEIO CONFIRMADO! ${blocker.name} provou ter ${claimed.displayName}. ${challenger.name} perde 1 influência!';
-      updated = updated.copyWith(
-        lastAnnouncement: msg,
-        logs: _appendLog(updated.logs, msg),
-      );
+          'BLOQUEIO CONFIRMADO! ${blocker.name} provou ter ${claimed.displayName}. ${blocker.name}, clique no Baralho da Corte para comprar 1 nova carta!';
 
-      return _triggerInfluenceLoss(
-        updated,
-        victimId: challengerId,
-        reason: CoupLossReason.blockChallengeFailed,
-        resumeActionAfterLoss: false,
-        allowBlockAfterLoss: false,
-      );
+      return CoupEngineResult(state.copyWith(
+        phase: CoupPhase.awaitingCourtDraw,
+        courtDeck: deck,
+        deckRemainingCount: deck.length,
+        pendingAction: pending.copyWith(
+          drawPlayerId: blocker.id,
+          drawCount: 1,
+          drawPurpose: CoupDrawPurpose.challengeReplacement,
+          drawReplaceCardId: matchingCard.id,
+          drawAfterVictimId: challengerId,
+          drawAfterLossReason: CoupLossReason.blockChallengeFailed,
+          drawAfterResumeAction: false,
+          drawAfterAllowBlock: false,
+        ),
+        lastAnnouncement: msg,
+        logs: _appendLog(state.logs, msg),
+      ));
     } else {
       // Bloqueador blefou! Bloqueador perde 1 influência E a ação original é executada!
       final msg =
@@ -732,22 +730,118 @@ class CoupEngine {
       );
     }
 
-    // Força a troca: devolve a carta examinada ao baralho embaralhado e compra 1 nova para o alvo.
+    // Força a troca: devolve a carta examinada ao Baralho da Corte e aguarda o alvo
+    // clicar no Baralho da Corte para comprar 1 nova carta!
     final deck = [...state.courtDeck, pending.examinedCardCharacter!]
       ..shuffle(_rng);
-    final drawn = deck.removeAt(0);
-    final newCards = target.cards.map((c) {
-      if (c.id == pending.examinedCardId) return _newCard(drawn);
-      return c;
-    }).toList();
-
-    final updated = _replacePlayer(state, target.copyWith(cards: newCards))
-        .copyWith(courtDeck: deck, deckRemainingCount: deck.length);
     final msg =
-        'Inquisidor ${actor.name} FORÇOU A TROCA da carta de ${target.name} no Baralho da Corte!';
-    return _advanceTurn(
-      updated.copyWith(logs: _appendLog(updated.logs, msg)),
-      announcement: msg,
+        'Inquisidor ${actor.name} FORÇOU A TROCA! ${target.name}, clique no Baralho da Corte para comprar 1 nova carta!';
+
+    return CoupEngineResult(state.copyWith(
+      phase: CoupPhase.awaitingCourtDraw,
+      courtDeck: deck,
+      deckRemainingCount: deck.length,
+      pendingAction: pending.copyWith(
+        drawPlayerId: target.id,
+        drawCount: 1,
+        drawPurpose: CoupDrawPurpose.inquisitorForcedSwap,
+        drawReplaceCardId: pending.examinedCardId,
+      ),
+      lastAnnouncement: msg,
+      logs: _appendLog(state.logs, msg),
+    ));
+  }
+
+  /// Compra manual de carta(s) do Baralho da Corte quando o jogador clica no baralho.
+  CoupEngineResult drawFromCourtDeck(CoupState state, String playerId) {
+    final pending = state.pendingAction;
+    if (state.phase != CoupPhase.awaitingCourtDraw ||
+        pending == null ||
+        pending.drawPlayerId != playerId ||
+        pending.drawPurpose == null) {
+      return CoupEngineResult(state,
+          error: 'Não há compra pendente no Baralho da Corte para você.');
+    }
+
+    final drawer = state.playerById(playerId);
+    if (drawer == null) {
+      return CoupEngineResult(state, error: 'Jogador não encontrado.');
+    }
+
+    final deck = [...state.courtDeck];
+    final purpose = pending.drawPurpose!;
+
+    if (purpose == CoupDrawPurpose.exchangeAmbassador ||
+        purpose == CoupDrawPurpose.exchangeInquisitor) {
+      final actualDraw = min(pending.drawCount, deck.length);
+      final drawnCards = <CoupInfluenceCard>[];
+      for (int i = 0; i < actualDraw; i++) {
+        drawnCards.add(_newCard(deck.removeAt(0)));
+      }
+      final aliveHand = drawer.cards.where((c) => !c.isRevealed).toList();
+      final pool = [...aliveHand, ...drawnCards];
+      final msg =
+          '${drawer.name} comprou $actualDraw carta(s) da Corte e está escolhendo $actualDraw para devolver.';
+
+      return CoupEngineResult(state.copyWith(
+        phase: CoupPhase.awaitingExchange,
+        courtDeck: deck,
+        deckRemainingCount: deck.length,
+        pendingAction: pending.copyWith(
+          clearDraw: true,
+          exchangePoolCards: pool,
+          exchangeReturnCount: actualDraw,
+        ),
+        lastAnnouncement: msg,
+        logs: _appendLog(state.logs, msg),
+      ));
+    }
+
+    // Substituição de 1 carta (troca forçada do Inquisidor ou após vencer contestação)
+    final drawn = deck.isNotEmpty ? deck.removeAt(0) : null;
+    var updated = state.copyWith(
+      courtDeck: deck,
+      deckRemainingCount: deck.length,
+    );
+    if (drawn != null && pending.drawReplaceCardId != null) {
+      final newCards = drawer.cards.map((c) {
+        if (c.id == pending.drawReplaceCardId) return _newCard(drawn);
+        return c;
+      }).toList();
+      updated = _replacePlayer(updated, drawer.copyWith(cards: newCards));
+    }
+
+    if (purpose == CoupDrawPurpose.inquisitorForcedSwap) {
+      final msg =
+          '${drawer.name} comprou 1 nova carta do Baralho da Corte após a investigação do Inquisidor.';
+      return _advanceTurn(
+        updated.copyWith(logs: _appendLog(updated.logs, msg)),
+        announcement: msg,
+      );
+    }
+
+    // challengeReplacement -> agora aplica a perda de influência no contestador!
+    final victimId = pending.drawAfterVictimId!;
+    final reason = pending.drawAfterLossReason ??
+        CoupLossReason.actionChallengeFailed;
+    final resume = pending.drawAfterResumeAction;
+    final allowBlock = pending.drawAfterAllowBlock;
+    final victimName = updated.playerById(victimId)?.name ?? '';
+    final msg =
+        '${drawer.name} comprou 1 nova carta do Baralho da Corte. $victimName perde 1 influência!';
+
+    updated = updated.copyWith(
+      pendingAction: pending.copyWith(clearDraw: true),
+      lastAnnouncement: msg,
+      logs: _appendLog(updated.logs, msg),
+    );
+
+    return _triggerInfluenceLoss(
+      updated,
+      victimId: victimId,
+      reason: reason,
+      resumeActionAfterLoss: resume,
+      allowBlockAfterLoss: allowBlock,
     );
   }
 
@@ -986,24 +1080,20 @@ class CoupEngine {
     CoupPlayer actor, {
     required int drawCount,
   }) {
-    final deck = [...state.courtDeck];
-    final actualDraw = min(drawCount, deck.length);
-    final drawnCards = <CoupInfluenceCard>[];
-    for (int i = 0; i < actualDraw; i++) {
-      drawnCards.add(_newCard(deck.removeAt(0)));
-    }
-    final aliveHand = actor.cards.where((c) => !c.isRevealed).toList();
-    final pool = [...aliveHand, ...drawnCards];
+    final actualDraw = min(drawCount, state.courtDeck.length);
+    final purpose = drawCount >= 2
+        ? CoupDrawPurpose.exchangeAmbassador
+        : CoupDrawPurpose.exchangeInquisitor;
+    final roleLabel = drawCount >= 2 ? 'Embaixador' : 'Inquisidor';
     final msg =
-        '${actor.name} comprou $actualDraw carta(s) da Corte e está escolhendo $actualDraw para devolver.';
+        '$roleLabel (${actor.name}): clique no Baralho da Corte ao lado para comprar $actualDraw carta(s)!';
 
     return CoupEngineResult(state.copyWith(
-      phase: CoupPhase.awaitingExchange,
-      courtDeck: deck,
-      deckRemainingCount: deck.length,
+      phase: CoupPhase.awaitingCourtDraw,
       pendingAction: state.pendingAction!.copyWith(
-        exchangePoolCards: pool,
-        exchangeReturnCount: actualDraw,
+        drawPlayerId: actor.id,
+        drawCount: actualDraw,
+        drawPurpose: purpose,
       ),
       lastAnnouncement: msg,
       logs: _appendLog(state.logs, msg),
@@ -1124,6 +1214,13 @@ class CoupEngine {
           return challengeBlock(state, bot.id).state;
         }
         return passOnBlock(state, bot.id).state;
+
+      case CoupPhase.awaitingCourtDraw:
+        final pending = state.pendingAction;
+        if (pending == null) return null;
+        final drawer = state.playerById(pending.drawPlayerId);
+        if (drawer == null || !drawer.isBot) return null;
+        return drawFromCourtDeck(state, drawer.id).state;
 
       case CoupPhase.awaitingInfluenceLoss:
         final pending = state.pendingAction;

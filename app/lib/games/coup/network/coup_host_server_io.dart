@@ -444,6 +444,9 @@ class _IoCoupHostServer implements CoupHostServer {
           forceSwap: payload['forceSwap'] as bool? ?? false,
         );
         break;
+      case 'draw_court_deck':
+        res = _engine.drawFromCourtDeck(_state!, playerId);
+        break;
     }
 
     if (!res.isOk) {

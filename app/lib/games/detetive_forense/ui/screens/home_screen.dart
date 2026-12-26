@@ -89,12 +89,12 @@ class HomeScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 18),
                     const Text(
-                      'DETETIVE FORENSE',
+                      'DECEPTION',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 30,
+                        fontSize: 32,
                         fontWeight: FontWeight.w900,
-                        letterSpacing: 2.4,
+                        letterSpacing: 3.0,
                         color: NoirTheme.textPrimary,
                       ),
                     ),

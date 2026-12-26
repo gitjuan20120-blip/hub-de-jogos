@@ -215,11 +215,19 @@ enum CoupPhase {
   awaitingAction,
   awaitingActionResponse,
   awaitingBlockResponse,
+  awaitingCourtDraw,
   awaitingInfluenceLoss,
   awaitingExchange,
   awaitingExamineTargetPick,
   awaitingExamineDecision,
   gameOver,
+}
+
+enum CoupDrawPurpose {
+  exchangeAmbassador,
+  exchangeInquisitor,
+  challengeReplacement,
+  inquisitorForcedSwap,
 }
 
 enum CoupLossReason {
@@ -366,6 +374,16 @@ class CoupPendingAction {
   final String? examinedCardId;
   final CoupCharacter? examinedCardCharacter;
 
+  /// Para compra manual no Baralho da Corte (`CoupPhase.awaitingCourtDraw`).
+  final String? drawPlayerId;
+  final int drawCount;
+  final CoupDrawPurpose? drawPurpose;
+  final String? drawReplaceCardId;
+  final String? drawAfterVictimId;
+  final CoupLossReason? drawAfterLossReason;
+  final bool drawAfterResumeAction;
+  final bool drawAfterAllowBlock;
+
   const CoupPendingAction({
     required this.type,
     required this.actorId,
@@ -383,6 +401,14 @@ class CoupPendingAction {
     this.exchangeReturnCount = 0,
     this.examinedCardId,
     this.examinedCardCharacter,
+    this.drawPlayerId,
+    this.drawCount = 0,
+    this.drawPurpose,
+    this.drawReplaceCardId,
+    this.drawAfterVictimId,
+    this.drawAfterLossReason,
+    this.drawAfterResumeAction = false,
+    this.drawAfterAllowBlock = false,
   });
 
   CoupPendingAction copyWith({
@@ -404,6 +430,15 @@ class CoupPendingAction {
     int? exchangeReturnCount,
     String? examinedCardId,
     CoupCharacter? examinedCardCharacter,
+    String? drawPlayerId,
+    int? drawCount,
+    CoupDrawPurpose? drawPurpose,
+    String? drawReplaceCardId,
+    String? drawAfterVictimId,
+    CoupLossReason? drawAfterLossReason,
+    bool? drawAfterResumeAction,
+    bool? drawAfterAllowBlock,
+    bool clearDraw = false,
   }) {
     return CoupPendingAction(
       type: type ?? this.type,
@@ -427,6 +462,21 @@ class CoupPendingAction {
       examinedCardId: examinedCardId ?? this.examinedCardId,
       examinedCardCharacter:
           examinedCardCharacter ?? this.examinedCardCharacter,
+      drawPlayerId: clearDraw ? null : (drawPlayerId ?? this.drawPlayerId),
+      drawCount: clearDraw ? 0 : (drawCount ?? this.drawCount),
+      drawPurpose: clearDraw ? null : (drawPurpose ?? this.drawPurpose),
+      drawReplaceCardId:
+          clearDraw ? null : (drawReplaceCardId ?? this.drawReplaceCardId),
+      drawAfterVictimId:
+          clearDraw ? null : (drawAfterVictimId ?? this.drawAfterVictimId),
+      drawAfterLossReason:
+          clearDraw ? null : (drawAfterLossReason ?? this.drawAfterLossReason),
+      drawAfterResumeAction: clearDraw
+          ? false
+          : (drawAfterResumeAction ?? this.drawAfterResumeAction),
+      drawAfterAllowBlock: clearDraw
+          ? false
+          : (drawAfterAllowBlock ?? this.drawAfterAllowBlock),
     );
   }
 
@@ -447,6 +497,14 @@ class CoupPendingAction {
         'exchangeReturnCount': exchangeReturnCount,
         'examinedCardId': examinedCardId,
         'examinedCardCharacter': examinedCardCharacter?.id,
+        'drawPlayerId': drawPlayerId,
+        'drawCount': drawCount,
+        'drawPurpose': drawPurpose?.name,
+        'drawReplaceCardId': drawReplaceCardId,
+        'drawAfterVictimId': drawAfterVictimId,
+        'drawAfterLossReason': drawAfterLossReason?.name,
+        'drawAfterResumeAction': drawAfterResumeAction,
+        'drawAfterAllowBlock': drawAfterAllowBlock,
       };
 
   factory CoupPendingAction.fromJson(Map<String, dynamic> json) =>
@@ -490,6 +548,25 @@ class CoupPendingAction {
         examinedCardCharacter: json['examinedCardCharacter'] != null
             ? CoupCharacterX.fromId(json['examinedCardCharacter'] as String)
             : null,
+        drawPlayerId: json['drawPlayerId'] as String?,
+        drawCount: (json['drawCount'] as num?)?.toInt() ?? 0,
+        drawPurpose: json['drawPurpose'] != null
+            ? CoupDrawPurpose.values.firstWhere(
+                (e) => e.name == json['drawPurpose'],
+                orElse: () => CoupDrawPurpose.exchangeAmbassador,
+              )
+            : null,
+        drawReplaceCardId: json['drawReplaceCardId'] as String?,
+        drawAfterVictimId: json['drawAfterVictimId'] as String?,
+        drawAfterLossReason: json['drawAfterLossReason'] != null
+            ? CoupLossReason.values.firstWhere(
+                (e) => e.name == json['drawAfterLossReason'],
+                orElse: () => CoupLossReason.actionChallengeFailed,
+              )
+            : null,
+        drawAfterResumeAction:
+            json['drawAfterResumeAction'] as bool? ?? false,
+        drawAfterAllowBlock: json['drawAfterAllowBlock'] as bool? ?? false,
       );
 }
 

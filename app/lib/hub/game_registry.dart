@@ -5,6 +5,10 @@ import '../games/coup/data/coup_catalog.dart';
 import '../games/coup/ui/screens/coup_home_screen.dart';
 import '../games/detetive_forense/network/game_session_controller.dart';
 import '../games/detetive_forense/ui/screens/home_screen.dart';
+import '../games/fishing/data/fishing_catalog.dart';
+import '../games/fishing/ui/screens/fishing_home_screen.dart';
+import '../games/flip7/data/flip7_catalog.dart';
+import '../games/flip7/ui/screens/flip7_home_screen.dart';
 import '../games/uno/data/uno_catalog.dart';
 import '../games/uno/ui/screens/uno_home_screen.dart';
 
@@ -59,7 +63,7 @@ class GameRegistry {
   static final List<HubGameEntry> games = [
     HubGameEntry(
       id: 'detetive_forense',
-      title: 'Detetive Forense',
+      title: 'Deception',
       subtitle: 'Investigação, dedução e blefe na cena do crime',
       playersLabel: '4 a 12 jogadores • Wi-Fi',
       iconAssetPath: 'assets/hub/icone_detetive.png',
@@ -86,6 +90,26 @@ class GameRegistry {
       iconQuarterTurns: 0,
       accentColor: const Color(0xFFE53935),
       screenBuilder: (_) => const UnoHomeScreen(),
+    ),
+    HubGameEntry(
+      id: 'fishing',
+      title: 'Fishing',
+      subtitle: 'Vazas, Baralho do Oceano (1★–5★), Boias e construção de baralho',
+      playersLabel: '3 a 5 jogadores • Wi-Fi',
+      iconAssetPath: FishingCatalog.hubIconPath,
+      iconQuarterTurns: 0,
+      accentColor: const Color(0xFF1995AD),
+      screenBuilder: (_) => const FishingHomeScreen(),
+    ),
+    HubGameEntry(
+      id: 'flip7',
+      title: 'Flip 7',
+      subtitle: 'Force a sorte até 200 pts com Freeze, Flip Three e 2ª Chance',
+      playersLabel: '3 a 18 jogadores • Wi-Fi',
+      iconAssetPath: Flip7Catalog.hubIconPath,
+      iconQuarterTurns: 0,
+      accentColor: const Color(0xFFF5B700),
+      screenBuilder: (_) => const Flip7HomeScreen(),
     ),
   ];
 }

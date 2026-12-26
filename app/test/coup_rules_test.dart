@@ -225,13 +225,19 @@ void main() {
       final engine = CoupEngine(random: Random(12));
       var s = _createCoupGame(engine, 3, forceStartIndex: 0);
 
-      // Embaixador troca 2 cartas
+      // Embaixador troca 2 cartas -> pausa em awaitingCourtDraw exigindo clique no Baralho da Corte!
       s = engine
           .declareAction(s,
               playerId: 'p1', action: CoupActionType.exchangeAmbassador)
           .state;
       s = engine.passOnAction(s, 'p2').state;
       s = engine.passOnAction(s, 'p3').state;
+      expect(s.phase, CoupPhase.awaitingCourtDraw);
+      expect(s.pendingAction!.drawPlayerId, 'p1');
+      expect(s.pendingAction!.drawCount, 2);
+
+      // p1 clica no Baralho da Corte para comprar as 2 cartas!
+      s = engine.drawFromCourtDeck(s, 'p1').state;
       expect(s.phase, CoupPhase.awaitingExchange);
       expect(s.pendingAction!.exchangePoolCards.length, 4);
       expect(s.pendingAction!.exchangeReturnCount, 2);
@@ -249,7 +255,7 @@ void main() {
       expect(s.playerById('p1')!.aliveInfluenceCount, 2);
       expect(s.currentTurnPlayer!.id, 'p2');
 
-      // Inquisidor Investigar: p2 investiga p3
+      // Inquisidor Investigar: p2 investiga p3 e força troca -> p3 deve clicar no Baralho da Corte!
       s = engine
           .declareAction(s,
               playerId: 'p2',
@@ -272,6 +278,12 @@ void main() {
       s = engine
           .inquisitorDecideExamine(s, playerId: 'p2', forceSwap: true)
           .state;
+      expect(s.phase, CoupPhase.awaitingCourtDraw);
+      expect(s.pendingAction!.drawPlayerId, 'p3');
+      expect(s.pendingAction!.drawCount, 1);
+
+      // p3 clica no Baralho da Corte para comprar sua carta nova!
+      s = engine.drawFromCourtDeck(s, 'p3').state;
       expect(s.phase, CoupPhase.awaitingAction);
       expect(s.currentTurnPlayer!.id, 'p3');
     });

@@ -1,11 +1,11 @@
 {
-    "name": "detetive_forense",
-    "short_name": "detetive_forense",
+    "name": "Hub de Jogos",
+    "short_name": "Hub de Jogos",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#0F1126",
+    "theme_color": "#0F1126",
+    "description": "Biblioteca multiplayer Wi-Fi de jogos de tabuleiro (Deception, Coup, UNO, Fishing e Flip 7).",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
