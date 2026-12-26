@@ -21,22 +21,22 @@ class GameEngine {
 
   GameEngine({Random? random}) : _rng = random ?? Random();
 
-  /// Regras 1.1 e 2.1 - 2.9: Distribuição exata de cartas de jogador para 4 a 12 jogadores.
+  /// Distribuição de cartas de jogador para 4 a 12 jogadores:
+  /// - 4 jogadores: 1 Cientista Forense, 1 Assassino, 2 Investigadores.
+  /// - 5 jogadores: 1 Cientista Forense, 1 Assassino, 3 Investigadores (sem Cúmplice e sem Testemunha).
+  /// - 6 a 12 jogadores: 1 Cientista Forense, 1 Assassino, 1 Cúmplice, 1 Testemunha, (N - 4) Investigadores.
   static List<RoleType> buildRolesForPlayerCount(int count) {
     if (count < minPlayers || count > maxPlayers) {
       throw ArgumentError(
           'Quantidade de jogadores deve estar entre $minPlayers e $maxPlayers (recebido: $count).');
     }
-    if (count == 4) {
-      // Regra 2.1: 1 cientista forense, 1 assassino, 2 investigadores.
+    if (count <= 5) {
       return [
         RoleType.forensicScientist,
         RoleType.murderer,
-        RoleType.investigator,
-        RoleType.investigator,
+        for (int i = 0; i < count - 2; i++) RoleType.investigator,
       ];
     }
-    // Regras 2.2 - 2.9: 1 cientista forense, 1 assassino, 1 cúmplice, 1 testemunha, (count - 4) investigadores.
     return [
       RoleType.forensicScientist,
       RoleType.murderer,
@@ -119,7 +119,7 @@ class GameEngine {
       ],
       messages: [
         ...state.messages,
-        _sysMsg('$cleanName entrou na sala${isBot ? ' (Bot)' : ''}.'),
+        _sysMsg('$cleanName entrou na sala.'),
       ],
     );
     return EngineResult(updated);
@@ -593,13 +593,13 @@ class GameEngine {
       // É uma Carta de Evento!
       final ev = tile.eventType!;
 
-      // Testemunho Secreto em partida de 4 jogadores (sem Testemunha) -> descarta e puxa a próxima!
+      // Testemunho Secreto em partida sem Testemunha (4 ou 5 jogadores) -> descarta e puxa a próxima!
       if (ev == EventType.secretTestimony && state.witnessId == null) {
         state = state.copyWith(
           messages: [
             ...state.messages,
             _sysMsg(
-                'Evento "Testemunho Secreto" descartado automaticamente (não há Testemunha em partida de 4 jogadores).'),
+                'Evento "Testemunho Secreto" descartado automaticamente (não há Testemunha nesta partida).'),
           ],
         );
         continue;

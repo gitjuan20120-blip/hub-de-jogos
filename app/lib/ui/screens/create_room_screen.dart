@@ -190,7 +190,7 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
                         const Divider(color: NoirTheme.border),
                         const SizedBox(height: 6),
                         const Text(
-                          'Distribuição oficial de cartas (Regras 2.1 – 2.9):',
+                          'Papéis nesta partida:',
                           style: TextStyle(
                             fontSize: 12,
                             color: NoirTheme.textSecondary,

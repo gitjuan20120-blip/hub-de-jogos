@@ -116,15 +116,15 @@ void main() {
   });
 
   group('Regras 1 e 2 - Distribuição de jogadores (4 a 12)', () {
-    test('Regras 2.1 a 2.9: distribuição exata para 4 até 12 jogadores', () {
+    test('Distribuição exata: 4-5 jogadores sem Cúmplice/Testemunha; 6-12 com Cúmplice e Testemunha', () {
       for (int n = 4; n <= 12; n++) {
         final breakdown = GameEngine.roleBreakdown(n);
         expect(breakdown[RoleType.forensicScientist], 1, reason: 'n=$n');
         expect(breakdown[RoleType.murderer], 1, reason: 'n=$n');
-        if (n == 4) {
-          expect(breakdown[RoleType.accomplice], isNull);
-          expect(breakdown[RoleType.witness], isNull);
-          expect(breakdown[RoleType.investigator], 2);
+        if (n <= 5) {
+          expect(breakdown[RoleType.accomplice], isNull, reason: 'n=$n');
+          expect(breakdown[RoleType.witness], isNull, reason: 'n=$n');
+          expect(breakdown[RoleType.investigator], n - 2, reason: 'n=$n');
         } else {
           expect(breakdown[RoleType.accomplice], 1, reason: 'n=$n');
           expect(breakdown[RoleType.witness], 1, reason: 'n=$n');
@@ -239,23 +239,26 @@ void main() {
   });
 
   group('Regras 5, 6 e 7 - Distintivo e Caçada à Testemunha', () {
-    test('Palpite certo em 4 jogadores dá vitória imediata aos Investigadores', () {
-      final engine = GameEngine(random: Random(15));
-      final lobby = _setupLobbyWithPlayers(engine, 4);
-      final s = _advanceToRound1(engine, lobby);
+    test('Palpite certo em 4 e 5 jogadores dá vitória imediata aos Investigadores (sem Testemunha)', () {
+      for (final count in [4, 5]) {
+        final engine = GameEngine(random: Random(15 + count));
+        final lobby = _setupLobbyWithPlayers(engine, count);
+        final s = _advanceToRound1(engine, lobby);
+        expect(s.witnessId, isNull, reason: 'count=$count');
+        expect(s.accompliceId, isNull, reason: 'count=$count');
 
-      // Investigador fora da sua vez de fala pode usar o distintivo (Regra 5.1)
-      final inv = s.players.firstWhere((p) => p.role == RoleType.investigator);
-      final res = engine.submitBadgeAccusation(
-        s,
-        accuserId: inv.id,
-        targetPlayerId: s.murdererId!,
-        weaponId: s.chosenWeaponId!,
-        clueId: s.chosenClueId!,
-      );
-      expect(res.isOk, isTrue);
-      expect(res.state.phase, GamePhase.gameOver);
-      expect(res.state.winnerTeam, WinnerTeam.investigators);
+        final inv = s.players.firstWhere((p) => p.role == RoleType.investigator);
+        final res = engine.submitBadgeAccusation(
+          s,
+          accuserId: inv.id,
+          targetPlayerId: s.murdererId!,
+          weaponId: s.chosenWeaponId!,
+          clueId: s.chosenClueId!,
+        );
+        expect(res.isOk, isTrue);
+        expect(res.state.phase, GamePhase.gameOver);
+        expect(res.state.winnerTeam, WinnerTeam.investigators);
+      }
     });
 
     test('Palpite certo em 6 jogadores abre Caçada à Testemunha (acerto = Assassino vence, erro = Investigadores vencem)', () {
@@ -441,11 +444,11 @@ void main() {
       expect(s.boardTiles.last.selectedOptionIndex, 5);
     });
 
-    test('Evento 5: Testemunho Secreto (5+ jogadores) e descarte automático (4 jogadores)', () {
+    test('Evento 5: Testemunho Secreto (6+ jogadores) e descarte automático (4 e 5 jogadores)', () {
       final engine = GameEngine(random: Random(34));
-      // 5 jogadores: Testemunha elimina 1 peça e Cientista marca substituta
-      final s5 = _advanceToRound1(engine, _setupLobbyWithPlayers(engine, 5));
-      var s = forceNextEvent(engine, s5, 'evento_testemunho_secreto');
+      // 6 jogadores: Testemunha elimina 1 peça e Cientista marca substituta
+      final s6 = _advanceToRound1(engine, _setupLobbyWithPlayers(engine, 6));
+      var s = forceNextEvent(engine, s6, 'evento_testemunho_secreto');
       expect(s.activeEvent?.eventType, EventType.secretTestimony);
       expect(s.activeEvent?.waitingForWitness, isTrue);
 
@@ -471,11 +474,14 @@ void main() {
       expect(s.phase, GamePhase.discussionRound);
       expect(s.boardTiles.any((b) => b.tileId == repId), isTrue);
 
-      // 4 jogadores (sem Testemunha): descarta automaticamente e puxa pista normal!
-      final s4 = _advanceToRound1(engine, _setupLobbyWithPlayers(engine, 4));
-      final after4 = forceNextEvent(engine, s4, 'evento_testemunho_secreto');
-      expect(after4.phase, GamePhase.scientistNextRound);
-      expect(after4.pendingScientistTileId, isNotNull);
+      // 4 e 5 jogadores (sem Testemunha): descarta automaticamente e puxa pista normal!
+      for (final count in [4, 5]) {
+        final sSmall =
+            _advanceToRound1(engine, _setupLobbyWithPlayers(engine, count));
+        final after = forceNextEvent(engine, sSmall, 'evento_testemunho_secreto');
+        expect(after.phase, GamePhase.scientistNextRound, reason: 'count=$count');
+        expect(after.pendingScientistTileId, isNotNull, reason: 'count=$count');
+      }
     });
   });
 }

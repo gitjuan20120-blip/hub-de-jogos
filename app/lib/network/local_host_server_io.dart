@@ -14,6 +14,7 @@ LocalHostServer createLocalHostServer() => _IoLocalHostServer();
 class _IoLocalHostServer implements LocalHostServer {
   final GameEngine _engine = GameEngine();
   final Map<String, WebSocket> _socketsByPlayerId = {};
+  final Map<String, double> _voiceLevelsByPlayerId = {};
 
   HttpServer? _httpServer;
   RawDatagramSocket? _udpSocket;
@@ -248,6 +249,23 @@ class _IoLocalHostServer implements LocalHostServer {
             return;
           }
 
+          // Atividade vocal leve em tempo real (para sobreposição estilo Discord)
+          if (type == 'voice_activity') {
+            if (boundPlayerId != null) {
+              final level =
+                  ((decoded['level'] as num?)?.toDouble() ?? 0.0).clamp(0.0, 1.0);
+              final isSpeaking = decoded['isSpeaking'] as bool? ?? false;
+              final player = _state?.playerById(boundPlayerId);
+              if (!isSpeaking || (player?.isMuted ?? false) || level <= 0.01) {
+                _voiceLevelsByPlayerId.remove(boundPlayerId);
+              } else {
+                _voiceLevelsByPlayerId[boundPlayerId!] = level;
+              }
+              _broadcastVoiceLevels();
+            }
+            return;
+          }
+
           if (boundPlayerId != null) {
             handleActionFromPlayer(boundPlayerId!, decoded);
           }
@@ -257,8 +275,10 @@ class _IoLocalHostServer implements LocalHostServer {
         if (boundPlayerId != null && _state != null) {
           final pid = boundPlayerId!;
           _socketsByPlayerId.remove(pid);
+          _voiceLevelsByPlayerId.remove(pid);
           _state = _engine.removePlayer(_state!, pid).state;
           _broadcastState();
+          _broadcastVoiceLevels();
           _notifyVoicePeerLeft(pid);
         }
       },
@@ -331,11 +351,12 @@ class _IoLocalHostServer implements LocalHostServer {
         }
         break;
       case 'toggle_mute':
-        res = _engine.toggleMute(
-          _state!,
-          playerId,
-          payload['isMuted'] as bool? ?? false,
-        );
+        final muted = payload['isMuted'] as bool? ?? false;
+        res = _engine.toggleMute(_state!, playerId, muted);
+        if (muted) {
+          _voiceLevelsByPlayerId.remove(playerId);
+          _broadcastVoiceLevels();
+        }
         break;
       case 'chat':
         res = _engine.addChatMessage(
@@ -489,6 +510,18 @@ class _IoLocalHostServer implements LocalHostServer {
     }
   }
 
+  void _broadcastVoiceLevels() {
+    final msg = jsonEncode({
+      'type': 'voice_levels',
+      'levels': _voiceLevelsByPlayerId,
+    });
+    for (final sock in _socketsByPlayerId.values.toList()) {
+      try {
+        sock.add(msg);
+      } catch (_) {}
+    }
+  }
+
   void _broadcastState() {
     if (_state == null) return;
     for (final entry in _socketsByPlayerId.entries.toList()) {
@@ -510,6 +543,7 @@ class _IoLocalHostServer implements LocalHostServer {
     _beaconTimer = null;
     _udpSocket?.close();
     _udpSocket = null;
+    _voiceLevelsByPlayerId.clear();
     final sockets = _socketsByPlayerId.values.toList();
     _socketsByPlayerId.clear();
     for (final sock in sockets) {

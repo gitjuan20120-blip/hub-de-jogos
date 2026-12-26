@@ -18,6 +18,7 @@ void main() {
     );
 
     final latestByPlayer = <String, GameState>{};
+    final latestVoiceLevels = <String, Map<String, double>>{};
     final sockets = <String, WebSocket>{};
 
     Future<void> connectPlayer(String id, String name) async {
@@ -28,6 +29,10 @@ void main() {
         if (msg['type'] == 'state') {
           latestByPlayer[id] =
               GameState.fromJson(msg['state'] as Map<String, dynamic>);
+        } else if (msg['type'] == 'voice_levels') {
+          final levels = (msg['levels'] as Map<String, dynamic>?) ?? {};
+          latestVoiceLevels[id] =
+              levels.map((k, v) => MapEntry(k, (v as num).toDouble()));
         }
       });
       ws.add(jsonEncode({'type': 'join', 'playerId': id, 'name': name}));
@@ -61,10 +66,20 @@ void main() {
       }
     }
 
-    // Testa toggle de microfone sincronizado na rede
+    // Testa atividade vocal em tempo real (overlay estilo Discord) + limpeza ao mutar
+    sockets['p2']!.add(jsonEncode({
+      'type': 'voice_activity',
+      'isSpeaking': true,
+      'level': 0.72,
+    }));
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+    expect(latestVoiceLevels['p3']?['p2'], closeTo(0.72, 0.01));
+
+    // Testa toggle de microfone sincronizado na rede (mutar zera atividade vocal!)
     sockets['p2']!.add(jsonEncode({'type': 'toggle_mute', 'isMuted': true}));
     await Future<void>.delayed(const Duration(milliseconds: 150));
     expect(latestByPlayer['p3']!.playerById('p2')!.isMuted, isTrue);
+    expect(latestVoiceLevels['p3']?['p2'], isNull);
 
     for (final ws in sockets.values) {
       await ws.close();

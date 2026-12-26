@@ -11,6 +11,20 @@ import '../voice/voice_chat_service.dart';
 import 'local_host_server.dart';
 import 'network_info_service.dart';
 
+class SpeakingParticipant {
+  final String playerId;
+  final String name;
+  final bool isSelf;
+  final double level;
+
+  const SpeakingParticipant({
+    required this.playerId,
+    required this.name,
+    required this.isSelf,
+    required this.level,
+  });
+}
+
 class GameSessionController extends ChangeNotifier {
   final VoiceChatService voice = VoiceChatService();
   final LocalHostServer _hostServer = LocalHostServer();
@@ -28,6 +42,7 @@ class GameSessionController extends ChangeNotifier {
   bool _isLocalDemoMode = false;
   bool _allowPerspectiveSwitchInDemo = false;
   bool _isDisposed = false;
+  final Map<String, double> _remoteVoiceLevels = {};
 
   @override
   void notifyListeners() {
@@ -48,6 +63,42 @@ class GameSessionController extends ChangeNotifier {
 
   PlayerState? get selfPlayer => _state?.playerById(_selfId);
   bool get isHost => selfPlayer?.isHost ?? false;
+
+  /// Retorna o nível de áudio atual (0.0 a 1.0) de um jogador na sala.
+  double voiceLevelForPlayer(String playerId) {
+    final player = _state?.playerById(playerId);
+    if (player != null && player.isMuted) return 0.0;
+    if (playerId == _selfId) {
+      return voice.localAudioLevel;
+    }
+    final reported = _remoteVoiceLevels[playerId] ?? 0.0;
+    final measured = voice.peerAudioLevels[playerId] ?? 0.0;
+    return max(reported, measured);
+  }
+
+  bool isPlayerSpeaking(String playerId) =>
+      voiceLevelForPlayer(playerId) >= VoiceChatService.speakingThreshold;
+
+  /// Lista discreta de jogadores falando neste instante (para sobreposição estilo Discord).
+  List<SpeakingParticipant> get activeSpeakers {
+    final s = _state;
+    if (s == null) return const [];
+    final speakers = <SpeakingParticipant>[];
+    for (final p in s.players) {
+      if (p.isMuted) continue;
+      final level = voiceLevelForPlayer(p.id);
+      if (level >= VoiceChatService.speakingThreshold) {
+        speakers.add(SpeakingParticipant(
+          playerId: p.id,
+          name: p.name,
+          isSelf: p.id == _selfId,
+          level: level,
+        ));
+      }
+    }
+    speakers.sort((a, b) => b.level.compareTo(a.level));
+    return speakers;
+  }
 
   GameSessionController() {
     voice.addListener(_onVoiceChanged);
@@ -229,6 +280,17 @@ class GameSessionController extends ChangeNotifier {
                 firstStateCompleter.complete(false);
               }
               notifyListeners();
+            } else if (type == 'voice_levels') {
+              final rawLevels =
+                  (decoded['levels'] as Map<String, dynamic>?) ?? const {};
+              _remoteVoiceLevels
+                ..clear()
+                ..addEntries(
+                  rawLevels.entries.map(
+                    (e) => MapEntry(e.key, (e.value as num).toDouble()),
+                  ),
+                );
+              notifyListeners();
             } else if (type == 'rtc_peer_joined') {
               final peerId = decoded['peerId'] as String?;
               if (peerId != null) {
@@ -281,6 +343,11 @@ class GameSessionController extends ChangeNotifier {
       await voice.initialize(
         selfId: playerId,
         signalSender: (signal) => _sendRaw(signal),
+        onLocalActivity: (level, speaking) => _sendRaw({
+          'type': 'voice_activity',
+          'isSpeaking': speaking,
+          'level': level,
+        }),
       );
 
       return true;
@@ -638,6 +705,7 @@ class GameSessionController extends ChangeNotifier {
     _channel = null;
     await voice.disposeVoice(notify: notify);
     await _hostServer.stop();
+    _remoteVoiceLevels.clear();
     _state = null;
     _localAuthoritativeState = null;
     _selfId = null;

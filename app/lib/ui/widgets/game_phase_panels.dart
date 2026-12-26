@@ -43,7 +43,7 @@ class _RoleRevealPanelState extends State<RoleRevealPanel> {
         child: Column(
           children: [
             Text(
-              'FASE 1 • SUA CARTA DE JOGADOR',
+              'SUA CARTA DE JOGADOR',
               style: TextStyle(
                 color: NoirTheme.badgeGold,
                 fontWeight: FontWeight.w900,
@@ -182,7 +182,7 @@ class _NightKillerPanelState extends State<NightKillerPanel> {
       return _NightSleepCard(
         title: 'NOITE • OLHOS FECHADOS',
         subtitle:
-            'Apenas o Assassino${widget.state.players.length >= 5 ? ' e o Cúmplice' : ''} estão acordados escolhendo a Arma do Crime e a Pista do Crime...',
+            'Apenas o Assassino${widget.state.players.length >= 6 ? ' e o Cúmplice' : ''} estão acordados escolhendo a Arma do Crime e a Pista do Crime...',
       );
     }
 
@@ -496,14 +496,6 @@ class _ScientistSetupRound1PanelState extends State<ScientistSetupRound1Panel> {
   int? _locationOption;
   final Map<String, int> _sceneOptions = {};
 
-  @override
-  void initState() {
-    super.initState();
-    if (widget.state.scientistSetupLocationIds.isNotEmpty) {
-      _selectedLocationId = widget.state.scientistSetupLocationIds.first;
-    }
-  }
-
   bool get _isComplete =>
       _causeOption != null &&
       _selectedLocationId != null &&
@@ -530,7 +522,7 @@ class _ScientistSetupRound1PanelState extends State<ScientistSetupRound1Panel> {
               SizedBox(width: 14),
               Expanded(
                 child: Text(
-                  'Todos abram os olhos! O Cientista Forense está analisando a cena e posicionando as 4 balas iniciais (Causa da Morte, Local e 2 Pistas)...',
+                  'Todos abram os olhos! O Cientista Forense está analisando a cena e escolhendo as 4 pistas iniciais (Causa da Morte, Local e 2 Pistas)...',
                   style: TextStyle(fontSize: 13),
                 ),
               ),
@@ -540,9 +532,9 @@ class _ScientistSetupRound1PanelState extends State<ScientistSetupRound1Panel> {
       );
     }
 
-    final selectedLocTile = _selectedLocationId != null
+    final ScientistTile? selectedLocTile = _selectedLocationId != null
         ? CardCatalog.scientistTileById(_selectedLocationId!)
-        : CardCatalog.locationTiles.first;
+        : null;
 
     return Card(
       shape: RoundedRectangleBorder(
@@ -564,42 +556,120 @@ class _ScientistSetupRound1PanelState extends State<ScientistSetupRound1Panel> {
             ),
             const SizedBox(height: 4),
             const Text(
-              'Toque diretamente sobre a opção em cada carta (ou nos botões abaixo dela) para posicionar a Bala. Nenhuma carta de evento é retirada na 1ª rodada.',
+              '1) Escolha livremente qual das 4 cartas de Local do Crime deseja usar.\n2) Toque na opção desejada em cada uma das 4 cartas para posicionar o marcador de bala.',
               style: TextStyle(fontSize: 12, color: NoirTheme.textSecondary),
             ),
             const SizedBox(height: 12),
 
-            // 1) Escolher 1 dentre os 4 Locais do Crime
+            // 1) Mostrar todas as 4 cartas completas de Local do Crime para escolha 100% livre do Cientista
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Escolha 1 das 4 cartas de Local do Crime:',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: NoirTheme.locationGreen,
+                  ),
+                ),
+                if (_selectedLocationId != null)
+                  const Text(
+                    'Escolhida ✓',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                      color: NoirTheme.locationGreen,
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 214,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: widget.state.scientistSetupLocationIds.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 10),
+                itemBuilder: (ctx, i) {
+                  final locId = widget.state.scientistSetupLocationIds[i];
+                  final tile = CardCatalog.scientistTileById(locId);
+                  final isPicked = _selectedLocationId == locId;
+                  return GestureDetector(
+                    onTap: () => setState(() {
+                      if (_selectedLocationId != locId) {
+                        _selectedLocationId = locId;
+                        _locationOption = null;
+                      }
+                    }),
+                    child: SizedBox(
+                      width: 102,
+                      child: Column(
+                        children: [
+                          Expanded(
+                            child: ScientistTileWidget(
+                              tile: tile,
+                              isHighlighted: isPicked,
+                              onTapCard: () => setState(() {
+                                if (_selectedLocationId != locId) {
+                                  _selectedLocationId = locId;
+                                  _locationOption = null;
+                                }
+                              }),
+                              onZoomTap: () => CardZoomModal.showScientistTile(
+                                context,
+                                tile: tile,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 5, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: isPicked
+                                  ? NoirTheme.locationGreen
+                                      .withValues(alpha: 0.25)
+                                  : NoirTheme.surfaceElevated,
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: isPicked
+                                    ? NoirTheme.locationGreen
+                                    : NoirTheme.border,
+                              ),
+                            ),
+                            child: Text(
+                              isPicked ? 'SELECIONADA' : 'ESCOLHER',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w900,
+                                color: isPicked
+                                    ? NoirTheme.locationGreen
+                                    : NoirTheme.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // 2) As 4 cartas da Rodada 1 para posicionar as 4 balas
             const Text(
-              'Escolha 1 das 4 cartas de Local do Crime:',
+              'Marque 1 opção com a bala em cada carta:',
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w800,
-                color: NoirTheme.locationGreen,
+                color: NoirTheme.badgeGold,
               ),
             ),
             const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: widget.state.scientistSetupLocationIds.map((locId) {
-                final tile = CardCatalog.scientistTileById(locId);
-                final selected = _selectedLocationId == locId;
-                return ChoiceChip(
-                  selected: selected,
-                  selectedColor:
-                      NoirTheme.locationGreen.withValues(alpha: 0.28),
-                  label: Text(tile.options.first),
-                  onSelected: (_) => setState(() {
-                    _selectedLocationId = locId;
-                    _locationOption = null;
-                  }),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 14),
-
-            // 2) As 4 cartas da Rodada 1 para posicionar as 4 balas
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
@@ -611,11 +681,43 @@ class _ScientistSetupRound1PanelState extends State<ScientistSetupRound1Panel> {
                     onSelect: (opt) => setState(() => _causeOption = opt),
                   ),
                   const SizedBox(width: 12),
-                  _InteractiveTilePicker(
-                    tile: selectedLocTile,
-                    selectedOption: _locationOption,
-                    onSelect: (opt) => setState(() => _locationOption = opt),
-                  ),
+                  if (selectedLocTile != null)
+                    _InteractiveTilePicker(
+                      tile: selectedLocTile,
+                      selectedOption: _locationOption,
+                      onSelect: (opt) => setState(() => _locationOption = opt),
+                    )
+                  else
+                    Container(
+                      width: 158,
+                      height: 336,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: NoirTheme.surfaceElevated,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: NoirTheme.locationGreen.withValues(alpha: 0.55),
+                          width: 1.4,
+                        ),
+                      ),
+                      child: const Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.touch_app_rounded,
+                              color: NoirTheme.locationGreen, size: 34),
+                          SizedBox(height: 10),
+                          Text(
+                            'Selecione 1 das 4 cartas de Local do Crime acima para marcar a bala',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: NoirTheme.locationGreen,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   for (final sceneId in widget.state.scientistSetupSceneIds) ...[
                     const SizedBox(width: 12),
                     _InteractiveTilePicker(
@@ -642,8 +744,10 @@ class _ScientistSetupRound1PanelState extends State<ScientistSetupRound1Panel> {
                   : null,
               icon: const Icon(Icons.check_circle_outline),
               label: Text(_isComplete
-                  ? 'CONFIRMAR 4 BALAS E INICIAR RODADA 1'
-                  : 'MARQUE A BALA EM TODAS AS 4 CARTAS'),
+                  ? 'CONFIRMAR 4 MARCAÇÕES E INICIAR RODADA 1'
+                  : (_selectedLocationId == null
+                      ? 'ESCOLHA 1 LOCAL DO CRIME E MARQUE AS 4 CARTAS'
+                      : 'MARQUE A BALA EM TODAS AS 4 CARTAS')),
             ),
           ],
         ),

@@ -106,10 +106,12 @@ class _LobbyScreenState extends State<LobbyScreen> {
                 ),
               ],
             ),
-            body: Column(
+            body: Stack(
               children: [
-                VoiceBar(controller: widget.controller),
-                Expanded(
+                Column(
+                  children: [
+                    VoiceBar(controller: widget.controller),
+                    Expanded(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.all(16),
                     child: Center(
@@ -207,16 +209,6 @@ class _LobbyScreenState extends State<LobbyScreen> {
                                             fontWeight: FontWeight.w800,
                                           ),
                                         ),
-                                        if (isHost &&
-                                            state.players.length <
-                                                state.targetPlayerCount)
-                                          TextButton.icon(
-                                            onPressed: widget.controller.addBot,
-                                            icon: const Icon(
-                                                Icons.smart_toy_outlined,
-                                                size: 17),
-                                            label: const Text('+ Bot'),
-                                          ),
                                       ],
                                     ),
                                     if (isHost) ...[
@@ -269,9 +261,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
                                                     .withValues(alpha: 0.25)
                                                 : NoirTheme.surfaceElevated,
                                             child: Icon(
-                                              p.isBot
-                                                  ? Icons.smart_toy_outlined
-                                                  : Icons.person,
+                                              Icons.person,
                                               color: p.isHost
                                                   ? NoirTheme.badgeGold
                                                   : NoirTheme.textPrimary,
@@ -286,9 +276,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
                                           subtitle: Text(
                                             p.isHost
                                                 ? 'Anfitrião da Sala'
-                                                : (p.isBot
-                                                    ? 'Bot local para teste'
-                                                    : 'Conectado'),
+                                                : 'Conectado',
                                             style: const TextStyle(
                                               fontSize: 11.5,
                                               color: NoirTheme.textSecondary,
@@ -297,14 +285,11 @@ class _LobbyScreenState extends State<LobbyScreen> {
                                           trailing: Row(
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
-                                              Icon(
-                                                p.isMuted
-                                                    ? Icons.mic_off
-                                                    : Icons.mic,
+                                              AnimatedMicIcon(
+                                                isMuted: p.isMuted,
+                                                audioLevel: widget.controller
+                                                    .voiceLevelForPlayer(p.id),
                                                 size: 18,
-                                                color: p.isMuted
-                                                    ? NoirTheme.crimsonGlow
-                                                    : NoirTheme.locationGreen,
                                               ),
                                               if (isHost && !p.isHost)
                                                 IconButton(
@@ -409,8 +394,11 @@ class _LobbyScreenState extends State<LobbyScreen> {
                 ),
               ],
             ),
-          ),
-        );
+            DiscordVoiceOverlay(controller: widget.controller),
+          ],
+        ),
+      ),
+    );
       },
     );
   }

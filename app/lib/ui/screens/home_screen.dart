@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../models/card_models.dart';
-import '../../models/game_models.dart';
 import '../../network/game_session_controller.dart';
 import '../theme/noir_theme.dart';
 import '../widgets/game_card_widget.dart';
 import 'create_room_screen.dart';
 import 'join_room_screen.dart';
-import 'lobby_screen.dart';
 import 'rules_screen.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -41,7 +39,7 @@ class HomeScreen extends StatelessWidget {
                   children: [
                     // Leque decorativo com cartas reais do jogo
                     SizedBox(
-                      height: 148,
+                      height: 152,
                       child: Stack(
                         alignment: Alignment.center,
                         children: [
@@ -98,7 +96,7 @@ class HomeScreen extends StatelessWidget {
                         letterSpacing: 0.5,
                       ),
                     ),
-                    const SizedBox(height: 26),
+                    const SizedBox(height: 28),
 
                     // Ação principal: Criar Sala
                     ElevatedButton.icon(
@@ -142,18 +140,7 @@ class HomeScreen extends StatelessWidget {
                             fontWeight: FontWeight.w800, letterSpacing: 0.4),
                       ),
                     ),
-                    const SizedBox(height: 12),
-
-                    // Modo rápido local com bots para testar imediatamente
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                      ),
-                      onPressed: () => _openQuickLocalTest(context),
-                      icon: const Icon(Icons.play_arrow_rounded, size: 22),
-                      label: const Text('TESTE RÁPIDO LOCAL (COM BOTS)'),
-                    ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 14),
 
                     // Regras do jogo
                     TextButton.icon(
@@ -167,13 +154,13 @@ class HomeScreen extends StatelessWidget {
                       icon: const Icon(Icons.menu_book_rounded,
                           color: NoirTheme.textSecondary),
                       label: const Text(
-                        'Ler Regras do Jogo e Cartas de Evento',
+                        'Como Jogar e Cartas de Evento',
                         style: TextStyle(color: NoirTheme.textSecondary),
                       ),
                     ),
                     const SizedBox(height: 22),
 
-                    // Destaques de funcionalidades & privacidade
+                    // Destaques de funcionalidades
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
@@ -194,7 +181,7 @@ class HomeScreen extends StatelessWidget {
                             icon: Icons.mic_rounded,
                             color: NoirTheme.weaponCyan,
                             text:
-                                'Chat de voz integrado ponto-a-ponto com botão de mutar.',
+                                'Chat de voz integrado com indicador de quem está falando e mute.',
                           ),
                           SizedBox(height: 8),
                           _FeatureRow(
@@ -208,7 +195,7 @@ class HomeScreen extends StatelessWidget {
                             icon: Icons.shield_outlined,
                             color: NoirTheme.causePurple,
                             text:
-                                'Zero coleta de dados: tudo funciona 100% na sua rede local.',
+                                'Privacidade total: tudo funciona 100% na sua rede local.',
                           ),
                         ],
                       ),
@@ -247,77 +234,6 @@ class HomeScreen extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  Future<void> _openQuickLocalTest(BuildContext context) async {
-    int selectedCount = 5;
-    final nameCtrl = TextEditingController(text: 'Você');
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          backgroundColor: NoirTheme.surface,
-          title: const Text('Teste Rápido Local'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Inicia uma sala local instantânea preenchida com bots para testar todas as regras, cartas, zoom e eventos.',
-                style: TextStyle(fontSize: 13, color: NoirTheme.textSecondary),
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: nameCtrl,
-                decoration: const InputDecoration(labelText: 'Seu nome'),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                'Quantidade de jogadores: $selectedCount',
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              Slider(
-                value: selectedCount.toDouble(),
-                min: 4,
-                max: 12,
-                divisions: 8,
-                activeColor: NoirTheme.crimson,
-                label: '$selectedCount',
-                onChanged: (v) => setLocal(() => selectedCount = v.round()),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancelar'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Abrir Sala'),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    if (confirmed != true || !context.mounted) return;
-
-    final ok = await controller.createRoom(
-      hostName: nameCtrl.text.trim().isEmpty ? 'Você' : nameCtrl.text.trim(),
-      roomName: 'Caso Local (Teste)',
-      targetPlayerCount: selectedCount,
-      preferredConnection: NetworkConnectionType.localDemo,
-      demoLocalOnly: true,
-    );
-
-    if (ok && context.mounted) {
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => LobbyScreen(controller: controller),
-        ),
-      );
-    }
   }
 }
 

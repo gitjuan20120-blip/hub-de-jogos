@@ -174,94 +174,103 @@ class _GameScreenState extends State<GameScreen> {
                 ),
               ],
             ),
-            body: Column(
+            body: Stack(
               children: [
-                // Barra fixa de Chat de Voz com botão de mutar microfone
-                VoiceBar(controller: widget.controller),
+                Column(
+                  children: [
+                    // Barra fixa de Chat de Voz com animação de microfone e mute
+                    VoiceBar(controller: widget.controller),
 
-                // Lembrete secreto fixo para o Cientista / Assassino / Cúmplice / Testemunha
-                _buildSecretReminderStrip(context, state, self),
+                    // Lembrete secreto fixo para o Cientista / Assassino / Cúmplice / Testemunha
+                    _buildSecretReminderStrip(context, state, self),
 
-                // Conteúdo rolável principal da mesa
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 96),
-                    children: [
-                      // Banner do último acontecimento
-                      if (state.lastAnnouncement != null)
-                        Container(
-                          margin: const EdgeInsets.only(bottom: 10),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 9),
-                          decoration: BoxDecoration(
-                            color: NoirTheme.surfaceElevated,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                                color: NoirTheme.badgeGold.withValues(alpha: 0.45)),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.campaign_rounded,
-                                  size: 18, color: NoirTheme.badgeGold),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  state.lastAnnouncement!,
-                                  style: const TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w600,
+                    // Conteúdo rolável principal da mesa
+                    Expanded(
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(12, 10, 12, 96),
+                        children: [
+                          // Banner do último acontecimento
+                          if (state.lastAnnouncement != null)
+                            Container(
+                              margin: const EdgeInsets.only(bottom: 10),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 9),
+                              decoration: BoxDecoration(
+                                color: NoirTheme.surfaceElevated,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                    color: NoirTheme.badgeGold
+                                        .withValues(alpha: 0.45)),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.campaign_rounded,
+                                      size: 18, color: NoirTheme.badgeGold),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      state.lastAnnouncement!,
+                                      style: const TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
                                   ),
+                                ],
+                              ),
+                            ),
+
+                          // Painel contextual da fase atual
+                          _buildPhasePanel(state, self),
+                          const SizedBox(height: 12),
+
+                          // Painel da Cena do Crime: Cartas colocadas pelo Cientista Forense (com Zoom!)
+                          if (state.boardTiles.isNotEmpty) ...[
+                            _buildScientistBoardSection(context, state),
+                            const SizedBox(height: 14),
+                          ],
+
+                          // Mesa de todos os jogadores (4 Armas + 4 Pistas cada, TODAS com Zoom!)
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text(
+                                'CARTAS DOS JOGADORES (TOQUE PARA DAR ZOOM)',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 0.7,
+                                  color: NoirTheme.textSecondary,
                                 ),
                               ),
+                              if (state.accusations.isNotEmpty)
+                                Text(
+                                  '${state.accusations.length} palpite(s)',
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    color: NoirTheme.crimsonGlow,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
                             ],
                           ),
-                        ),
-
-                      // Painel contextual da fase atual
-                      _buildPhasePanel(state, self),
-                      const SizedBox(height: 12),
-
-                      // Painel da Cena do Crime: Cartas colocadas pelo Cientista Forense (com Zoom!)
-                      if (state.boardTiles.isNotEmpty) ...[
-                        _buildScientistBoardSection(context, state),
-                        const SizedBox(height: 14),
-                      ],
-
-                      // Mesa de todos os jogadores (4 Armas + 4 Pistas cada, TODAS com Zoom!)
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'CARTAS DOS JOGADORES (TOQUE PARA DAR ZOOM)',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 0.7,
-                              color: NoirTheme.textSecondary,
+                          const SizedBox(height: 8),
+                          ...nonScientists.map(
+                            (player) => _PlayerTableCard(
+                              player: player,
+                              state: state,
+                              self: self,
+                              voiceLevel: widget.controller
+                                  .voiceLevelForPlayer(player.id),
                             ),
                           ),
-                          if (state.accusations.isNotEmpty)
-                            Text(
-                              '${state.accusations.length} palpite(s)',
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                color: NoirTheme.crimsonGlow,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
                         ],
                       ),
-                      const SizedBox(height: 8),
-                      ...nonScientists.map(
-                        (player) => _PlayerTableCard(
-                          player: player,
-                          state: state,
-                          self: self,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
+                // Sobreposição discreta na lateral estilo Discord mostrando quem está falando
+                DiscordVoiceOverlay(controller: widget.controller),
               ],
             ),
 
@@ -981,11 +990,13 @@ class _PlayerTableCard extends StatelessWidget {
   final PlayerState player;
   final GameState state;
   final PlayerState self;
+  final double voiceLevel;
 
   const _PlayerTableCard({
     required this.player,
     required this.state,
     required this.self,
+    required this.voiceLevel,
   });
 
   @override
@@ -1017,12 +1028,10 @@ class _PlayerTableCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(
-                  player.isMuted ? Icons.mic_off : Icons.mic,
+                AnimatedMicIcon(
+                  isMuted: player.isMuted,
+                  audioLevel: voiceLevel,
                   size: 16,
-                  color: player.isMuted
-                      ? NoirTheme.crimsonGlow
-                      : NoirTheme.locationGreen,
                 ),
                 const SizedBox(width: 6),
                 Expanded(

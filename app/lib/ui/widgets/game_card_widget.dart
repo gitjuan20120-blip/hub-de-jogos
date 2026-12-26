@@ -358,7 +358,8 @@ class ScientistTileWidget extends StatelessWidget {
   }
 }
 
-/// Marcador de Bala oficial da pasta `itens de jogador/bala.jpg`.
+/// Ícone personalizado de marcador de bala forense usado pelo Cientista Forense
+/// para apontar a opção escolhida em cada carta de pista.
 class BulletMarkerChip extends StatelessWidget {
   final bool compact;
 
@@ -366,31 +367,117 @@ class BulletMarkerChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final width = compact ? 34.0 : 48.0;
+    final width = compact ? 38.0 : 54.0;
     final height = compact ? 20.0 : 28.0;
     return Container(
       width: width,
       height: height,
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 4 : 6,
+        vertical: compact ? 3 : 4,
+      ),
       decoration: BoxDecoration(
+        color: const Color(0xE611141C),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: NoirTheme.badgeGold, width: 1.8),
+        border: Border.all(color: NoirTheme.badgeGold, width: 1.5),
         boxShadow: [
           BoxShadow(
             color: NoirTheme.badgeGold.withValues(alpha: 0.65),
             blurRadius: 8,
-            spreadRadius: 1,
+            spreadRadius: 0.5,
           ),
         ],
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(999),
-        child: Image.asset(
-          ItemAssets.bulletPath,
-          fit: BoxFit.cover,
-        ),
+      child: CustomPaint(
+        painter: _ForensicBulletPainter(),
       ),
     );
   }
+}
+
+class _ForensicBulletPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final cy = h / 2;
+
+    // 1. Base / Culote da cápsula (lado esquerdo)
+    final rimRect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(0, h * 0.14, w * 0.11, h * 0.72),
+      Radius.circular(h * 0.15),
+    );
+    final brassShader = const LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [
+        Color(0xFFFFF1B8),
+        Color(0xFFE5A93B),
+        Color(0xFF9C6615),
+        Color(0xFFD79B2D),
+      ],
+      stops: [0.0, 0.35, 0.78, 1.0],
+    ).createShader(Rect.fromLTWH(0, 0, w, h));
+
+    final brassPaint = Paint()..shader = brassShader;
+    canvas.drawRRect(rimRect, brassPaint);
+
+    // 2. Ranhura de extração
+    final groovePaint = Paint()..color = const Color(0xFF5D3A08);
+    canvas.drawRect(
+      Rect.fromLTWH(w * 0.11, h * 0.24, w * 0.06, h * 0.52),
+      groovePaint,
+    );
+
+    // 3. Corpo principal do estojo metálico
+    final casingRect = RRect.fromRectAndCorners(
+      Rect.fromLTWH(w * 0.17, h * 0.16, w * 0.45, h * 0.68),
+      topLeft: Radius.circular(h * 0.08),
+      bottomLeft: Radius.circular(h * 0.08),
+    );
+    canvas.drawRRect(casingRect, brassPaint);
+
+    // 4. Ranhura de crimpagem entre estojo e ogiva
+    canvas.drawRect(
+      Rect.fromLTWH(w * 0.58, h * 0.18, w * 0.04, h * 0.64),
+      groovePaint,
+    );
+
+    // 5. Ponta ogival polida em cobre/dourado apontando para a direita
+    final tipPath = Path()
+      ..moveTo(w * 0.62, h * 0.18)
+      ..quadraticBezierTo(w * 0.88, h * 0.20, w, cy)
+      ..quadraticBezierTo(w * 0.88, h * 0.80, w * 0.62, h * 0.82)
+      ..close();
+
+    final copperShader = const LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [
+        Color(0xFFFFE5B4),
+        Color(0xFFD97932),
+        Color(0xFF8A3E12),
+        Color(0xFFC66826),
+      ],
+      stops: [0.0, 0.35, 0.8, 1.0],
+    ).createShader(Rect.fromLTWH(w * 0.62, 0, w * 0.38, h));
+
+    canvas.drawPath(tipPath, Paint()..shader = copperShader);
+
+    // 6. Brilho especular superior (efeito metálico polido)
+    final highlightPaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.55)
+      ..strokeWidth = (h * 0.10).clamp(1.0, 2.2)
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(
+      Offset(w * 0.21, h * 0.30),
+      Offset(w * 0.80, h * 0.34),
+      highlightPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 /// Distintivo oficial da pasta `itens de jogador/distintivo.jpg`.
