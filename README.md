@@ -2,6 +2,28 @@
 
 Aplicativo multiplataforma em **Flutter** (Android e iOS) estruturado como uma **Biblioteca / Hub extensível de jogos de tabuleiro**, onde cada jogo possui sua própria pasta isolada de regras, modelos, motor, rede e telas.
 
+## Download Direto (Última Versão)
+
+Os botões abaixo apontam sempre para a compilação mais recente publicada automaticamente pelo GitHub Actions:
+
+<p align="left">
+  <a href="https://github.com/gitjuan20120-blip/detetive-forense/releases/latest/download/HubDeJogos-Android.apk">
+    <img src="https://img.shields.io/badge/Baixar%20para%20Android-APK%20Direto-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Baixar para Android (APK)" />
+  </a>
+  &nbsp;
+  <a href="https://github.com/gitjuan20120-blip/detetive-forense/releases/latest/download/HubDeJogos-iOS-unsigned.ipa">
+    <img src="https://img.shields.io/badge/Baixar%20para%20iOS-IPA%20Direto-000000?style=for-the-badge&logo=apple&logoColor=white" alt="Baixar para iOS (IPA)" />
+  </a>
+  &nbsp;
+  <a href="https://github.com/gitjuan20120-blip/detetive-forense/releases/latest">
+    <img src="https://img.shields.io/badge/Ver%20Todas%20as%20Vers%C3%B5es-GitHub%20Releases-24292F?style=for-the-badge&logo=github&logoColor=white" alt="Ver GitHub Releases" />
+  </a>
+</p>
+
+> **Como instalar:**
+> - **Android (`.apk`):** toque no botão **Baixar para Android**, abra o arquivo baixado e permita a instalação de fontes desconhecidas.
+> - **iOS (`.ipa` não assinado):** toque no botão **Baixar para iOS** e instale utilizando **AltStore**, **Sideloadly** ou **TrollStore**.
+
 ## Estrutura Modular do Repositório
 
 ```text

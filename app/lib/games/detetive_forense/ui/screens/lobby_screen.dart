@@ -6,7 +6,7 @@ import '../../models/card_models.dart';
 import '../../models/game_models.dart';
 import '../../network/game_session_controller.dart';
 import '../../../../core/theme/noir_theme.dart';
-import '../widgets/voice_bar.dart';
+import '../../../../core/voice/voice_widgets.dart';
 import 'game_screen.dart';
 
 class LobbyScreen extends StatefulWidget {
@@ -110,7 +110,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
               children: [
                 Column(
                   children: [
-                    VoiceBar(controller: widget.controller),
+                    SharedVoiceBar(session: widget.controller),
                     Expanded(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.all(16),
@@ -419,7 +419,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
                 ),
               ],
             ),
-            DiscordVoiceOverlay(controller: widget.controller),
+            SharedDiscordVoiceOverlay(session: widget.controller),
           ],
         ),
       ),

@@ -8,12 +8,14 @@ class OrientedCardImage extends StatelessWidget {
   final String assetPath;
   final int quarterTurns;
   final BoxFit fit;
+  final int? cacheWidth;
 
   const OrientedCardImage({
     super.key,
     required this.assetPath,
     this.quarterTurns = 0,
     this.fit = BoxFit.cover,
+    this.cacheWidth,
   });
 
   @override
@@ -21,6 +23,7 @@ class OrientedCardImage extends StatelessWidget {
     final img = Image.asset(
       assetPath,
       fit: fit,
+      cacheWidth: cacheWidth,
       filterQuality: FilterQuality.medium,
       errorBuilder: (ctx, err, _) => Container(
         color: NoirTheme.surfaceElevated,
@@ -102,7 +105,11 @@ class EvidenceCardTile extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              OrientedCardImage(assetPath: displayAsset, quarterTurns: turns),
+              OrientedCardImage(
+                assetPath: displayAsset,
+                quarterTurns: turns,
+                cacheWidth: 320,
+              ),
               // Gradiente discreto na base para o rótulo + botão de zoom
               Positioned(
                 left: 0,
@@ -202,7 +209,7 @@ class EvidenceCardTile extends StatelessWidget {
   }
 }
 
-/// Peça de Pista do Cientista Forense com sobreposição fiel do Marcador de Bala (bullet.jpg)
+/// Peça de Pista do Cientista Forense com sobreposição do Marcador Forense vetorial
 /// posicionado na opção exata (0..5) e suporte a clique direto ou Zoom interativo.
 class ScientistTileWidget extends StatelessWidget {
   final ScientistTile tile;
@@ -268,6 +275,7 @@ class ScientistTileWidget extends StatelessWidget {
                     assetPath: tile.backAssetPath,
                     quarterTurns: tile.backQuarterTurns,
                     fit: BoxFit.cover,
+                    cacheWidth: 420,
                   )
                 : Stack(
                     fit: StackFit.expand,
@@ -275,6 +283,7 @@ class ScientistTileWidget extends StatelessWidget {
                       Image.asset(
                         tile.frontAssetPath,
                         fit: BoxFit.cover,
+                        cacheWidth: 420,
                         filterQuality: FilterQuality.medium,
                       ),
                       if (!tile.isEvent && tile.options.length == 6)
@@ -513,6 +522,7 @@ class DetectiveBadgeIcon extends StatelessWidget {
               child: Image.asset(
                 ItemAssets.badgePath,
                 fit: BoxFit.cover,
+                cacheWidth: 128,
               ),
             ),
           ),

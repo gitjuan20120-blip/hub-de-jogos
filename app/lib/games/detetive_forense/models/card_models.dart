@@ -212,7 +212,6 @@ class PlacedTile {
 }
 
 class ItemAssets {
-  static const String bulletPath = 'assets/items/bullet.jpg';
   static const String badgePath = 'assets/items/badge.jpg';
   static const String roleBackPath = 'assets/cards/roles/back.jpg';
   static const int roleBackQuarterTurns = 3;

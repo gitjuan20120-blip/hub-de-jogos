@@ -53,6 +53,7 @@ class HubScreen extends StatelessWidget {
                                   child: Image.asset(
                                     'assets/hub/app_icon_hub.png',
                                     fit: BoxFit.cover,
+                                    cacheWidth: 144,
                                   ),
                                 ),
                               ),
@@ -176,6 +177,7 @@ class _HubGameCard extends StatelessWidget {
                         ? Image.asset(
                             game.iconAssetPath,
                             fit: BoxFit.cover,
+                            cacheWidth: 520,
                             filterQuality: FilterQuality.medium,
                           )
                         : RotatedBox(
@@ -183,6 +185,7 @@ class _HubGameCard extends StatelessWidget {
                             child: Image.asset(
                               game.iconAssetPath,
                               fit: BoxFit.cover,
+                              cacheWidth: 520,
                               filterQuality: FilterQuality.medium,
                             ),
                           ),

@@ -200,6 +200,18 @@ class _IoFlip7HostServer implements Flip7HostServer {
           final type = decoded['type'] as String? ?? '';
 
           if (type == 'join') {
+            final incomingGameId = decoded['gameId'] as String?;
+            if (incomingGameId != null &&
+                incomingGameId.isNotEmpty &&
+                incomingGameId != 'flip7') {
+              socket.add(jsonEncode({
+                'type': 'error',
+                'message':
+                    'Esta sala é de Flip 7. Abra Flip 7 no Hub para entrar.',
+              }));
+              unawaited(socket.close());
+              return;
+            }
             final pid = decoded['playerId'] as String? ?? '';
             final name = decoded['name'] as String? ?? 'Jogador';
             if (pid.isEmpty || _state == null) return;
@@ -429,6 +441,7 @@ class _IoFlip7HostServer implements Flip7HostServer {
       try {
         entry.value.add(jsonEncode({
           'type': 'state',
+          'gameId': 'flip7',
           'state': filtered.toJson(),
         }));
       } catch (_) {}

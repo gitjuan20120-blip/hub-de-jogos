@@ -203,6 +203,18 @@ class _IoLocalHostServer implements LocalHostServer {
           final type = decoded['type'] as String? ?? '';
 
           if (type == 'join') {
+            final incomingGameId = decoded['gameId'] as String?;
+            if (incomingGameId != null &&
+                incomingGameId.isNotEmpty &&
+                incomingGameId != 'detetive_forense') {
+              socket.add(jsonEncode({
+                'type': 'error',
+                'message':
+                    'Esta sala é de Deception. Abra Deception no Hub para entrar.',
+              }));
+              unawaited(socket.close());
+              return;
+            }
             final pid = decoded['playerId'] as String? ?? '';
             final name = decoded['name'] as String? ?? 'Detetive';
             if (pid.isEmpty || _state == null) return;
@@ -547,6 +559,7 @@ class _IoLocalHostServer implements LocalHostServer {
       try {
         entry.value.add(jsonEncode({
           'type': 'state',
+          'gameId': 'detetive_forense',
           'state': filtered.toJson(),
         }));
       } catch (_) {}

@@ -5,10 +5,10 @@ import '../../models/card_models.dart';
 import '../../models/game_models.dart';
 import '../../network/game_session_controller.dart';
 import '../../../../core/theme/noir_theme.dart';
+import '../../../../core/voice/voice_widgets.dart';
 import '../widgets/card_zoom_modal.dart';
 import '../widgets/game_card_widget.dart';
 import '../widgets/game_phase_panels.dart';
-import '../widgets/voice_bar.dart';
 import 'lobby_screen.dart';
 import 'rules_screen.dart';
 
@@ -179,7 +179,7 @@ class _GameScreenState extends State<GameScreen> {
                 Column(
                   children: [
                     // Barra fixa de Chat de Voz com animação de microfone e mute
-                    VoiceBar(controller: widget.controller),
+                    SharedVoiceBar(session: widget.controller),
 
                     // Lembrete secreto fixo para o Cientista / Assassino / Cúmplice / Testemunha
                     _buildSecretReminderStrip(context, state, self),
@@ -270,7 +270,7 @@ class _GameScreenState extends State<GameScreen> {
                   ],
                 ),
                 // Sobreposição discreta na lateral estilo Discord mostrando quem está falando
-                DiscordVoiceOverlay(controller: widget.controller),
+                SharedDiscordVoiceOverlay(session: widget.controller),
               ],
             ),
 

@@ -88,7 +88,6 @@ void main() {
         expect(File(r.assetPath).existsSync(), isTrue, reason: r.assetPath);
       }
       expect(File(ItemAssets.roleBackPath).existsSync(), isTrue);
-      expect(File(ItemAssets.bulletPath).existsSync(), isTrue);
       expect(File(ItemAssets.badgePath).existsSync(), isTrue);
 
       for (final t in CardCatalog.allScientistTiles) {

@@ -71,6 +71,7 @@ class CoupCardWidget extends StatelessWidget {
                         child: Image.asset(
                           visibleCharacter.assetPath,
                           fit: BoxFit.cover,
+                          cacheWidth: 360,
                           filterQuality: FilterQuality.medium,
                         ),
                       ),
@@ -201,6 +202,7 @@ class CoupCoinsBadge extends StatelessWidget {
               CoupCatalog.coinsAssetPath,
               width: 18,
               height: 18,
+              cacheWidth: 64,
               fit: BoxFit.cover,
               alignment: Alignment.centerRight,
             ),

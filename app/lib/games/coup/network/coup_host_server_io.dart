@@ -204,6 +204,18 @@ class _IoCoupHostServer implements CoupHostServer {
           final type = decoded['type'] as String? ?? '';
 
           if (type == 'join') {
+            final incomingGameId = decoded['gameId'] as String?;
+            if (incomingGameId != null &&
+                incomingGameId.isNotEmpty &&
+                incomingGameId != 'coup') {
+              socket.add(jsonEncode({
+                'type': 'error',
+                'message':
+                    'Esta sala é de Coup. Abra Coup no Hub para entrar.',
+              }));
+              unawaited(socket.close());
+              return;
+            }
             final pid = decoded['playerId'] as String? ?? '';
             final name = decoded['name'] as String? ?? 'Nobre';
             if (pid.isEmpty || _state == null) return;
@@ -491,6 +503,7 @@ class _IoCoupHostServer implements CoupHostServer {
       try {
         entry.value.add(jsonEncode({
           'type': 'state',
+          'gameId': 'coup',
           'state': filtered.toJson(),
         }));
       } catch (_) {}

@@ -215,6 +215,13 @@ class CoupSessionController extends ChangeNotifier implements VoiceSessionView {
             final type = decoded['type'] as String? ?? '';
 
             if (type == 'state') {
+              final stateGameId = decoded['gameId'] as String?;
+              if (stateGameId != null && stateGameId != 'coup') {
+                _errorMessage = 'Esta sala pertence a outro jogo do Hub.';
+                if (!completer.isCompleted) completer.complete(false);
+                notifyListeners();
+                return;
+              }
               _state = CoupState.fromJson(
                   decoded['state'] as Map<String, dynamic>);
               _errorMessage = null;
@@ -259,6 +266,7 @@ class CoupSessionController extends ChangeNotifier implements VoiceSessionView {
 
       channel.sink.add(jsonEncode({
         'type': 'join',
+        'gameId': 'coup',
         'playerId': playerId,
         'name': playerName,
       }));
@@ -541,14 +549,14 @@ class CoupSessionController extends ChangeNotifier implements VoiceSessionView {
     _localAuthoritative = null;
     _selfId = null;
     _isLocalFallback = false;
-    if (notify) notifyListeners();
+    if (notify && !_isDisposed) notifyListeners();
   }
 
   @override
   void dispose() {
     _isDisposed = true;
     voice.removeListener(_onVoiceChanged);
-    leaveSession(notify: false);
+    unawaited(leaveSession(notify: false));
     voice.dispose();
     super.dispose();
   }

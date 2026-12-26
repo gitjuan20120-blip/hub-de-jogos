@@ -363,6 +363,7 @@ class _StackedDrawDeckWidgetState extends State<StackedDrawDeckWidget>
           Image.asset(
             widget.cardBackAsset!,
             fit: BoxFit.cover,
+            cacheWidth: 260,
             filterQuality: FilterQuality.medium,
           ),
           if (widget.canDraw)
@@ -672,7 +673,11 @@ class _SingleFlyingCardState extends State<_SingleFlyingCard>
         child: ClipRRect(
           borderRadius: BorderRadius.circular(8.5),
           child: widget.spec.cardBackAsset != null
-              ? Image.asset(widget.spec.cardBackAsset!, fit: BoxFit.cover)
+              ? Image.asset(
+                  widget.spec.cardBackAsset!,
+                  fit: BoxFit.cover,
+                  cacheWidth: 260,
+                )
               : Container(
                   decoration: const BoxDecoration(
                     gradient: LinearGradient(

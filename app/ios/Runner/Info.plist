@@ -27,7 +27,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Necessário para o chat de voz integrado durante as investigações na sala Wi-Fi/LAN.</string>
+	<string>Necessário para o chat de voz integrado durante as partidas nas salas Wi-Fi/LAN.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Necessário para descobrir salas e conectar jogadores na mesma rede Wi-Fi ou LAN.</string>
 	<key>NSBonjourServices</key>

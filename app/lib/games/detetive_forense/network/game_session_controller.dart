@@ -32,7 +32,6 @@ class GameSessionController extends ChangeNotifier implements VoiceSessionView {
   String? _errorMessage;
   bool _isConnecting = false;
   bool _isLocalDemoMode = false;
-  bool _allowPerspectiveSwitchInDemo = false;
   bool _isDisposed = false;
   final Map<String, double> _remoteVoiceLevels = {};
 
@@ -51,7 +50,6 @@ class GameSessionController extends ChangeNotifier implements VoiceSessionView {
   bool get isConnecting => _isConnecting;
   bool get isInSession => _state != null;
   bool get isLocalDemoMode => _isLocalDemoMode;
-  bool get allowPerspectiveSwitchInDemo => _allowPerspectiveSwitchInDemo;
 
   PlayerState? get selfPlayer => _state?.playerById(_selfId);
   bool get isHost => selfPlayer?.isHost ?? false;
@@ -126,7 +124,6 @@ class GameSessionController extends ChangeNotifier implements VoiceSessionView {
     required String roomName,
     required int targetPlayerCount,
     required NetworkConnectionType preferredConnection,
-    bool demoLocalOnly = false,
   }) async {
     await leaveSession();
     _isConnecting = true;
@@ -136,8 +133,8 @@ class GameSessionController extends ChangeNotifier implements VoiceSessionView {
     final playerId = _generatePlayerId();
     _selfId = playerId;
 
-    // Se plataforma suporta servidor embarcado (Android/iOS/Desktop) e não é demo local pura
-    if (NetworkInfoService.supportsEmbeddedServer && !demoLocalOnly) {
+    // Se plataforma suporta servidor embarcado (Android/iOS/Desktop)
+    if (NetworkInfoService.supportsEmbeddedServer) {
       try {
         final info = await _hostServer.start(
           roomName: roomName,
@@ -163,9 +160,8 @@ class GameSessionController extends ChangeNotifier implements VoiceSessionView {
       }
     }
 
-    // Fallback Web / Modo Teste Rápido Local (funciona 100% offline no navegador ou celular)
+    // Fallback Web (funciona 100% no navegador com Bots opcionais no lobby)
     _isLocalDemoMode = true;
-    _allowPerspectiveSwitchInDemo = demoLocalOnly;
     final primary = await NetworkInfoService.pickPrimaryAddress(
       preferred: preferredConnection,
     );
@@ -174,27 +170,11 @@ class GameSessionController extends ChangeNotifier implements VoiceSessionView {
       roomName: roomName,
       hostIp: primary.ip,
       hostPort: LocalHostServer.defaultPort,
-      connectionType: demoLocalOnly
-          ? NetworkConnectionType.localDemo
-          : preferredConnection,
+      connectionType: preferredConnection,
       targetPlayerCount: targetPlayerCount,
       hostId: playerId,
       hostName: hostName,
     );
-
-    if (demoLocalOnly) {
-      // Preenche automaticamente bots de teste até a quantidade escolhida
-      for (int i = 2; i <= targetPlayerCount; i++) {
-        _localAuthoritativeState = _localDemoEngine
-            .addPlayer(
-              _localAuthoritativeState!,
-              playerId: 'bot_$i',
-              name: 'Detetive $i (Bot)',
-              isBot: true,
-            )
-            .state;
-      }
-    }
 
     _syncLocalDemoView();
     _localBotTimer = Timer.periodic(
@@ -260,6 +240,15 @@ class GameSessionController extends ChangeNotifier implements VoiceSessionView {
             final type = decoded['type'] as String? ?? '';
 
             if (type == 'state') {
+              final stateGameId = decoded['gameId'] as String?;
+              if (stateGameId != null && stateGameId != 'detetive_forense') {
+                _errorMessage = 'Esta sala pertence a outro jogo do Hub.';
+                if (!firstStateCompleter.isCompleted) {
+                  firstStateCompleter.complete(false);
+                }
+                notifyListeners();
+                return;
+              }
               _state = GameState.fromJson(
                   decoded['state'] as Map<String, dynamic>);
               _errorMessage = null;
@@ -318,6 +307,7 @@ class GameSessionController extends ChangeNotifier implements VoiceSessionView {
       // Envia pedido de entrada na sala
       channel.sink.add(jsonEncode({
         'type': 'join',
+        'gameId': 'detetive_forense',
         'playerId': playerId,
         'name': playerName,
       }));
@@ -721,15 +711,14 @@ class GameSessionController extends ChangeNotifier implements VoiceSessionView {
     _localAuthoritativeState = null;
     _selfId = null;
     _isLocalDemoMode = false;
-    _allowPerspectiveSwitchInDemo = false;
-    if (notify) _safeNotify();
+    if (notify && !_isDisposed) _safeNotify();
   }
 
   @override
   void dispose() {
     _isDisposed = true;
     voice.removeListener(_onVoiceChanged);
-    leaveSession(notify: false);
+    unawaited(leaveSession(notify: false));
     voice.dispose();
     super.dispose();
   }

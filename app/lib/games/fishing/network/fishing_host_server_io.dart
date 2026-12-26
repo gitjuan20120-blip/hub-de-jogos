@@ -200,6 +200,18 @@ class _IoFishingHostServer implements FishingHostServer {
           final type = decoded['type'] as String? ?? '';
 
           if (type == 'join') {
+            final incomingGameId = decoded['gameId'] as String?;
+            if (incomingGameId != null &&
+                incomingGameId.isNotEmpty &&
+                incomingGameId != 'fishing') {
+              socket.add(jsonEncode({
+                'type': 'error',
+                'message':
+                    'Esta sala é de Fishing. Abra Fishing no Hub para entrar.',
+              }));
+              unawaited(socket.close());
+              return;
+            }
             final pid = decoded['playerId'] as String? ?? '';
             final name = decoded['name'] as String? ?? 'Pescador';
             if (pid.isEmpty || _state == null) return;
@@ -447,6 +459,7 @@ class _IoFishingHostServer implements FishingHostServer {
       try {
         entry.value.add(jsonEncode({
           'type': 'state',
+          'gameId': 'fishing',
           'state': filtered.toJson(),
         }));
       } catch (_) {}

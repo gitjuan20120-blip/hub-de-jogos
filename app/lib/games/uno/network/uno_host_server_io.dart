@@ -202,6 +202,18 @@ class _IoUnoHostServer implements UnoHostServer {
           final type = decoded['type'] as String? ?? '';
 
           if (type == 'join') {
+            final incomingGameId = decoded['gameId'] as String?;
+            if (incomingGameId != null &&
+                incomingGameId.isNotEmpty &&
+                incomingGameId != 'uno') {
+              socket.add(jsonEncode({
+                'type': 'error',
+                'message':
+                    'Esta sala é de UNO. Abra UNO no Hub para entrar.',
+              }));
+              unawaited(socket.close());
+              return;
+            }
             final pid = decoded['playerId'] as String? ?? '';
             final name = decoded['name'] as String? ?? 'Jogador';
             if (pid.isEmpty || _state == null) return;
@@ -438,6 +450,7 @@ class _IoUnoHostServer implements UnoHostServer {
       try {
         entry.value.add(jsonEncode({
           'type': 'state',
+          'gameId': 'uno',
           'state': filtered.toJson(),
         }));
       } catch (_) {}

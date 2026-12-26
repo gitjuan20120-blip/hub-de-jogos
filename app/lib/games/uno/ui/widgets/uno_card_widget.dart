@@ -80,6 +80,7 @@ class UnoCardWidget extends StatelessWidget {
                   child: Image.asset(
                     asset,
                     fit: BoxFit.cover,
+                    cacheWidth: 320,
                     filterQuality: FilterQuality.medium,
                   ),
                 ),

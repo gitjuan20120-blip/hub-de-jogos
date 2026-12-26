@@ -67,6 +67,7 @@ class Flip7CardWidget extends StatelessWidget {
                   child: Image.asset(
                     card.assetPath,
                     fit: BoxFit.cover,
+                    cacheWidth: 320,
                     filterQuality: FilterQuality.medium,
                   ),
                 ),
