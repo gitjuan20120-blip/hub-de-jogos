@@ -1,11 +1,15 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'dart:ui';
 
 import 'package:detetive_forense/games/uno/data/uno_catalog.dart';
 import 'package:detetive_forense/games/uno/engine/uno_engine.dart';
 import 'package:detetive_forense/games/uno/models/uno_models.dart';
 import 'package:detetive_forense/games/uno/network/uno_host_server.dart';
+import 'package:detetive_forense/games/uno/network/uno_session_controller.dart';
+import 'package:detetive_forense/games/uno/ui/screens/uno_game_screen.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 UnoState _createUnoGame(
@@ -398,5 +402,69 @@ void main() {
       }
       await server.stop();
     });
+
+    testWidgets(
+        'Mão com muitas cartas permite apertar e arrastar com mouse/toque em rolagem invisível',
+        (WidgetTester tester) async {
+      final engine = UnoEngine(random: Random(5));
+      var state = _createUnoGame(engine, 2, forceStartIndex: 0);
+      final bigHand = UnoCatalog.buildOfficial108Deck().take(18).toList();
+      state = state.copyWith(
+        players: [
+          state.players[0].copyWith(hand: bigHand, handCount: bigHand.length),
+          state.players[1],
+        ],
+      );
+
+      final fake = _TestUnoSessionController(state, 'p1');
+      addTearDown(fake.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: UnoGameScreen(controller: fake),
+        ),
+      );
+      await tester.pump();
+
+      final listFinder = find.byKey(const Key('uno_hand_scroll_view'));
+      expect(listFinder, findsOneWidget);
+      expect(find.byType(Scrollbar), findsNothing);
+
+      final listView = tester.widget<ListView>(listFinder);
+      final scrollController = listView.controller!;
+      expect(scrollController.offset, 0.0);
+      expect(scrollController.position.maxScrollExtent, greaterThan(400));
+
+      // Simula apertar e arrastar com o MOUSE (PointerDeviceKind.mouse) em múltiplos passos reais
+      final center = tester.getCenter(listFinder);
+      final gesture = await tester.startGesture(
+        center,
+        kind: PointerDeviceKind.mouse,
+      );
+      for (int i = 0; i < 10; i++) {
+        await gesture.moveBy(const Offset(-36, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(scrollController.offset, greaterThan(200));
+    });
   });
+}
+
+class _TestUnoSessionController extends UnoSessionController {
+  final UnoState _mockState;
+  final String _mockSelfId;
+
+  _TestUnoSessionController(this._mockState, this._mockSelfId);
+
+  @override
+  UnoState? get state => _mockState;
+
+  @override
+  String get selfId => _mockSelfId;
+
+  @override
+  UnoPlayer? get selfPlayer => _mockState.playerById(_mockSelfId);
 }

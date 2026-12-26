@@ -1,3 +1,6 @@
+import 'dart:ui';
+
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/noir_theme.dart';
@@ -20,6 +23,8 @@ class UnoGameScreen extends StatefulWidget {
 
 class _UnoGameScreenState extends State<UnoGameScreen> {
   bool _returnedToLobby = false;
+  final ScrollController _handScrollController = ScrollController();
+  final ScrollController _opponentsScrollController = ScrollController();
 
   @override
   void initState() {
@@ -30,7 +35,22 @@ class _UnoGameScreenState extends State<UnoGameScreen> {
   @override
   void dispose() {
     widget.controller.removeListener(_onChanged);
+    _handScrollController.dispose();
+    _opponentsScrollController.dispose();
     super.dispose();
+  }
+
+  void _onHandPointerSignal(PointerSignalEvent event) {
+    if (event is PointerScrollEvent && _handScrollController.hasClients) {
+      final delta = event.scrollDelta.dy != 0
+          ? event.scrollDelta.dy
+          : event.scrollDelta.dx;
+      final target = (_handScrollController.offset + delta).clamp(
+        0.0,
+        _handScrollController.position.maxScrollExtent,
+      );
+      _handScrollController.jumpTo(target);
+    }
   }
 
   void _onChanged() {
@@ -218,18 +238,34 @@ class _UnoGameScreenState extends State<UnoGameScreen> {
                   children: [
                     SharedVoiceBar(session: widget.controller),
 
-                    // Oponentes em linha horizontal
+                    // Oponentes em linha horizontal (rolagem invisível por toque/mouse)
                     Container(
                       height: 82,
                       padding: const EdgeInsets.symmetric(
                           horizontal: 10, vertical: 6),
                       color: const Color(0xFF0E131D),
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: others.length,
-                        separatorBuilder: (_, __) => const SizedBox(width: 8),
-                        itemBuilder: (_, i) =>
-                            _buildOpponentChip(state, others[i]),
+                      child: ScrollConfiguration(
+                        behavior: ScrollConfiguration.of(context).copyWith(
+                          scrollbars: false,
+                          dragDevices: const {
+                            PointerDeviceKind.touch,
+                            PointerDeviceKind.mouse,
+                            PointerDeviceKind.stylus,
+                            PointerDeviceKind.invertedStylus,
+                            PointerDeviceKind.trackpad,
+                          },
+                        ),
+                        child: ListView.separated(
+                          controller: _opponentsScrollController,
+                          scrollDirection: Axis.horizontal,
+                          physics: const BouncingScrollPhysics(
+                            parent: AlwaysScrollableScrollPhysics(),
+                          ),
+                          itemCount: others.length,
+                          separatorBuilder: (_, __) => const SizedBox(width: 8),
+                          itemBuilder: (_, i) =>
+                              _buildOpponentChip(state, others[i]),
+                        ),
                       ),
                     ),
 
@@ -343,16 +379,19 @@ class _UnoGameScreenState extends State<UnoGameScreen> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(
-                                  isMyTurn
-                                      ? 'SUA VEZ! Toque em uma carta destacada (${sortedHand.length} cartas)'
-                                      : 'SUA MÃO (${sortedHand.length} cartas) • Vez de ${state.currentTurnPlayer?.name ?? "..."}',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w800,
-                                    color: isMyTurn
-                                        ? const Color(0xFF4ADE80)
-                                        : NoirTheme.textSecondary,
+                                Expanded(
+                                  child: Text(
+                                    isMyTurn
+                                        ? 'SUA VEZ! Toque em uma carta destacada (${sortedHand.length} cartas)'
+                                        : 'SUA MÃO (${sortedHand.length} cartas) • Vez de ${state.currentTurnPlayer?.name ?? "..."}',
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                      color: isMyTurn
+                                          ? const Color(0xFF4ADE80)
+                                          : NoirTheme.textSecondary,
+                                    ),
                                   ),
                                 ),
                                 if (self.calledUno)
@@ -373,42 +412,69 @@ class _UnoGameScreenState extends State<UnoGameScreen> {
                                   ),
                               ],
                             ),
-                            const SizedBox(height: 10),
+                            const SizedBox(height: 6),
                             SizedBox(
-                              height: 136,
-                              child: ListView.separated(
-                                scrollDirection: Axis.horizontal,
-                                itemCount: sortedHand.length,
-                                separatorBuilder: (_, __) =>
-                                    const SizedBox(width: 8),
-                                itemBuilder: (ctx, i) {
-                                  final card = sortedHand[i];
-                                  final isPendingDrawn =
-                                      state.pendingDrawnCardId != null;
-                                  final canPlayThis = isMyTurn &&
-                                      widget.controller.canPlayCard(card) &&
-                                      (!isPendingDrawn ||
-                                          state.pendingDrawnCardId == card.id);
-                                  return Padding(
-                                    padding: const EdgeInsets.only(top: 8),
-                                    child: SizedBox(
-                                      width: 84,
-                                      child: UnoCardWidget(
-                                        card: card,
-                                        playable: canPlayThis,
-                                        dimmed: isMyTurn && !canPlayThis,
-                                        highlighted:
-                                            state.pendingDrawnCardId == card.id,
-                                        onTap: canPlayThis
-                                            ? () => _onTapHandCard(card)
-                                            : () =>
-                                                UnoZoomModal.show(ctx, card),
-                                        onZoomTap: () =>
-                                            UnoZoomModal.show(ctx, card),
-                                      ),
+                              height: 156,
+                              child: Listener(
+                                onPointerSignal: _onHandPointerSignal,
+                                child: MouseRegion(
+                                  cursor: SystemMouseCursors.grab,
+                                  child: ScrollConfiguration(
+                                    behavior: ScrollConfiguration.of(context)
+                                        .copyWith(
+                                      scrollbars: false,
+                                      dragDevices: const {
+                                        PointerDeviceKind.touch,
+                                        PointerDeviceKind.mouse,
+                                        PointerDeviceKind.stylus,
+                                        PointerDeviceKind.invertedStylus,
+                                        PointerDeviceKind.trackpad,
+                                      },
                                     ),
-                                  );
-                                },
+                                    child: ListView.separated(
+                                      key: const Key('uno_hand_scroll_view'),
+                                      controller: _handScrollController,
+                                      scrollDirection: Axis.horizontal,
+                                      dragStartBehavior: DragStartBehavior.down,
+                                      physics: const BouncingScrollPhysics(
+                                        parent: AlwaysScrollableScrollPhysics(),
+                                      ),
+                                      padding: const EdgeInsets.fromLTRB(
+                                          2, 10, 2, 18),
+                                      itemCount: sortedHand.length,
+                                      separatorBuilder: (_, __) =>
+                                          const SizedBox(width: 8),
+                                      itemBuilder: (ctx, i) {
+                                        final card = sortedHand[i];
+                                        final isPendingDrawn =
+                                            state.pendingDrawnCardId != null;
+                                        final canPlayThis = isMyTurn &&
+                                            widget.controller
+                                                .canPlayCard(card) &&
+                                            (!isPendingDrawn ||
+                                                state.pendingDrawnCardId ==
+                                                    card.id);
+                                        return SizedBox(
+                                          width: 84,
+                                          child: UnoCardWidget(
+                                            card: card,
+                                            playable: canPlayThis,
+                                            dimmed: isMyTurn && !canPlayThis,
+                                            highlighted:
+                                                state.pendingDrawnCardId ==
+                                                    card.id,
+                                            onTap: canPlayThis
+                                                ? () => _onTapHandCard(card)
+                                                : () => UnoZoomModal.show(
+                                                    ctx, card),
+                                            onZoomTap: () =>
+                                                UnoZoomModal.show(ctx, card),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                           ],

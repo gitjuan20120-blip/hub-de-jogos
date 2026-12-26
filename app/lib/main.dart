@@ -1,8 +1,23 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'core/theme/noir_theme.dart';
 import 'hub/hub_screen.dart';
+
+class _HubScrollBehavior extends MaterialScrollBehavior {
+  const _HubScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => {
+        PointerDeviceKind.touch,
+        PointerDeviceKind.mouse,
+        PointerDeviceKind.stylus,
+        PointerDeviceKind.invertedStylus,
+        PointerDeviceKind.trackpad,
+      };
+}
 
 Future<void> _enterImmersiveMode() async {
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
@@ -47,6 +62,7 @@ class _MesaHubAppState extends State<MesaHubApp> with WidgetsBindingObserver {
     return MaterialApp(
       title: 'Hub de Jogos',
       debugShowCheckedModeBanner: false,
+      scrollBehavior: const _HubScrollBehavior(),
       theme: NoirTheme.buildTheme(),
       home: const HubScreen(),
     );
