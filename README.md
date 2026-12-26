@@ -7,22 +7,27 @@ Aplicativo multiplataforma em **Flutter** (Android e iOS) estruturado como uma *
 Os botões abaixo apontam sempre para a compilação mais recente publicada automaticamente pelo GitHub Actions:
 
 <p align="left">
-  <a href="https://github.com/gitjuan20120-blip/detetive-forense/releases/latest/download/HubDeJogos-Android.apk">
+  <a href="https://gitjuan20120-blip.github.io/hub-de-jogos/instalar-ios.html">
+    <img src="https://img.shields.io/badge/Instalar%20no%20iPhone-Sem%20Computador-D4AF37?style=for-the-badge&logo=apple&logoColor=black" alt="Instalar no iPhone (Sem Computador)" />
+  </a>
+  &nbsp;
+  <a href="https://github.com/gitjuan20120-blip/hub-de-jogos/releases/latest/download/HubDeJogos-Android.apk">
     <img src="https://img.shields.io/badge/Baixar%20para%20Android-APK%20Direto-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Baixar para Android (APK)" />
   </a>
   &nbsp;
-  <a href="https://github.com/gitjuan20120-blip/detetive-forense/releases/latest/download/HubDeJogos-iOS-unsigned.ipa">
-    <img src="https://img.shields.io/badge/Baixar%20para%20iOS-IPA%20Direto-000000?style=for-the-badge&logo=apple&logoColor=white" alt="Baixar para iOS (IPA)" />
+  <a href="https://github.com/gitjuan20120-blip/hub-de-jogos/releases/latest/download/HubDeJogos-iOS-unsigned.ipa">
+    <img src="https://img.shields.io/badge/Baixar%20IPA%20Nativo-iOS%20Sideload-000000?style=for-the-badge&logo=apple&logoColor=white" alt="Baixar para iOS (IPA)" />
   </a>
   &nbsp;
-  <a href="https://github.com/gitjuan20120-blip/detetive-forense/releases/latest">
+  <a href="https://github.com/gitjuan20120-blip/hub-de-jogos/releases/latest">
     <img src="https://img.shields.io/badge/Ver%20Todas%20as%20Vers%C3%B5es-GitHub%20Releases-24292F?style=for-the-badge&logo=github&logoColor=white" alt="Ver GitHub Releases" />
   </a>
 </p>
 
 > **Como instalar:**
+> - **iPhone (Sem Computador — Recomendado):** abra [**Instalar no iPhone**](https://gitjuan20120-blip.github.io/hub-de-jogos/instalar-ios.html) no **Safari** → toque em **Abrir Hub de Jogos** → **Compartilhar (`↑`)** → **Adicionar à Tela de Início** (grátis, tela cheia e nunca expira). Na mesma página você também pode adicionar a **Fonte oficial no SideStore/AltStore com 1 toque** para instalar o `.ipa` nativo com host Wi-Fi e voz sem PC.
 > - **Android (`.apk`):** toque no botão **Baixar para Android**, abra o arquivo baixado e permita a instalação de fontes desconhecidas.
-> - **iOS (`.ipa` não assinado):** toque no botão **Baixar para iOS** e instale utilizando **AltStore**, **Sideloadly** ou **TrollStore**.
+> - **iOS (`.ipa` nativo manual):** baixe `HubDeJogos-iOS-unsigned.ipa` e instale via **SideStore**, **AltStore**, **Feather**, **ESign**, **TrollStore** ou **Sideloadly**.
 
 ## Estrutura Modular do Repositório
 

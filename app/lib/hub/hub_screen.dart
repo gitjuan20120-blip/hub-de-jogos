@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/platform/ios_pwa_detector.dart';
 import '../core/theme/noir_theme.dart';
 import 'game_registry.dart';
 
@@ -110,6 +111,10 @@ class HubScreen extends StatelessWidget {
                               ],
                             ),
                           ),
+                          if (shouldShowIosInstallHint) ...[
+                            const SizedBox(height: 12),
+                            const _IosInstallBanner(),
+                          ],
                         ],
                       ),
                     ),
@@ -303,3 +308,76 @@ class _HubGameCard extends StatelessWidget {
     );
   }
 }
+
+class _IosInstallBanner extends StatefulWidget {
+  const _IosInstallBanner();
+
+  @override
+  State<_IosInstallBanner> createState() => _IosInstallBannerState();
+}
+
+class _IosInstallBannerState extends State<_IosInstallBanner> {
+  bool _dismissed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    if (_dismissed) return const SizedBox.shrink();
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: NoirTheme.badgeGold.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: NoirTheme.badgeGold.withValues(alpha: 0.55),
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(
+            Icons.ios_share_rounded,
+            size: 22,
+            color: NoirTheme.badgeGold,
+          ),
+          const SizedBox(width: 10),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Instalar no iPhone (sem computador)',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: NoirTheme.badgeGold,
+                  ),
+                ),
+                SizedBox(height: 3),
+                Text(
+                  'No Safari, toque em Compartilhar (↑) e escolha "Adicionar à Tela de Início" para usar em tela cheia com ícone próprio.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: NoirTheme.textSecondary,
+                    height: 1.3,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
+            onPressed: () => setState(() => _dismissed = true),
+            icon: const Icon(
+              Icons.close_rounded,
+              size: 18,
+              color: NoirTheme.textSecondary,
+            ),
+            tooltip: 'Fechar aviso',
+          ),
+        ],
+      ),
+    );
+  }
+}
+

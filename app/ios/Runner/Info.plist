@@ -28,6 +28,8 @@
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Necessário para o chat de voz integrado durante as partidas nas salas Wi-Fi/LAN.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Opcional: usado apenas para enumeração de dispositivos de mídia pelo módulo de voz WebRTC (o aplicativo não usa a câmera).</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Necessário para descobrir salas e conectar jogadores na mesma rede Wi-Fi ou LAN.</string>
 	<key>NSBonjourServices</key>
@@ -35,6 +37,12 @@
 		<string>_detetiveforense._udp</string>
 		<string>_detetiveforense._tcp</string>
 	</array>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
+	<key>UIRequiresFullScreen</key>
+	<false/>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

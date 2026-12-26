@@ -86,15 +86,44 @@ class VoiceChatService extends ChangeNotifier {
     notifyListeners();
 
     try {
+      bool permissionBlocked = false;
       if (!kIsWeb) {
-        final perm = await Permission.microphone.request();
-        if (!perm.isGranted) {
-          _status = VoiceStatus.unavailable;
-          _statusMessage =
-              'Permissão de microfone negada (você ainda pode ouvir e jogar).';
-          notifyListeners();
-          return;
+        try {
+          final perm = await Permission.microphone.request();
+          if (!perm.isGranted) {
+            permissionBlocked = true;
+          }
+        } catch (_) {
+          // Em alguns builds iOS/SwiftPM o permission_handler pode falhar antes
+          // do getUserMedia; deixamos o WebRTC tentar solicitar o microfone nativo.
         }
+      }
+
+      if (permissionBlocked && defaultTargetPlatform != TargetPlatform.iOS) {
+        _status = VoiceStatus.unavailable;
+        _statusMessage =
+            'Permissão de microfone negada (você ainda pode ouvir e jogar).';
+        notifyListeners();
+        return;
+      }
+
+      // No iOS (ex: iPhone 15 Pro Max), configura a sessão de áudio para sair no
+      // alto-falante ou fones Bluetooth (evita áudio preso no auricular baixo).
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+        try {
+          await Helper.setAppleAudioConfiguration(
+            AppleAudioConfiguration(
+              appleAudioCategory: AppleAudioCategory.playAndRecord,
+              appleAudioCategoryOptions: {
+                AppleAudioCategoryOption.allowBluetooth,
+                AppleAudioCategoryOption.allowBluetoothA2DP,
+                AppleAudioCategoryOption.defaultToSpeaker,
+                AppleAudioCategoryOption.mixWithOthers,
+              },
+              appleAudioMode: AppleAudioMode.voiceChat,
+            ),
+          );
+        } catch (_) {}
       }
 
       // Captura APENAS o microfone com AEC/NS/AGC ativos e NUNCA conecta a um renderer local.
@@ -110,6 +139,12 @@ class VoiceChatService extends ChangeNotifier {
         },
         'video': false,
       });
+
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+        try {
+          await Helper.setSpeakerphoneOnButPreferBluetooth();
+        } catch (_) {}
+      }
 
       _applyMuteState();
       _status = _isMuted ? VoiceStatus.muted : VoiceStatus.active;

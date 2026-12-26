@@ -12,6 +12,7 @@ bool _isWifiInterface(String name) {
       lower.contains('wifi') ||
       lower.startsWith('wl') ||
       lower == 'en0' || // Padrão Wi-Fi no iOS e macOS
+      lower.startsWith('bridge') || // Acesso Pessoal (Hotspot) no iPhone
       lower.startsWith('ap');
 }
 
@@ -42,14 +43,19 @@ Future<List<LocalNetworkAddress>> listLocalAddressesImpl() async {
 
     for (final iface in interfaces) {
       final name = iface.name;
-      // Ignora interfaces virtuais de VPN/Docker/WSL quando houver Wi-Fi/LAN reais
+      // Ignora interfaces virtuais/celulares/internas (VPN, Docker, 5G/4G pdp_ip, AWDL)
       final lower = name.toLowerCase();
       final isVirtual = lower.contains('vethernet') ||
           lower.contains('docker') ||
           lower.contains('vbox') ||
           lower.contains('vmware') ||
           lower.contains('tun') ||
-          lower.contains('wg');
+          lower.contains('wg') ||
+          lower.startsWith('pdp_ip') ||
+          lower.startsWith('ipsec') ||
+          lower.startsWith('awdl') ||
+          lower.startsWith('llw') ||
+          lower.startsWith('anpi');
 
       for (final addr in iface.addresses) {
         final ip = addr.address;

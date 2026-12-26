@@ -1,12 +1,15 @@
 {
+    "id": "./",
     "name": "Hub de Jogos",
     "short_name": "Hub de Jogos",
     "start_url": ".",
+    "scope": ".",
     "display": "standalone",
+    "display_override": ["standalone", "minimal-ui"],
     "background_color": "#0F1126",
     "theme_color": "#0F1126",
-    "description": "Biblioteca multiplayer Wi-Fi de jogos de tabuleiro (Deception, Coup, UNO, Fishing e Flip 7).",
-    "orientation": "portrait-primary",
+    "description": "Biblioteca de jogos de tabuleiro (Deception, Coup, UNO, Fishing, Flip 7 e Scout) instalável direto no iPhone sem computador.",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

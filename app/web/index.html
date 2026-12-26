@@ -1,58 +1,115 @@
 <!DOCTYPE html>
-<html>
+<html lang="pt-BR">
 <head>
-  <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
-  -->
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="description" content="Hub de Jogos — Biblioteca multiplayer de jogos de tabuleiro (Deception, Coup, UNO, Fishing, Flip 7 e Scout) instalável direto no iPhone sem computador.">
 
-  <!--
-    Uncomment the tag below to lay the app out underneath the parts of the
-    screen that the device obstructs, such as a display cutout, the rounded
-    corners of the screen, or a home indicator.
+  <!-- Cobertura total da tela (Dynamic Island, cantos arredondados e Home Indicator no iPhone 15 Pro Max) -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 
-    Without it, the browser keeps the app clear of them, and `SafeArea` and
-    `MediaQuery.paddingOf` report no padding. With it, the app covers the whole
-    screen, and it is up to the app to keep its own content out of the way,
-    which is what `SafeArea` is for.
-  -->
-  <!-- <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"> -->
-
-  <!-- iOS meta tags & icons -->
+  <!-- Meta tags iOS / PWA (Adicionar à Tela de Início sem computador) -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="detetive_forense">
-  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Hub de Jogos">
+  <meta name="theme-color" content="#0F1126">
+  <meta name="format-detection" content="telephone=no">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/Icon-192.png">
+  <link rel="apple-touch-icon" sizes="192x192" href="icons/Icon-192.png">
+  <link rel="apple-touch-icon" sizes="512x512" href="icons/Icon-512.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>Hub de Jogos — Biblioteca Wi-Fi</title>
+  <title>Hub de Jogos — Biblioteca de Tabuleiro</title>
   <link rel="manifest" href="manifest.json">
+
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #0F1126;
+      color: #F4F5FA;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+      overscroll-behavior: none;
+    }
+    #hub-splash {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      background: radial-gradient(circle at top, #1D1836 0%, #0F1126 55%, #090D16 100%);
+      z-index: 9999;
+      transition: opacity 0.25s ease-out;
+    }
+    #hub-splash.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    #hub-splash img {
+      width: 88px;
+      height: 88px;
+      border-radius: 22px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      border: 1.5px solid rgba(212, 175, 55, 0.65);
+    }
+    #hub-splash .title {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 1.5px;
+    }
+    #hub-splash .sub {
+      font-size: 13px;
+      color: #A4ABC2;
+    }
+    .hub-spinner {
+      width: 26px;
+      height: 26px;
+      border: 3px solid rgba(212, 175, 55, 0.25);
+      border-top-color: #D4AF37;
+      border-radius: 50%;
+      animation: hub-spin 0.85s linear infinite;
+    }
+    @keyframes hub-spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+  <script>
+    window.__hubIsIosStandalone = function () {
+      try {
+        if (window.navigator && window.navigator.standalone === true) return true;
+        if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return true;
+      } catch (_) {}
+      return false;
+    };
+    window.addEventListener('flutter-first-frame', function () {
+      var el = document.getElementById('hub-splash');
+      if (el) {
+        el.classList.add('hidden');
+        setTimeout(function () { el.remove(); }, 300);
+      }
+    });
+  </script>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
-
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
+  <div id="hub-splash">
+    <img src="icons/Icon-192.png" alt="Hub de Jogos" />
+    <div class="title">HUB DE JOGOS</div>
+    <div class="sub">Carregando biblioteca...</div>
+    <div class="hub-spinner"></div>
+  </div>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

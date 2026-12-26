@@ -91,7 +91,7 @@ class _IoScoutHostServer implements ScoutHostServer {
         InternetAddress.anyIPv4,
         LanDiscoveryService.discoveryPort,
         reuseAddress: true,
-        reusePort: false,
+        reusePort: Platform.isIOS || Platform.isMacOS,
       );
       _udpSocket!.broadcastEnabled = true;
       _udpSocket!.listen((event) {

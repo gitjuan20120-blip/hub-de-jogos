@@ -94,6 +94,7 @@ class _IoCoupHostServer implements CoupHostServer {
         InternetAddress.anyIPv4,
         LanDiscoveryService.discoveryPort,
         reuseAddress: true,
+        reusePort: Platform.isIOS || Platform.isMacOS,
       );
       _udpSocket!.broadcastEnabled = true;
       _udpSocket!.listen((event) {

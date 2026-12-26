@@ -51,7 +51,7 @@ class _IoLanDiscoveryService implements LanDiscoveryService {
         InternetAddress.anyIPv4,
         LanDiscoveryService.discoveryPort,
         reuseAddress: true,
-        reusePort: false,
+        reusePort: Platform.isIOS || Platform.isMacOS,
       );
       _listenSocket!.broadcastEnabled = true;
       _listenSocket!.listen(_onSocketEvent);
