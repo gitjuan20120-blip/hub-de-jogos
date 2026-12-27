@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:detetive_forense/core/network/lan_discovery_service.dart';
+import 'package:detetive_forense/games/command_nature/data/cn_catalog.dart';
+import 'package:detetive_forense/games/command_nature/network/cn_host_server.dart';
 import 'package:detetive_forense/games/coup/data/coup_catalog.dart';
 import 'package:detetive_forense/games/coup/models/coup_models.dart';
 import 'package:detetive_forense/games/coup/network/coup_host_server.dart';
@@ -23,17 +25,17 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('Isolamento entre Jogos e Integridade do Hub', () {
-    test('Todos os 8 jogos possuem IDs, títulos, ícones e portas padrão exclusivos', () {
+    test('Todos os 9 jogos possuem IDs, títulos, ícones e portas padrão exclusivos', () {
       final games = GameRegistry.games;
-      expect(games.length, 8);
+      expect(games.length, 9);
 
       final ids = games.map((g) => g.id).toSet();
       final titles = games.map((g) => g.title).toSet();
       final icons = games.map((g) => g.iconAssetPath).toSet();
 
-      expect(ids.length, 8);
-      expect(titles.length, 8);
-      expect(icons.length, 8);
+      expect(ids.length, 9);
+      expect(titles.length, 9);
+      expect(icons.length, 9);
       expect(
         titles,
         containsAll([
@@ -45,6 +47,7 @@ void main() {
           'Scout',
           'The Mind',
           'Unstable Unicorns',
+          'Command of Nature',
         ]),
       );
 
@@ -59,8 +62,9 @@ void main() {
         ScoutHostServer.defaultPort,
         TheMindHostServer.defaultPort,
         UuHostServer.defaultPort,
+        CnHostServer.defaultPort,
       };
-      expect(ports.length, 9);
+      expect(ports.length, 10);
 
       // Todos os ícones do Hub existem no disco e arquivos removidos não existem mais
       expect(File('assets/hub/app_icon_hub.png').existsSync(), isTrue);
@@ -79,6 +83,9 @@ void main() {
       expect(File(TheMindCatalog.lifeCardPath).existsSync(), isTrue);
       expect(File(UuCatalog.cardBackPath).existsSync(), isTrue);
       expect(File(UuCatalog.turnReferencePath).existsSync(), isTrue);
+      expect(File(CnCatalog.hubIconPath).existsSync(), isTrue);
+      expect(File(CnCatalog.shieldTokenPath).existsSync(), isTrue);
+      expect(File(CnCatalog.boostTokenPath).existsSync(), isTrue);
     });
 
     test('Servidor WebSocket rejeita conexão cruzada de outro jogo (sem sobreposição)', () async {

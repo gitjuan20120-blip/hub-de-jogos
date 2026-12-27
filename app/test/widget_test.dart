@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   testWidgets(
-      'Hub de Jogos exibe Biblioteca com os 8 jogos (incluindo Unstable Unicorns) e abre todos',
+      'Hub de Jogos exibe Biblioteca com os 9 jogos (incluindo Command of Nature) e abre todos',
       (WidgetTester tester) async {
     await tester.pumpWidget(const MesaHubApp());
     await tester.pump();
@@ -19,7 +19,26 @@ void main() {
     expect(find.textContaining('INTERNET'), findsNothing);
     expect(find.textContaining('LAN'), findsNothing);
 
-    await tester.scrollUntilVisible(find.text('Unstable Unicorns'), 250);
+    await tester.scrollUntilVisible(find.text('Command of Nature'), 250);
+    await tester.ensureVisible(find.text('Command of Nature'));
+    await tester.pumpAndSettle();
+    expect(find.text('Command of Nature'), findsOneWidget);
+
+    // Abre Command of Nature e verifica menu Wi-Fi e Regras PT-BR
+    await tester.tap(find.text('Command of Nature'));
+    await tester.pumpAndSettle();
+    expect(find.text('CRIAR SALA (WI-FI)'), findsOneWidget);
+    expect(find.text('ENTRAR EM SALA (WI-FI)'), findsOneWidget);
+    expect(find.text('REGRAS, TABULEIROS E 140 CARTAS (PT-BR)'), findsOneWidget);
+    await tester.tap(find.text('REGRAS, TABULEIROS E 140 CARTAS (PT-BR)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Regras • Command of Nature (PT-BR)'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(find.text('Unstable Unicorns'), -250);
     await tester.ensureVisible(find.text('Unstable Unicorns'));
     await tester.pumpAndSettle();
     expect(find.text('Unstable Unicorns'), findsOneWidget);

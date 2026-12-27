@@ -1,7 +1,7 @@
 name: detetive_forense
-description: Hub de jogos de tabuleiro multiplayer via Wi-Fi para Android e iOS (Deception, Coup, UNO, Fishing, Flip 7, Scout, The Mind e Unstable Unicorns) com chat de voz integrado sem retorno e zoom nas cartas.
+description: Hub de jogos de tabuleiro multiplayer via Wi-Fi para Android e iOS (Deception, Coup, UNO, Fishing, Flip 7, Scout, The Mind, Unstable Unicorns e Command of Nature) com chat de voz integrado sem retorno e zoom nas cartas.
 publish_to: 'none'
-version: 3.3.0+16
+version: 3.4.0+17
 
 environment:
   sdk: ^3.10.0
@@ -36,3 +36,6 @@ flutter:
     - assets/games/scout/
     - assets/games/the_mind/
     - assets/games/unstable_unicorns/
+    - assets/games/command_nature/cards/
+    - assets/games/command_nature/boards/
+    - assets/games/command_nature/tokens/

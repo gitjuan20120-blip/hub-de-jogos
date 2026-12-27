@@ -1,6 +1,6 @@
 # Hub de Jogos — Aplicativo Multiplayer Wi-Fi (Android & iOS)
 
-Aplicativo mobile nativo em **Flutter** para **Android** e **iOS**, estruturado como uma **Biblioteca / Hub extensível de 8 jogos de tabuleiro**, onde cada jogo possui sua própria pasta isolada de regras, modelos, motor, rede Wi-Fi e telas.
+Aplicativo mobile nativo em **Flutter** para **Android** e **iOS**, estruturado como uma **Biblioteca / Hub extensível de 9 jogos de tabuleiro**, onde cada jogo possui sua própria pasta isolada de regras, modelos, motor, rede Wi-Fi e telas.
 
 ## Download Direto (Última Versão)
 
@@ -36,17 +36,18 @@ Os botões abaixo apontam sempre para a compilação mais recente publicada auto
 │   ├── flip7/                         # Flip 7 + Livro de Regras PT-BR
 │   ├── scout/                         # Scout + Livro de Regras PT-BR
 │   ├── the_mind/                      # The Mind
-│   └── unstable_unicorns/             # Unstable Unicorns (2ª Edição)
+│   ├── unstable_unicorns/             # Unstable Unicorns (2ª Edição)
+│   └── command_nature/                # Command of Nature (2P 1x1 & 4P 2x2)
 └── app/                               # Aplicativo Flutter (Android & iOS)
     ├── android/ & ios/                # Runners nativos Mobile com ícone oficial
-    ├── assets/                        # Assets otimizados dos 8 jogos e ícone do Hub
+    ├── assets/                        # Assets otimizados dos 9 jogos e ícone do Hub
     └── lib/
         ├── core/                      # Descoberta automática Wi-Fi, tema e chat de voz WebRTC
-        ├── hub/                       # Biblioteca visual extensível dos 8 jogos
-        └── games/                     # 8 módulos 100% isolados (models, data, engine, network, ui)
+        ├── hub/                       # Biblioteca visual extensível dos 9 jogos
+        └── games/                     # 9 módulos 100% isolados (models, data, engine, network, ui)
 ```
 
-## Jogos Disponíveis no Hub (8 Jogos)
+## Jogos Disponíveis no Hub (9 Jogos)
 
 ### 1. Deception (`games/detetive_forense`)
 - 4 a 12 jogadores (4–5 sem Cúmplice/Testemunha; 6–12 com Cúmplice e Testemunha).
@@ -74,6 +75,11 @@ Os botões abaixo apontam sempre para a compilação mais recente publicada auto
 ### 8. Unstable Unicorns (`games/unstable_unicorns`)
 - 2 a 8 jogadores (meta de **7 Unicórnios** para 2–5 jogadores ou **6 Unicórnios** para 6–8 jogadores), com todos os **12 Unicórnios Bebês** no Berçário e todas as **107 cartas do Baralho Principal** (Unicórnios Básicos, Unicórnios Mágicos, Mágicas, Upgrades, Downgrades, Neigh e Super Neigh).
 - Fluxo fiel das **4 fases do turno** (Início do Turno com escolha de ordem, Fase de Compra clicando no Baralho empilhado com animação, Fase de Ação e Fim do Turno com limite de 7 cartas), **pilha LIFO de Neigh & Super Neigh**, **Regra Global do Unicórnio Bebê** (sempre retorna ao Berçário), **Bots** e Guia de Regras + Catálogo completo em PT-BR.
+
+### 9. Command of Nature (`games/command_nature`)
+- 2 jogadores (**1x1 Duelo**, 4 AP, Ouro máx. 12, Triângulo 1–2–3) ou 4 jogadores (**2x2 Duplas**, 6 AP, Ouro máx. 20, Formação combinada 2–4–6 com mão visível entre parceiros).
+- Todos os **4 Sábios** com seus Pacotes oficiais de 17 cartas e Tabuleiros (**Torrent — Gota**, **Porella — Folha**, **Gravel — Seixo**, **Cedar — Galho**), todas as **85 cartas do Mercado de Comandos** e **57 cartas do Mercado de Elementais** (**140 cartas únicas** + fichas reais de Escudo, Impulso, Dano e Ouro).
+- Fluxo oficial completo das **4 fases** (Amanhecer, Ações com AP, Mercados com reposição imediata / Invocação Direta +2 / Venda / Atualização e Limpeza de Mão com recompra animada no Baralho), **Janela Instantânea (0 AP)**, **Avanço Obrigatório da Formação (Shift)**, **Subida de Nível (1→8)** com desbloqueio de Campeões no topo do descarte e Ações de Facção, **Bots** e Guia + Tabuleiros + Enciclopédia em PT-BR.
 
 ## Recursos Compartilhados pelo Hub
 - **Multiplayer 100% Wi-Fi:** descoberta automática de salas na rede Wi-Fi com portas isoladas por jogo e conexão direta por IP como alternativa.

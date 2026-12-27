@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme/noir_theme.dart';
+import '../games/command_nature/data/cn_catalog.dart';
+import '../games/command_nature/ui/screens/cn_home_screen.dart';
 import '../games/coup/data/coup_catalog.dart';
 import '../games/coup/ui/screens/coup_home_screen.dart';
 import '../games/detetive_forense/network/game_session_controller.dart';
@@ -147,6 +149,17 @@ class GameRegistry {
       iconQuarterTurns: 0,
       accentColor: const Color(0xFFE040FB),
       screenBuilder: (_) => const UuHomeScreen(),
+    ),
+    HubGameEntry(
+      id: 'command_nature',
+      title: 'Command of Nature',
+      subtitle:
+          'Deck-building tático de 4 Facções Elementais em Formação Triangular (1x1 ou 2x2)',
+      playersLabel: '2 ou 4 jogadores • Wi-Fi',
+      iconAssetPath: CnCatalog.hubIconPath,
+      iconQuarterTurns: 0,
+      accentColor: const Color(0xFF10B981),
+      screenBuilder: (_) => const CnHomeScreen(),
     ),
   ];
 }
