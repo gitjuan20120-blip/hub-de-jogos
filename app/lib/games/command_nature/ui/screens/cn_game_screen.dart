@@ -421,21 +421,31 @@ class _CnGameScreenState extends State<CnGameScreen>
                         ),
                       ),
                     ),
-                    if (state.phase == CnPhase.phase2Actions)
+                    if (state.phase != CnPhase.lobby &&
+                        state.phase != CnPhase.gameOver)
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
+                            horizontal: 7, vertical: 2),
                         decoration: BoxDecoration(
-                          color: cnGold.withValues(alpha: 0.18),
+                          color: (state.apRemaining > 0
+                                  ? cnGold
+                                  : NoirTheme.crimsonGlow)
+                              .withValues(alpha: 0.18),
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: cnGold),
+                          border: Border.all(
+                            color: state.apRemaining > 0
+                                ? cnGold
+                                : NoirTheme.crimsonGlow,
+                          ),
                         ),
                         child: Text(
-                          'AP ${state.apRemaining}/${state.apPerTurn}',
-                          style: const TextStyle(
+                          '⚡ Ações: ${state.apRemaining}/${state.apPerTurn}',
+                          style: TextStyle(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w900,
-                            color: cnGold,
+                            color: state.apRemaining > 0
+                                ? cnGold
+                                : NoirTheme.crimsonGlow,
                           ),
                         ),
                       ),
@@ -1135,13 +1145,25 @@ class _CnGameScreenState extends State<CnGameScreen>
     }
 
     // D) Barra normal das 4 fases do turno
+    final activeTeamNames = state
+        .teamPlayers(state.activeTeamIndex)
+        .map((p) => p.name)
+        .join(' & ');
+    final dynamicBanner = state.phase == CnPhase.phase2Actions
+        ? (state.apRemaining > 0
+            ? 'FASE II • AÇÕES ($activeTeamNames): você ainda pode fazer ${state.apRemaining} ação(ões) (Invocar, Comando, Trocar, Comprar ou Facção).'
+            : 'FASE II • AÇÕES ($activeTeamNames): 0 ações restantes! Avance para os Mercados (Fase III).')
+        : state.statusBanner;
+
     return _PanelBox(
       borderColor: isMyTurn ? cnPrimary : NoirTheme.border,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          _buildRemainingActionsBar(state, isMyTurn, activeTeamNames),
+          const SizedBox(height: 6),
           Text(
-            state.statusBanner,
+            dynamicBanner,
             style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
           ),
           if (isMyTurn) ...[
@@ -1276,6 +1298,75 @@ class _CnGameScreenState extends State<CnGameScreen>
                 ),
               ),
           ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRemainingActionsBar(
+    CnState state,
+    bool isMyTurn,
+    String activeTeamNames,
+  ) {
+    final rem = state.apRemaining;
+    final total = state.apPerTurn;
+    final accent = rem > 0
+        ? (isMyTurn ? cnGold : const Color(0xFFF97316))
+        : NoirTheme.crimsonGlow;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: accent.withValues(alpha: 0.78), width: 1.3),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.bolt_rounded, size: 17, color: accent),
+          const SizedBox(width: 5),
+          Expanded(
+            child: Text(
+              'AÇÕES RESTANTES ($activeTeamNames): $rem / $total',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w900,
+                color: accent,
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (int i = 0; i < total; i++)
+                Container(
+                  width: 11,
+                  height: 11,
+                  margin: const EdgeInsets.only(left: 3),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: i < rem ? accent : Colors.transparent,
+                    border: Border.all(
+                      color: i < rem
+                          ? accent
+                          : Colors.white.withValues(alpha: 0.3),
+                      width: 1.4,
+                    ),
+                    boxShadow: i < rem
+                        ? [
+                            BoxShadow(
+                              color: accent.withValues(alpha: 0.55),
+                              blurRadius: 5,
+                            ),
+                          ]
+                        : null,
+                  ),
+                ),
+            ],
+          ),
         ],
       ),
     );

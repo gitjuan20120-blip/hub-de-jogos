@@ -874,6 +874,8 @@ void main() {
 
       expect(find.textContaining('SUA FORMAÇÃO'), findsOneWidget);
       expect(find.textContaining('FORMAÇÃO INIMIGA'), findsOneWidget);
+      expect(find.textContaining('AÇÕES RESTANTES'), findsOneWidget);
+      expect(find.textContaining('⚡ Ações: 4/4'), findsOneWidget);
 
       // Abre modal de Mercados e valida presença dos dois mercados
       await tester.tap(find.byIcon(Icons.storefront_rounded).first);
