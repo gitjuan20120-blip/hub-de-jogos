@@ -1,28 +1,28 @@
-# Multi-stage Dockerfile para hospedar o Hub de Jogos (Web + Servidor Online WebSocket)
+# Dockerfile leve em Dart puro para hospedar o Servidor Online Multiplayer
+# do aplicativo para Computador (Windows/macOS/Linux), Android e iOS pela Internet.
 # Compatível com Render, Railway, Fly.io, Cloud Run e Docker local.
 
-FROM ghcr.io/cirruslabs/flutter:stable AS builder
+FROM dart:stable AS build
 
-WORKDIR /workspace
-COPY app/ /workspace/app/
+WORKDIR /app
+RUN printf 'name: detetive_forense\ndescription: Online Hub Server\nenvironment:\n  sdk: ">=3.5.0 <4.0.0"\n' > pubspec.yaml && \
+    dart pub get
 
-WORKDIR /workspace/app
-RUN flutter config --enable-web && \
-    flutter pub get && \
-    flutter build web --release --no-tree-shake-icons && \
-    dart compile exe bin/online_server.dart -o /workspace/online_server
+COPY app/bin/online_server.dart ./bin/online_server.dart
+COPY app/lib/core/models ./lib/core/models
+COPY app/lib/online ./lib/online
+COPY app/lib/games ./lib/games
+
+RUN dart compile exe bin/online_server.dart -o /online_server
 
 FROM debian:bookworm-slim
 
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && \
     rm -rf /var/lib/apt/lists/*
 
-WORKDIR /srv/hub
-COPY --from=builder /workspace/online_server /srv/hub/online_server
-COPY --from=builder /workspace/app/build/web /srv/hub/web
+COPY --from=build /online_server /usr/local/bin/online_server
 
 ENV PORT=8080
-ENV WEB_DIR=/srv/hub/web
 EXPOSE 8080
 
-CMD ["/srv/hub/online_server"]
+CMD ["/usr/local/bin/online_server"]

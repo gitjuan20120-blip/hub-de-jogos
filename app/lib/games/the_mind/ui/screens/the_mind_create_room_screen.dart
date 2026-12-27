@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/network/online_server_config.dart';
 import '../../../../core/theme/noir_theme.dart';
+import '../../../../core/widgets/online_room_widgets.dart';
 import '../../engine/the_mind_engine.dart';
 import '../../network/the_mind_session_controller.dart';
 import '../widgets/the_mind_card_widget.dart';
@@ -20,6 +22,7 @@ class _TheMindCreateRoomScreenState extends State<TheMindCreateRoomScreen> {
   final _nameCtrl = TextEditingController(text: 'Mente 1');
   final _roomCtrl = TextEditingController(text: 'Sincronia Mental');
   int _playerCount = 4;
+  bool _useOnline = OnlineServerConfig.instance.useOnlineMode;
   bool _creating = false;
 
   @override
@@ -39,6 +42,7 @@ class _TheMindCreateRoomScreenState extends State<TheMindCreateRoomScreen> {
           ? 'Sincronia Mental'
           : _roomCtrl.text.trim(),
       targetPlayerCount: _playerCount,
+      useOnline: _useOnline,
     );
     if (!mounted) return;
     setState(() => _creating = false);
@@ -73,6 +77,12 @@ class _TheMindCreateRoomScreenState extends State<TheMindCreateRoomScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                NetworkModeSelectorCard(
+                  useOnline: _useOnline,
+                  accentColor: mindAccent,
+                  onChanged: (v) => setState(() => _useOnline = v),
+                ),
+                const SizedBox(height: 14),
                 TextField(
                   controller: _nameCtrl,
                   decoration: const InputDecoration(

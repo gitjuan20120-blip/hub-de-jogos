@@ -1,6 +1,7 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../core/network/network_info_service.dart';
 import '../core/network/online_server_config.dart';
 import '../core/theme/noir_theme.dart';
 import 'game_registry.dart';
@@ -16,33 +17,13 @@ class _HubScreenState extends State<HubScreen> {
   @override
   void initState() {
     super.initState();
-    _initOnlineAndDeepLink();
+    OnlineServerConfig.instance.initialize();
   }
 
-  Future<void> _initOnlineAndDeepLink() async {
-    await OnlineServerConfig.instance.initialize();
-    if (!mounted) return;
-    final link = OnlineServerConfig.instance.consumeDeepLink();
-    if (link != null) {
-      final game = GameRegistry.byId(link.gameId);
-      if (game != null && mounted) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (ctx) => game.buildForDeepLink(ctx, link.roomCode),
-            ),
-          );
-        });
-      }
-    }
-  }
-
-  void _openOnlineServerDialog() {
-    final cfg = OnlineServerConfig.instance;
-    final urlCtrl = TextEditingController(text: cfg.serverBaseUrl ?? '');
-    bool testing = false;
-    String? feedback;
+  void _openInviteDialog() {
+    final inviteCtrl = TextEditingController();
+    bool connecting = false;
+    String? err;
 
     showDialog<void>(
       context: context,
@@ -51,67 +32,54 @@ class _HubScreenState extends State<HubScreen> {
           backgroundColor: NoirTheme.surface,
           title: const Row(
             children: [
-              Icon(Icons.public_rounded, color: NoirTheme.locationGreen),
+              Icon(Icons.confirmation_number_rounded,
+                  color: NoirTheme.badgeGold),
               SizedBox(width: 8),
-              Expanded(child: Text('Modo Online (Navegador / Internet)')),
+              Expanded(child: Text('Entrar por Convite (Internet)')),
             ],
           ),
           content: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
+            constraints: const BoxConstraints(maxWidth: 460),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  cfg.isReachable
-                      ? 'Conectado ao Servidor Online (${cfg.serverBaseUrl}). Todos os ${GameRegistry.games.length} jogos podem criar e entrar em salas por código de 4 letras!'
-                      : 'Informe o endereço do Servidor Online do Hub de Jogos (ex.: https://hub-de-jogos.onrender.com ou http://127.0.0.1:8080) para jogar online pela internet com amigos no navegador ou celular.',
-                  style: const TextStyle(
+                const Text(
+                  'Cole o Convite Completo enviado por seu amigo (formato HUB|servidor|jogo|CODIGO):',
+                  style: TextStyle(
                     fontSize: 12.5,
                     color: NoirTheme.textSecondary,
-                    height: 1.4,
+                    height: 1.35,
                   ),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 TextField(
-                  controller: urlCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'URL do Servidor Online',
-                    hintText: 'https://seu-hub.onrender.com',
-                    prefixIcon: Icon(Icons.link_rounded),
+                  controller: inviteCtrl,
+                  decoration: InputDecoration(
+                    labelText: 'Convite da Sala',
+                    hintText: 'HUB|https://seu-servidor.com|rats_relics|A7K2',
+                    prefixIcon: const Icon(Icons.paste_rounded),
+                    suffixIcon: IconButton(
+                      tooltip: 'Colar da área de transferência',
+                      icon: const Icon(Icons.content_paste_go_rounded),
+                      onPressed: () async {
+                        final data =
+                            await Clipboard.getData(Clipboard.kTextPlain);
+                        if (data?.text != null) {
+                          inviteCtrl.text = data!.text!.trim();
+                        }
+                      },
+                    ),
                   ),
                 ),
-                const SizedBox(height: 10),
-                if (!kIsWeb)
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text(
-                      'Priorizar Salas Online ao criar sala',
-                      style:
-                          TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-                    ),
-                    subtitle: const Text(
-                      'Desativado = cria salas Wi-Fi LAN locais por padrão.',
-                      style: TextStyle(fontSize: 11.5),
-                    ),
-                    value: cfg.useOnlineMode,
-                    onChanged: cfg.serverBaseUrl == null
-                        ? null
-                        : (v) {
-                            cfg.setUseOnlineMode(v);
-                            setDialogState(() {});
-                          },
-                  ),
-                if (feedback != null) ...[
+                if (err != null) ...[
                   const SizedBox(height: 8),
                   Text(
-                    feedback!,
-                    style: TextStyle(
+                    err!,
+                    style: const TextStyle(
                       fontSize: 12,
+                      color: NoirTheme.crimsonGlow,
                       fontWeight: FontWeight.w700,
-                      color: cfg.isReachable
-                          ? NoirTheme.locationGreen
-                          : NoirTheme.crimsonGlow,
                     ),
                   ),
                 ],
@@ -121,38 +89,370 @@ class _HubScreenState extends State<HubScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Fechar'),
+              child: const Text('Cancelar'),
             ),
             ElevatedButton.icon(
-              onPressed: testing
+              onPressed: connecting
                   ? null
                   : () async {
+                      final parsed =
+                          OnlineServerConfig.parseInviteCode(inviteCtrl.text);
+                      if (parsed == null) {
+                        setDialogState(() {
+                          err =
+                              'Convite inválido. Peça ao anfitrião para clicar em "COPIAR CONVITE COMPLETO" no Lobby.';
+                        });
+                        return;
+                      }
+                      final game = GameRegistry.byId(parsed.gameId);
+                      if (game == null) {
+                        setDialogState(() {
+                          err = 'Jogo não encontrado no Hub: ${parsed.gameId}';
+                        });
+                        return;
+                      }
                       setDialogState(() {
-                        testing = true;
-                        feedback = 'Testando conexão...';
+                        connecting = true;
+                        err = null;
                       });
-                      final ok = await cfg.configureServer(
-                        urlCtrl.text,
+                      await OnlineServerConfig.instance.configureServer(
+                        parsed.serverUrl,
                         enableOnlineMode: true,
                       );
-                      setDialogState(() {
-                        testing = false;
-                        feedback = ok
-                            ? 'Servidor Online conectado com sucesso!'
-                            : (cfg.lastError ??
-                                'Não foi possível conectar neste servidor.');
-                      });
+                      if (!ctx.mounted) return;
+                      Navigator.of(ctx).pop();
+                      if (!mounted) return;
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (c) =>
+                              game.buildForDeepLink(c, parsed.roomCode),
+                        ),
+                      );
                     },
-              icon: testing
+              icon: connecting
                   ? const SizedBox(
                       width: 14,
                       height: 14,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.check_circle_outline_rounded, size: 18),
-              label: const Text('Conectar'),
+                  : const Icon(Icons.login_rounded, size: 18),
+              label: const Text('Abrir Sala'),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  void _openOnlineServerDialog() {
+    final cfg = OnlineServerConfig.instance;
+    final urlCtrl = TextEditingController(text: cfg.serverBaseUrl ?? '');
+    final portCtrl = TextEditingController(
+      text: '${cfg.hostedServerPort > 0 ? cfg.hostedServerPort : 8080}',
+    );
+    bool testing = false;
+    bool togglingHost = false;
+    String? feedback;
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => ListenableBuilder(
+          listenable: OnlineServerConfig.instance,
+          builder: (ctx, _) {
+            final liveCfg = OnlineServerConfig.instance;
+            return AlertDialog(
+              backgroundColor: NoirTheme.surface,
+              title: const Row(
+                children: [
+                  Icon(Icons.public_rounded, color: NoirTheme.locationGreen),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text('Jogar Online pela Internet (PC & Celular)'),
+                  ),
+                ],
+              ),
+              content: SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // 1) Conectar a Servidor Online na Nuvem / Remoto
+                      const Text(
+                        '1. CONECTAR A UM SERVIDOR ONLINE (NUVEM OU PC DE AMIGO)',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w900,
+                          color: NoirTheme.badgeGold,
+                          letterSpacing: 0.6,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Cole o endereço do servidor (ex.: Render, VPS, Radmin VPN, Tailscale ou IP público com porta 8080). Fica salvo automaticamente no computador!',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: NoirTheme.textSecondary,
+                          height: 1.35,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: urlCtrl,
+                              decoration: const InputDecoration(
+                                labelText: 'Endereço do Servidor Online',
+                                hintText: 'https://seu-hub.onrender.com',
+                                prefixIcon: Icon(Icons.link_rounded),
+                                isDense: true,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          ElevatedButton(
+                            onPressed: testing
+                                ? null
+                                : () async {
+                                    setDialogState(() {
+                                      testing = true;
+                                      feedback = 'Testando conexão...';
+                                    });
+                                    final ok = await liveCfg.configureServer(
+                                      urlCtrl.text,
+                                      enableOnlineMode: true,
+                                    );
+                                    setDialogState(() {
+                                      testing = false;
+                                      feedback = ok
+                                          ? 'Conectado e salvo com sucesso!'
+                                          : (liveCfg.lastError ??
+                                              'Não foi possível conectar neste endereço.');
+                                    });
+                                  },
+                            child: testing
+                                ? const SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2),
+                                  )
+                                : const Text('Conectar'),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text(
+                          'Criar salas Online (Internet) por padrão',
+                          style: TextStyle(
+                              fontSize: 12.8, fontWeight: FontWeight.w700),
+                        ),
+                        subtitle: const Text(
+                          'Desativado = cria salas Wi-Fi LAN locais por padrão.',
+                          style: TextStyle(fontSize: 11),
+                        ),
+                        value: liveCfg.useOnlineMode,
+                        onChanged: liveCfg.serverBaseUrl == null
+                            ? null
+                            : (v) async {
+                                await liveCfg.setUseOnlineMode(v);
+                                setDialogState(() {});
+                              },
+                      ),
+
+                      if (NetworkInfoService.supportsEmbeddedServer) ...[
+                        const Divider(height: 22),
+                        const Text(
+                          '2. HOSPEDAR SERVIDOR ONLINE NESTE COMPUTADOR',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w900,
+                            color: NoirTheme.locationGreen,
+                            letterSpacing: 0.6,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        const Text(
+                          'Transforma este computador no Servidor Online para todos os 8 jogos (funciona com Port Forwarding TCP 8080, Radmin VPN, ZeroTier, Tailscale ou rede local).',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: NoirTheme.textSecondary,
+                            height: 1.35,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        if (!liveCfg.isHostingLocalServer)
+                          Row(
+                            children: [
+                              SizedBox(
+                                width: 92,
+                                child: TextField(
+                                  controller: portCtrl,
+                                  keyboardType: TextInputType.number,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Porta',
+                                    isDense: true,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: ElevatedButton.icon(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: NoirTheme.locationGreen,
+                                    foregroundColor: Colors.black,
+                                  ),
+                                  onPressed: togglingHost
+                                      ? null
+                                      : () async {
+                                          setDialogState(
+                                              () => togglingHost = true);
+                                          final p = int.tryParse(
+                                                  portCtrl.text.trim()) ??
+                                              8080;
+                                          final ok = await liveCfg
+                                              .startLocalInternetServer(
+                                                  port: p);
+                                          if (ok) {
+                                            urlCtrl.text =
+                                                liveCfg.serverBaseUrl ?? '';
+                                          }
+                                          setDialogState(() {
+                                            togglingHost = false;
+                                            feedback = ok
+                                                ? 'Servidor Online ligado na porta ${liveCfg.hostedServerPort}!'
+                                                : liveCfg.lastError;
+                                          });
+                                        },
+                                  icon: const Icon(Icons.dns_rounded, size: 18),
+                                  label: const Text(
+                                    'LIGAR SERVIDOR NESTE PC',
+                                    style:
+                                        TextStyle(fontWeight: FontWeight.w900),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          )
+                        else
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: NoirTheme.locationGreen
+                                  .withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(10),
+                              border:
+                                  Border.all(color: NoirTheme.locationGreen),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    const Icon(Icons.check_circle_rounded,
+                                        size: 16,
+                                        color: NoirTheme.locationGreen),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        'Servidor Online ATIVO (porta ${liveCfg.hostedServerPort})',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w900,
+                                          fontSize: 12.5,
+                                          color: NoirTheme.locationGreen,
+                                        ),
+                                      ),
+                                    ),
+                                    TextButton(
+                                      onPressed: () async {
+                                        await liveCfg.stopLocalInternetServer();
+                                        setDialogState(() {});
+                                      },
+                                      child: const Text(
+                                        'Desligar',
+                                        style: TextStyle(
+                                            color: NoirTheme.crimsonGlow),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                if (liveCfg.localLanIp != null)
+                                  Text(
+                                    'Rede Local / VPN: http://${liveCfg.localLanIp}:${liveCfg.hostedServerPort}',
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                const SizedBox(height: 4),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        liveCfg.publicIpv4 != null
+                                            ? 'IP Público (Internet): http://${liveCfg.publicIpv4}:${liveCfg.hostedServerPort}'
+                                            : (liveCfg.isFetchingPublicIp
+                                                ? 'Consultando IP Público...'
+                                                : 'IP Público não consultado'),
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: NoirTheme.badgeGold,
+                                        ),
+                                      ),
+                                    ),
+                                    IconButton(
+                                      tooltip: 'Copiar endereço',
+                                      icon: const Icon(Icons.copy_rounded,
+                                          size: 16),
+                                      onPressed: () {
+                                        final addr =
+                                            liveCfg.shareableServerAddress;
+                                        if (addr != null) {
+                                          Clipboard.setData(
+                                              ClipboardData(text: addr));
+                                          setDialogState(() {
+                                            feedback =
+                                                'Endereço $addr copiado!';
+                                          });
+                                        }
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+
+                      if (feedback != null) ...[
+                        const SizedBox(height: 10),
+                        Text(
+                          feedback!,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: liveCfg.isReachable
+                                ? NoirTheme.locationGreen
+                                : NoirTheme.crimsonGlow,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text('Fechar'),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -178,7 +478,7 @@ class _HubScreenState extends State<HubScreen> {
         child: SafeArea(
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 960),
+              constraints: const BoxConstraints(maxWidth: 1080),
               child: CustomScrollView(
                 slivers: [
                   SliverPadding(
@@ -224,7 +524,7 @@ class _HubScreenState extends State<HubScreen> {
                                     ),
                                     SizedBox(height: 2),
                                     Text(
-                                      'Jogue Online no Navegador ou via Wi-Fi com amigos',
+                                      'Jogue Online pela Internet ou via Wi-Fi com amigos (PC, Android & iOS)',
                                       style: TextStyle(
                                         fontSize: 12.5,
                                         color: NoirTheme.textSecondary,
@@ -233,6 +533,29 @@ class _HubScreenState extends State<HubScreen> {
                                   ],
                                 ),
                               ),
+                              OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: NoirTheme.badgeGold,
+                                  side: BorderSide(
+                                    color: NoirTheme.badgeGold
+                                        .withValues(alpha: 0.7),
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 8),
+                                ),
+                                onPressed: _openInviteDialog,
+                                icon: const Icon(
+                                    Icons.confirmation_number_outlined,
+                                    size: 16),
+                                label: const Text(
+                                  'CONVITE',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
                               ListenableBuilder(
                                 listenable: OnlineServerConfig.instance,
                                 builder: (context, _) {
@@ -242,29 +565,33 @@ class _HubScreenState extends State<HubScreen> {
                                     style: OutlinedButton.styleFrom(
                                       foregroundColor: online
                                           ? NoirTheme.locationGreen
-                                          : NoirTheme.badgeGold,
+                                          : NoirTheme.weaponCyan,
                                       side: BorderSide(
                                         color: (online
                                                 ? NoirTheme.locationGreen
-                                                : NoirTheme.badgeGold)
-                                            .withValues(alpha: 0.7),
+                                                : NoirTheme.weaponCyan)
+                                            .withValues(alpha: 0.75),
                                       ),
                                       padding: const EdgeInsets.symmetric(
                                           horizontal: 10, vertical: 8),
                                     ),
                                     onPressed: _openOnlineServerDialog,
                                     icon: Icon(
-                                      online
-                                          ? Icons.public_rounded
-                                          : Icons.wifi_rounded,
+                                      cfg.isHostingLocalServer
+                                          ? Icons.dns_rounded
+                                          : (online
+                                              ? Icons.public_rounded
+                                              : Icons.wifi_rounded),
                                       size: 16,
                                     ),
                                     label: Text(
-                                      online
-                                          ? 'ONLINE'
-                                          : (cfg.isProbing
-                                              ? '...'
-                                              : 'SERVIDOR'),
+                                      cfg.isHostingLocalServer
+                                          ? 'HOST PC'
+                                          : (online
+                                              ? 'ONLINE'
+                                              : (cfg.isProbing
+                                                  ? '...'
+                                                  : 'INTERNET')),
                                       style: const TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.w900,
@@ -311,9 +638,11 @@ class _HubScreenState extends State<HubScreen> {
                                       const SizedBox(width: 8),
                                       Expanded(
                                         child: Text(
-                                          online
-                                              ? '${games.length} jogos • Modo Online Ativo (salas com código + chat de voz WebRTC)'
-                                              : '${games.length} jogos disponíveis • Multiplayer Online / Wi-Fi + Chat de Voz sem retorno',
+                                          cfg.isHostingLocalServer
+                                              ? '${games.length} jogos • Servidor Online ATIVO neste PC (porta ${cfg.hostedServerPort}) • Clique para ver endereço'
+                                              : (online
+                                                  ? '${games.length} jogos • Conectado Online pela Internet (${cfg.serverBaseUrl}) • Chat de Voz WebRTC ativo'
+                                                  : '${games.length} jogos disponíveis • Clique em INTERNET para jogar online pela internet ou use Wi-Fi local'),
                                           style: const TextStyle(
                                             fontSize: 12,
                                             fontWeight: FontWeight.w700,

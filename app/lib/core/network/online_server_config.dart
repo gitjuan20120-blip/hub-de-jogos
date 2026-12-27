@@ -4,14 +4,19 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
-/// Deep-link lido da URL do navegador (`/?game=rats_relics&room=ABCD&server=...`).
-class OnlineDeepLink {
-  final String gameId;
-  final String? roomCode;
+import 'desktop_online_host.dart';
+import 'network_info_service.dart';
 
-  const OnlineDeepLink({
+/// Convite universal decodificado (`HUB|<servidor>|<gameId>|<codigoSala>`).
+class ParsedOnlineInvite {
+  final String serverUrl;
+  final String gameId;
+  final String roomCode;
+
+  const ParsedOnlineInvite({
+    required this.serverUrl,
     required this.gameId,
-    this.roomCode,
+    required this.roomCode,
   });
 }
 
@@ -47,28 +52,34 @@ class OnlineRoomSummary {
       );
 }
 
-/// Configuração global do Servidor Online Multiplayer do Hub de Jogos.
+/// Configuração global do Servidor Online pela Internet para o aplicativo de Computador
+/// (Windows, macOS, Linux) e Celular (Android, iOS).
 ///
-/// - No Navegador (`kIsWeb`), detecta automaticamente o próprio host (`Uri.base`)
-///   e testa `/ws/online` via handshake `{type: 'ping'}` -> `{type: 'pong'}`.
-/// - Também aceita `?server=https://...` na URL, `--dart-define=ONLINE_SERVER_URL=...`
-///   ou URL configurada manualmente no Hub (permitindo Cross-Play entre Web, Android e iOS!).
+/// Suporta:
+/// - Conectar a qualquer Servidor Online remoto (Render / VPS / Docker) com salvamento automático;
+/// - Ligar um Servidor Online unificado embutido direto no próprio Computador (porta 8080);
+/// - Convites universais 1-clique (`HUB|<servidor>|<jogo>|<codigo>`) para entrar pela Internet!
 class OnlineServerConfig extends ChangeNotifier {
   static final OnlineServerConfig instance = OnlineServerConfig._();
 
   static const String _compileTimeServerUrl =
       String.fromEnvironment('ONLINE_SERVER_URL', defaultValue: '');
 
+  final DesktopOnlineHost _embeddedHost = DesktopOnlineHost();
+
   OnlineServerConfig._();
 
   bool _initialized = false;
   bool _probing = false;
   bool _isReachable = false;
-  bool _useOnlineMode = kIsWeb;
+  bool _useOnlineMode = false;
   String? _serverBaseUrl;
   String? _lastError;
   int _activeRoomsCount = 0;
-  OnlineDeepLink? _pendingDeepLink;
+
+  String? _localLanIp;
+  String? _publicIpv4;
+  bool _fetchingPublicIp = false;
 
   bool get isInitialized => _initialized;
   bool get isProbing => _probing;
@@ -76,10 +87,30 @@ class OnlineServerConfig extends ChangeNotifier {
   bool get useOnlineMode => _useOnlineMode && _serverBaseUrl != null;
   String? get serverBaseUrl => _serverBaseUrl;
   String? get lastError => _lastError;
-  int get activeRoomsCount => _activeRoomsCount;
-  OnlineDeepLink? get pendingDeepLink => _pendingDeepLink;
+  int get activeRoomsCount => _embeddedHost.isRunning
+      ? _embeddedHost.activeRoomsCount
+      : _activeRoomsCount;
 
-  /// Retorna `true` quando há servidor online configurado e acessível (ou em uso na Web).
+  bool get isHostingLocalServer => _embeddedHost.isRunning;
+  int get hostedServerPort => _embeddedHost.port;
+  String? get localLanIp => _localLanIp;
+  String? get publicIpv4 => _publicIpv4;
+  bool get isFetchingPublicIp => _fetchingPublicIp;
+
+  /// Endereço externo recomendado para enviar a amigos quando hospedando no próprio PC.
+  String? get shareableServerAddress {
+    if (_embeddedHost.isRunning) {
+      if (_publicIpv4 != null && _publicIpv4!.isNotEmpty) {
+        return 'http://$_publicIpv4:${_embeddedHost.port}';
+      }
+      if (_localLanIp != null && _localLanIp!.isNotEmpty) {
+        return 'http://$_localLanIp:${_embeddedHost.port}';
+      }
+    }
+    return _serverBaseUrl;
+  }
+
+  /// Retorna `true` quando há servidor online configurado e acessível.
   bool get canUseOnline => _isReachable && _serverBaseUrl != null;
 
   /// URI WebSocket normalizada (`ws://.../ws/online` ou `wss://.../ws/online`).
@@ -105,7 +136,7 @@ class OnlineServerConfig extends ChangeNotifier {
     );
   }
 
-  /// Normaliza qualquer URL digitada pelo usuário (`hub.onrender.com`, `wss://...`, `http://localhost:8080`).
+  /// Normaliza qualquer endereço digitado (`hub.onrender.com`, `203.0.113.5:8080`, `wss://...`).
   static String? normalizeServerUrl(String? raw) {
     if (raw == null) return null;
     var s = raw.trim();
@@ -115,13 +146,11 @@ class OnlineServerConfig extends ChangeNotifier {
     } else if (s.startsWith('ws://')) {
       s = 'http://${s.substring(5)}';
     } else if (!s.startsWith('http://') && !s.startsWith('https://')) {
-      final isLocal = s.startsWith('localhost') ||
-          s.startsWith('127.') ||
-          s.startsWith('192.168.') ||
-          s.startsWith('10.');
-      s = '${isLocal ? 'http' : 'https'}://$s';
+      final isIpOrLocal = s.startsWith('localhost') ||
+          RegExp(r'^\d{1,3}(\.\d{1,3}){3}(:\d+)?').hasMatch(s);
+      s = '${isIpOrLocal ? 'http' : 'https'}://$s';
     }
-    var uri = Uri.tryParse(s);
+    final uri = Uri.tryParse(s);
     if (uri == null || uri.host.isEmpty) return null;
     var path = uri.path;
     if (path.endsWith('/ws/online')) {
@@ -138,61 +167,138 @@ class OnlineServerConfig extends ChangeNotifier {
     ).toString();
   }
 
-  /// Inicializa detecção automática de servidor e deep-links da URL.
+  /// Gera código de convite universal para enviar pelo Discord / WhatsApp / Steam:
+  /// `HUB|<servidor>|<gameId>|<roomCode>`
+  String buildInviteCode({
+    required String gameId,
+    required String roomCode,
+  }) {
+    final code = roomCode.trim().toUpperCase();
+    final srv = shareableServerAddress;
+    if (srv == null || srv.isEmpty) return code;
+    return 'HUB|$srv|$gameId|$code';
+  }
+
+  /// Alias mantido por compatibilidade interna.
+  String buildShareLink({
+    required String gameId,
+    required String roomCode,
+  }) =>
+      buildInviteCode(gameId: gameId, roomCode: roomCode);
+
+  /// Interpreta um convite universal `HUB|<servidor>|<gameId>|<codigo>` ou URL com `?game=&room=&server=`.
+  static ParsedOnlineInvite? parseInviteCode(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+
+    if (trimmed.toUpperCase().startsWith('HUB|')) {
+      final parts = trimmed.split('|');
+      if (parts.length >= 4) {
+        final server = normalizeServerUrl(parts[1]);
+        final gameId = parts[2].trim();
+        final roomCode = parts[3].trim().toUpperCase();
+        if (server != null && gameId.isNotEmpty && roomCode.isNotEmpty) {
+          return ParsedOnlineInvite(
+            serverUrl: server,
+            gameId: gameId,
+            roomCode: roomCode,
+          );
+        }
+      }
+    }
+
+    // Também aceita formato `servidor | CODIGO` ou URL `?game=...&room=...&server=...`
+    final uri = Uri.tryParse(trimmed);
+    if (uri != null &&
+        (uri.scheme == 'http' || uri.scheme == 'https') &&
+        uri.queryParameters.containsKey('game') &&
+        uri.queryParameters.containsKey('room')) {
+      final server = normalizeServerUrl(
+        uri.queryParameters['server'] ??
+            Uri(
+              scheme: uri.scheme,
+              host: uri.host,
+              port: uri.hasPort ? uri.port : null,
+            ).toString(),
+      );
+      final gameId = uri.queryParameters['game']!.trim();
+      final roomCode = uri.queryParameters['room']!.trim().toUpperCase();
+      if (server != null && gameId.isNotEmpty && roomCode.isNotEmpty) {
+        return ParsedOnlineInvite(
+          serverUrl: server,
+          gameId: gameId,
+          roomCode: roomCode,
+        );
+      }
+    }
+    return null;
+  }
+
+  /// Carrega configuração salva no disco e testa conexão com o servidor online (se configurado).
   Future<void> initialize() async {
     if (_initialized) return;
     _initialized = true;
 
-    String? candidate;
-
-    if (kIsWeb) {
-      final base = Uri.base;
-      final qp = base.queryParameters;
-      final gameParam = qp['game']?.trim();
-      final roomParam = qp['room']?.trim().toUpperCase();
-      if (gameParam != null && gameParam.isNotEmpty) {
-        _pendingDeepLink = OnlineDeepLink(
-          gameId: gameParam,
-          roomCode: (roomParam != null && roomParam.isNotEmpty)
-              ? roomParam
-              : null,
-        );
-      }
-
-      final serverParam = qp['server']?.trim();
-      if (serverParam != null && serverParam.isNotEmpty) {
-        candidate = normalizeServerUrl(serverParam);
-      } else if (_compileTimeServerUrl.isNotEmpty) {
-        candidate = normalizeServerUrl(_compileTimeServerUrl);
-      } else if (base.scheme == 'http' || base.scheme == 'https') {
-        // Mesma origem que serviu a página Web (funciona em 127.0.0.1:8080, Render, Docker, Railway!)
-        candidate = Uri(
-          scheme: base.scheme,
-          host: base.host,
-          port: base.hasPort ? base.port : null,
-        ).toString();
-      }
-      _useOnlineMode = true;
-    } else if (_compileTimeServerUrl.isNotEmpty) {
+    final saved = await _embeddedHost.loadSavedPrefs();
+    String? candidate = normalizeServerUrl(saved.serverUrl);
+    if (candidate == null && _compileTimeServerUrl.isNotEmpty) {
       candidate = normalizeServerUrl(_compileTimeServerUrl);
     }
 
     _serverBaseUrl = candidate;
+    _useOnlineMode =
+        candidate != null && (saved.useOnlineMode || _compileTimeServerUrl.isNotEmpty);
     notifyListeners();
 
     if (_serverBaseUrl != null) {
-      await probeServer();
+      unawaited(probeServer());
     }
   }
 
-  OnlineDeepLink? consumeDeepLink() {
-    final link = _pendingDeepLink;
-    _pendingDeepLink = null;
-    return link;
+  /// Inicia o Servidor Online unificado (8 jogos) diretamente dentro do aplicativo de Computador!
+  Future<bool> startLocalInternetServer({int port = 8080}) async {
+    try {
+      final boundPort = await _embeddedHost.startEmbeddedServer(port: port);
+      final primary = await NetworkInfoService.pickPrimaryAddress();
+      _localLanIp = primary.ip;
+      _serverBaseUrl = 'http://127.0.0.1:$boundPort';
+      _useOnlineMode = true;
+      _isReachable = true;
+      _lastError = null;
+      notifyListeners();
+      unawaited(refreshPublicIp());
+      return true;
+    } catch (e) {
+      _lastError = 'Não foi possível iniciar o servidor online neste PC: $e';
+      notifyListeners();
+      return false;
+    }
   }
 
-  /// Define manualmente a URL de um servidor Online (ex.: `https://hub-de-jogos.onrender.com`) e testa.
-  Future<bool> configureServer(String rawUrl, {bool enableOnlineMode = true}) async {
+  Future<void> stopLocalInternetServer() async {
+    await _embeddedHost.stopEmbeddedServer();
+    if (_serverBaseUrl != null && _serverBaseUrl!.contains('127.0.0.1')) {
+      _isReachable = false;
+      _useOnlineMode = false;
+    }
+    notifyListeners();
+  }
+
+  Future<String?> refreshPublicIp() async {
+    _fetchingPublicIp = true;
+    notifyListeners();
+    final ip = await _embeddedHost.fetchPublicIpv4();
+    _publicIpv4 = ip;
+    _fetchingPublicIp = false;
+    notifyListeners();
+    return ip;
+  }
+
+  /// Define a URL de um servidor Online remoto (ex.: Render / VPS / IP de amigo), salva e testa.
+  Future<bool> configureServer(
+    String rawUrl, {
+    bool enableOnlineMode = true,
+  }) async {
     final normalized = normalizeServerUrl(rawUrl);
     if (normalized == null) {
       _lastError = 'Endereço de servidor inválido.';
@@ -202,16 +308,24 @@ class OnlineServerConfig extends ChangeNotifier {
     }
     _serverBaseUrl = normalized;
     if (enableOnlineMode) _useOnlineMode = true;
+    await _embeddedHost.savePrefs(
+      serverUrl: _serverBaseUrl,
+      useOnlineMode: _useOnlineMode,
+    );
     notifyListeners();
     return probeServer();
   }
 
-  void setUseOnlineMode(bool value) {
+  Future<void> setUseOnlineMode(bool value) async {
     _useOnlineMode = value;
+    await _embeddedHost.savePrefs(
+      serverUrl: _serverBaseUrl,
+      useOnlineMode: _useOnlineMode,
+    );
     notifyListeners();
   }
 
-  /// Faz ping leve via WebSocket `/ws/online` para validar que o servidor multiplayer está ativo.
+  /// Faz ping via WebSocket `/ws/online` para validar que o servidor multiplayer está ativo.
   Future<bool> probeServer({Duration timeout = const Duration(seconds: 3)}) async {
     final wsUri = webSocketUri;
     if (wsUri == null) {
@@ -253,13 +367,13 @@ class OnlineServerConfig extends ChangeNotifier {
       _isReachable = ok;
       if (!ok) {
         _lastError =
-            'Servidor online não respondeu em ${wsUri.host}. Você ainda pode jogar offline com Bots ou informar outro servidor.';
+            'Servidor online não respondeu em ${wsUri.host}. Confira a URL ou ligue o servidor no PC.';
       }
       return ok;
     } catch (_) {
       _isReachable = false;
       _lastError =
-          'Servidor online indisponível em ${wsUri.host}. Conecte a um servidor ativo ou use o modo Wi-Fi/Bots.';
+          'Servidor online indisponível em ${wsUri.host}. Confira o endereço ou use Wi-Fi local.';
       return false;
     } finally {
       await sub?.cancel();
@@ -321,39 +435,5 @@ class OnlineServerConfig extends ChangeNotifier {
         await channel?.sink.close();
       } catch (_) {}
     }
-  }
-
-  /// Gera o link clicável de convite da sala (ex.: `http://127.0.0.1:8080/?game=rats_relics&room=ABCD`).
-  String buildShareLink({
-    required String gameId,
-    required String roomCode,
-  }) {
-    final code = roomCode.trim().toUpperCase();
-    if (kIsWeb && (Uri.base.scheme == 'http' || Uri.base.scheme == 'https')) {
-      final qp = <String, String>{
-        'game': gameId,
-        'room': code,
-      };
-      final baseOrigin = Uri(
-        scheme: Uri.base.scheme,
-        host: Uri.base.host,
-        port: Uri.base.hasPort ? Uri.base.port : null,
-      ).toString();
-      if (_serverBaseUrl != null && _serverBaseUrl != baseOrigin) {
-        qp['server'] = _serverBaseUrl!;
-      }
-      return Uri.base.replace(queryParameters: qp).toString();
-    }
-
-    final base = _serverBaseUrl;
-    if (base != null) {
-      final uri = Uri.tryParse(base);
-      if (uri != null) {
-        return uri.replace(
-          queryParameters: {'game': gameId, 'room': code},
-        ).toString();
-      }
-    }
-    return code;
   }
 }

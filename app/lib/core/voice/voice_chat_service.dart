@@ -116,7 +116,7 @@ class VoiceChatService extends ChangeNotifier {
     bool micOk = false;
     try {
       bool canRequestMic = true;
-      if (!kIsWeb) {
+      if (!kIsWeb && (WebRTC.platformIsAndroid || WebRTC.platformIsIOS)) {
         final perm = await Permission.microphone.request();
         if (!perm.isGranted) {
           canRequestMic = false;

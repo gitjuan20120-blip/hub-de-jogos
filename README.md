@@ -1,18 +1,18 @@
-# Hub de Jogos — Biblioteca Multiplayer Online & Wi-Fi (Navegador, Android & iOS)
+# Hub de Jogos — Aplicativo Multiplayer pela Internet & Wi-Fi (PC, Android & iOS)
 
-Aplicativo multiplataforma em **Flutter** (Web Online, Android e iOS) estruturado como uma **Biblioteca / Hub extensível de 8 jogos de tabuleiro**, onde cada jogo possui sua própria pasta isolada de regras, modelos, motor, rede e telas.
+Aplicativo multiplataforma nativo em **Flutter** para **Computador (Windows, macOS e Linux)**, **Android** e **iOS**, estruturado como uma **Biblioteca / Hub extensível de 8 jogos de tabuleiro**, onde cada jogo possui sua própria pasta isolada de regras, modelos, motor, rede e telas — com suporte a **Multiplayer pela Internet (Cross-Play PC + Celular)** e **Wi-Fi Local**.
 
-## Download Direto & Versão Web Online
+## Download Direto (Última Versão)
 
 Os botões abaixo apontam sempre para a compilação mais recente publicada automaticamente pelo GitHub Actions:
 
 <p align="left">
-  <a href="https://gitjuan20120-blip.github.io/hub-de-jogos/">
-    <img src="https://img.shields.io/badge/Jogar%20no%20Navegador-GitHub%20Pages-4F46E5?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Jogar no Navegador" />
+  <a href="https://github.com/gitjuan20120-blip/hub-de-jogos/releases/latest/download/HubDeJogos-Windows-x64.zip">
+    <img src="https://img.shields.io/badge/Baixar%20para%20Windows-PC%20(ZIP)-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Baixar para Windows (PC)" />
   </a>
   &nbsp;
-  <a href="https://render.com/deploy?repo=https://github.com/gitjuan20120-blip/hub-de-jogos">
-    <img src="https://img.shields.io/badge/Hospedar%20Online%20Gr%C3%A1tis-Deploy%20no%20Render-00C7B7?style=for-the-badge&logo=render&logoColor=white" alt="Deploy no Render" />
+  <a href="https://github.com/gitjuan20120-blip/hub-de-jogos/releases/latest/download/HubDeJogos-macOS.zip">
+    <img src="https://img.shields.io/badge/Baixar%20para%20macOS-ZIP%20Direto-555555?style=for-the-badge&logo=apple&logoColor=white" alt="Baixar para macOS" />
   </a>
 </p>
 
@@ -25,30 +25,26 @@ Os botões abaixo apontam sempre para a compilação mais recente publicada auto
     <img src="https://img.shields.io/badge/Baixar%20para%20iOS-IPA%20Direto-000000?style=for-the-badge&logo=apple&logoColor=white" alt="Baixar para iOS (IPA)" />
   </a>
   &nbsp;
-  <a href="https://github.com/gitjuan20120-blip/hub-de-jogos/releases/latest">
-    <img src="https://img.shields.io/badge/Ver%20Todas%20as%20Vers%C3%B5es-GitHub%20Releases-24292F?style=for-the-badge&logo=github&logoColor=white" alt="Ver GitHub Releases" />
+  <a href="https://render.com/deploy?repo=https://github.com/gitjuan20120-blip/hub-de-jogos">
+    <img src="https://img.shields.io/badge/Servidor%20Online%20Gr%C3%A1tis-Deploy%20Render-00C7B7?style=for-the-badge&logo=render&logoColor=white" alt="Deploy Servidor Online no Render" />
   </a>
 </p>
 
-> **Como jogar online no navegador com amigos (Cross-Play Web + Celular):**
-> 1. **Hospedagem Grátis na Nuvem (1 clique):** clique em **Hospedar Online Grátis (Deploy no Render)** — o repositório já inclui `Dockerfile` e `render.yaml` que servem o aplicativo Web **e** o servidor multiplayer WebSocket (`/ws/online`) na mesma URL pública (`https://seu-hub.onrender.com`).
-> 2. **Rodar no seu PC / Servidor próprio:**
->    ```bash
->    cd app
->    flutter build web --release
->    dart run bin/online_server.dart 8080
->    ```
->    Abra `http://localhost:8080` no navegador, crie uma sala em qualquer um dos **8 jogos**, copie o **Link da Sala** (ou Código de 4 letras) e envie para seus amigos!
-> 3. **Cross-Play com Android / iOS:** no aplicativo do celular, toque no botão **SERVIDOR** no topo do Hub e cole a URL do seu servidor online para jogar junto com quem está no navegador!
-> 4. **Instalação Mobile:**
->    - **Android (`.apk`):** toque em **Baixar para Android**, abra o arquivo e permita fontes desconhecidas.
->    - **iOS (`.ipa` não assinado):** toque em **Baixar para iOS** e instale com **AltStore**, **Sideloadly** ou **TrollStore**.
+> **Como jogar online pela Internet no Computador (e Cross-Play com Celular):**
+> 1. **Windows (PC):** baixe `HubDeJogos-Windows-x64.zip`, extraia a pasta e abra **`hub_de_jogos.exe`**.
+> 2. **Escolha como conectar pela Internet (botão `INTERNET` no topo do Hub):**
+>    - **Opção A — Servidor Online Grátis na Nuvem (mais fácil, zero configuração de roteador):** clique em **Deploy Render** acima para criar seu servidor gratuito (`https://seu-hub.onrender.com`), cole essa URL no botão **INTERNET** do app (ela fica salva automaticamente no computador!), crie uma sala em qualquer jogo e clique em **COPIAR CONVITE COMPLETO** (`HUB|...`).
+>    - **Opção B — Hospedar Servidor Online direto no seu Computador:** abra **INTERNET → LIGAR SERVIDOR NESTE PC** dentro do próprio aplicativo (ou execute `HubDeJogos-ServidorOnline.exe` incluso no ZIP). Funciona pela Internet com redirecionamento de porta (`TCP 8080`) ou via **Radmin VPN / ZeroTier / Tailscale**.
+> 3. **Entrar na sala de um amigo (1 clique):** clique no botão **CONVITE** no topo do Hub e cole o convite (`HUB|...`) recebido no Discord ou WhatsApp — o aplicativo conecta automaticamente no servidor do amigo, abre o jogo correto e preenche o código de 4 letras!
+> 4. **Celular (Cross-Play):**
+>    - **Android (`.apk`):** baixe e instale permitindo fontes desconhecidas.
+>    - **iOS (`.ipa` não assinado):** instale utilizando **AltStore**, **Sideloadly** ou **TrollStore**.
 
 ## Estrutura Modular do Repositório
 
 ```text
-├── Dockerfile                         # Build unificado Flutter Web + Servidor Online Dart
-├── render.yaml                        # Deploy 1-clique gratuito no Render.com
+├── Dockerfile                         # Servidor Online leve em Dart puro (sem navegador)
+├── render.yaml                        # Deploy gratuito 1-clique do Servidor Online no Render
 ├── games/                             # Documentação e regras de cada jogo em pastas separadas
 │   ├── detetive_forense/              # Deception
 │   ├── coup/                          # Coup
@@ -58,13 +54,15 @@ Os botões abaixo apontam sempre para a compilação mais recente publicada auto
 │   ├── scout/                         # Scout + Livro de Regras PT-BR
 │   ├── the_mind/                      # The Mind
 │   └── rats_relics/                   # Rats & Relics
-└── app/                               # Aplicativo Flutter + Servidor Online em Dart puro
-    ├── bin/online_server.dart         # Servidor Online unificado (HTTP Web + WS /ws/online p/ 8 jogos)
+└── app/                               # Aplicativo Flutter (Windows, macOS, Linux, Android, iOS)
+    ├── windows/ & macos/ & linux/     # Runners nativos de Computador com ícone oficial
+    ├── android/ & ios/                # Runners nativos Mobile
+    ├── bin/online_server.dart         # Servidor Online dedicado (WS /ws/online p/ 8 jogos)
     ├── assets/                        # Assets otimizados dos 8 jogos e ícones do Hub
     └── lib/
-        ├── core/                      # Rede Online & Wi-Fi/LAN, Voz WebRTC (STUN + LAN), Baralhos
+        ├── core/                      # Rede Internet (persistente + Host PC) & Wi-Fi/LAN, Voz WebRTC STUN
         ├── online/                    # Motor do servidor multiplayer unificado (OnlineHubServer)
-        ├── hub/                       # Biblioteca visual extensível + deep-link (?game=&room=)
+        ├── hub/                       # Biblioteca visual extensível + Convite 1-clique (HUB|...)
         └── games/                     # 8 módulos 100% isolados (models, data, engine, network, ui)
 ```
 
@@ -99,9 +97,9 @@ Os botões abaixo apontam sempre para a compilação mais recente publicada auto
 - **Motor completo de regras e cadeias:** condições de jogo sem autossatisfação, sacrifícios e descartes simultâneos, prioridade do jogador ativo, escolha da ordem de efeitos, vitória instantânea por Coroa/Cetro/Foice/Lanterna, baralhos empilhados com animação de compra, descartes abertos, Bots táticos e guia completo traduzido para PT-BR.
 
 ## Recursos Compartilhados pelo Hub
-- **Multiplayer Online no Navegador + Wi-Fi Local:** salas com código de 4 letras, lista de salas abertas ao vivo, link clicável de convite (`?game=...&room=...`) e fallback local com Bots.
-- **Chat de Voz integrado (sem retorno):** áudio WebRTC peer-to-peer com STUN (Internet + LAN), cancelamento de eco, sem loopback da própria voz, animação de volume no microfone, viva-voz/Bluetooth e sobreposição lateral estilo Discord.
-- **Modo Tela Cheia Imersivo (Android e iOS):** oculta automaticamente a barra de navegação durante a partida.
+- **Multiplayer pela Internet (Cross-Play PC + Celular) + Wi-Fi Local:** salas com código de 4 letras, lista de salas abertas ao vivo, convite 1-clique (`HUB|...`), servidor online embutido direto no PC e salvamento automático do servidor.
+- **Chat de Voz integrado pela Internet & LAN (sem retorno):** áudio WebRTC peer-to-peer com STUN, cancelamento de eco, sem loopback da própria voz, animação de volume no microfone, viva-voz/Bluetooth e sobreposição lateral estilo Discord.
+- **Experiência Nativa em Cada Plataforma:** janela desktop redimensionável com ícone oficial no PC e modo tela cheia imersivo no Android/iOS.
 
 ## Como Executar os Testes
 

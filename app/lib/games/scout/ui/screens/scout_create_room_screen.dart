@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/network/online_server_config.dart';
 import '../../../../core/theme/noir_theme.dart';
+import '../../../../core/widgets/online_room_widgets.dart';
 import '../../engine/scout_engine.dart';
 import '../../network/scout_session_controller.dart';
 import '../widgets/scout_card_widget.dart';
@@ -19,6 +21,7 @@ class _ScoutCreateRoomScreenState extends State<ScoutCreateRoomScreen> {
   final _nameCtrl = TextEditingController(text: 'Diretor');
   final _roomCtrl = TextEditingController(text: 'Circo Scout');
   int _playerCount = 4;
+  bool _useOnline = OnlineServerConfig.instance.useOnlineMode;
   bool _creating = false;
 
   @override
@@ -48,6 +51,7 @@ class _ScoutCreateRoomScreenState extends State<ScoutCreateRoomScreen> {
       hostName: _nameCtrl.text.trim().isEmpty ? 'Diretor' : _nameCtrl.text.trim(),
       roomName: _roomCtrl.text.trim().isEmpty ? 'Circo Scout' : _roomCtrl.text.trim(),
       targetPlayerCount: _playerCount,
+      useOnline: _useOnline,
     );
     if (!mounted) return;
     setState(() => _creating = false);
@@ -80,6 +84,12 @@ class _ScoutCreateRoomScreenState extends State<ScoutCreateRoomScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                NetworkModeSelectorCard(
+                  useOnline: _useOnline,
+                  accentColor: scoutAccent,
+                  onChanged: (v) => setState(() => _useOnline = v),
+                ),
+                const SizedBox(height: 14),
                 TextField(
                   controller: _nameCtrl,
                   decoration: const InputDecoration(

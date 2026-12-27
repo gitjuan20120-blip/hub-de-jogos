@@ -20,27 +20,19 @@ class _HubScrollBehavior extends MaterialScrollBehavior {
       };
 }
 
-Future<void> _enterImmersiveMode() async {
-  if (kIsWeb) return;
-  try {
-    if (defaultTargetPlatform == TargetPlatform.iOS) {
-      await SystemChrome.setEnabledSystemUIMode(
-        SystemUiMode.edgeToEdge,
-        overlays: [SystemUiOverlay.top],
-      );
-      SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-        statusBarBrightness: Brightness.dark,
-        statusBarIconBrightness: Brightness.light,
-      ));
-    } else {
-      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-    }
-  } catch (_) {}
+bool get _isMobilePlatform =>
+    !kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS);
+
+Future<void> _enterImmersiveModeIfMobile() async {
+  if (!_isMobilePlatform) return;
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
 }
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  _enterImmersiveMode();
+  _enterImmersiveModeIfMobile();
   runApp(const MesaHubApp());
 }
 
@@ -56,13 +48,13 @@ class _MesaHubAppState extends State<MesaHubApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _enterImmersiveMode();
+    _enterImmersiveModeIfMobile();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _enterImmersiveMode();
+      _enterImmersiveModeIfMobile();
     }
   }
 

@@ -117,7 +117,7 @@ class _RatsRelicsHomeScreenState extends State<RatsRelicsHomeScreen> {
                   ),
                   const SizedBox(height: 6),
                   const Text(
-                    'Combine Ratos e Relíquias em cadeias táticas para vencer pela Coroa, Cetro, Foice ou Lanterna!\n2 a 3 jogadores • Online no Navegador ou Wi-Fi.',
+                    'Combine Ratos e Relíquias em cadeias táticas para vencer pela Coroa, Cetro, Foice ou Lanterna!\n2 a 3 jogadores • Online pela Internet ou Wi-Fi.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 13,

@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: hub-de-jogos-online
+    name: hub-de-jogos-servidor-online
     runtime: docker
     dockerfilePath: ./Dockerfile
     plan: free

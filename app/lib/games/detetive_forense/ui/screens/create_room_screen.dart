@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/network/network_info_service.dart';
+import '../../../../core/network/online_server_config.dart';
 import '../../../../core/theme/noir_theme.dart';
+import '../../../../core/widgets/online_room_widgets.dart';
 import '../../engine/game_engine.dart';
 import '../../models/card_models.dart';
 import '../../models/game_models.dart';
@@ -22,6 +24,7 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
   final _roomCtrl = TextEditingController(text: 'Caso Hong Kong');
 
   int _playerCount = 6;
+  bool _useOnline = OnlineServerConfig.instance.useOnlineMode;
   NetworkConnectionType _connectionType = NetworkConnectionType.wifi;
   List<LocalNetworkAddress> _addresses = const [];
   bool _loadingNet = true;
@@ -70,6 +73,7 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
       roomName: _roomCtrl.text.trim(),
       targetPlayerCount: _playerCount,
       preferredConnection: _connectionType,
+      useOnline: _useOnline,
     );
 
     if (!mounted) return;
@@ -105,6 +109,12 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                NetworkModeSelectorCard(
+                  useOnline: _useOnline,
+                  accentColor: NoirTheme.crimsonGlow,
+                  onChanged: (v) => setState(() => _useOnline = v),
+                ),
+                const SizedBox(height: 14),
                 TextField(
                   controller: _nameCtrl,
                   decoration: const InputDecoration(

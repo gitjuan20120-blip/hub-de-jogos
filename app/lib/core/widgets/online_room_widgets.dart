@@ -4,8 +4,8 @@ import 'package:flutter/services.dart';
 import '../network/online_server_config.dart';
 import '../theme/noir_theme.dart';
 
-/// Cartão de convite Online exibido no Lobby quando a sala está rodando no Servidor Online:
-/// mostra o Código de 4 letras em destaque e botão 1-clique para copiar o Link Direto da sala!
+/// Cartão de convite Online exibido no Lobby quando a sala está rodando pela Internet:
+/// mostra o Código de 4 letras em destaque e botão 1-clique para copiar o Convite Completo!
 class OnlineLobbyInviteCard extends StatelessWidget {
   final String gameId;
   final String roomCode;
@@ -20,115 +20,124 @@ class OnlineLobbyInviteCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final link = OnlineServerConfig.instance.buildShareLink(
-      gameId: gameId,
-      roomCode: roomCode,
-    );
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            accentColor.withValues(alpha: 0.22),
-            NoirTheme.surface,
-          ],
-        ),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: accentColor.withValues(alpha: 0.8), width: 1.5),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.public_rounded, color: accentColor, size: 20),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Text(
-                  'SALA ONLINE NO NAVEGADOR',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 0.8,
-                  ),
-                ),
-              ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.55),
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: accentColor),
-                ),
-                child: SelectableText(
-                  roomCode,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 2.2,
-                    color: accentColor,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Envie o código $roomCode ou copie o link de convite abaixo para amigos entrarem direto pelo navegador:',
-            style: const TextStyle(
-              fontSize: 12,
-              color: NoirTheme.textSecondary,
-              height: 1.3,
+    return ListenableBuilder(
+      listenable: OnlineServerConfig.instance,
+      builder: (context, _) {
+        final inviteCode = OnlineServerConfig.instance.buildInviteCode(
+          gameId: gameId,
+          roomCode: roomCode,
+        );
+        return Container(
+          margin: const EdgeInsets.only(bottom: 14),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                accentColor.withValues(alpha: 0.22),
+                NoirTheme.surface,
+              ],
             ),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+                color: accentColor.withValues(alpha: 0.8), width: 1.5),
           ),
-          const SizedBox(height: 10),
-          Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: accentColor,
-                    foregroundColor: Colors.black,
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                  ),
-                  onPressed: () {
-                    Clipboard.setData(ClipboardData(text: link));
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Link da sala copiado! Envie para seus amigos.'),
+              Row(
+                children: [
+                  Icon(Icons.public_rounded, color: accentColor, size: 20),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text(
+                      'SALA ONLINE PELA INTERNET',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.8,
                       ),
-                    );
-                  },
-                  icon: const Icon(Icons.link_rounded, size: 18),
-                  label: const Text(
-                    'COPIAR LINK DA SALA',
-                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12),
+                    ),
                   ),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.55),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: accentColor),
+                    ),
+                    child: SelectableText(
+                      roomCode,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 2.2,
+                        color: accentColor,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Envie o Convite Completo (ou o código $roomCode) pelo Discord/WhatsApp para seus amigos entrarem pelo aplicativo do PC ou celular:',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: NoirTheme.textSecondary,
+                  height: 1.3,
                 ),
               ),
-              const SizedBox(width: 8),
-              OutlinedButton.icon(
-                onPressed: () {
-                  Clipboard.setData(ClipboardData(text: roomCode));
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Código $roomCode copiado!')),
-                  );
-                },
-                icon: const Icon(Icons.copy_rounded, size: 16),
-                label: const Text('Código'),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: accentColor,
+                        foregroundColor: Colors.black,
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                      ),
+                      onPressed: () {
+                        Clipboard.setData(ClipboardData(text: inviteCode));
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Convite copiado! Seu amigo só precisa colar em "Entrar por Convite" no Hub.',
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.share_rounded, size: 18),
+                      label: const Text(
+                        'COPIAR CONVITE COMPLETO',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w900, fontSize: 12),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: roomCode));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Código $roomCode copiado!')),
+                      );
+                    },
+                    icon: const Icon(Icons.copy_rounded, size: 16),
+                    label: const Text('Código'),
+                  ),
+                ],
               ),
             ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
 
-/// Seção pronta de "Entrar em Sala Online" (Código de 4 letras + lista ao vivo de salas abertas)
-/// reutilizável por todos os 8 jogos do Hub!
+/// Seção pronta de "Entrar em Sala Online" (aceita Código de 4 letras OU Convite `HUB|...`
+/// + lista ao vivo de salas abertas) reutilizável por todos os 8 jogos do Hub!
 class OnlineJoinSection extends StatefulWidget {
   final String gameId;
   final String gameTitle;
@@ -187,6 +196,30 @@ class _OnlineJoinSectionState extends State<OnlineJoinSection> {
     }
   }
 
+  Future<void> _submitCodeOrInvite() async {
+    final raw = _codeCtrl.text.trim();
+    if (raw.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Digite o código de 4 letras ou cole um Convite HUB|...'),
+        ),
+      );
+      return;
+    }
+
+    final parsed = OnlineServerConfig.parseInviteCode(raw);
+    if (parsed != null) {
+      await OnlineServerConfig.instance.configureServer(
+        parsed.serverUrl,
+        enableOnlineMode: true,
+      );
+      await widget.onJoinRoomCode(parsed.roomCode);
+      return;
+    }
+
+    await widget.onJoinRoomCode(raw.toUpperCase());
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -222,7 +255,7 @@ class _OnlineJoinSectionState extends State<OnlineJoinSection> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'SALAS ONLINE • ${widget.gameTitle.toUpperCase()}',
+                      'SALAS ONLINE (INTERNET) • ${widget.gameTitle.toUpperCase()}',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w900,
@@ -250,130 +283,110 @@ class _OnlineJoinSectionState extends State<OnlineJoinSection> {
                   ),
                 ],
               ),
-              if (!onlineReady) ...[
-                const SizedBox(height: 6),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _codeCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Código da Sala ou Convite (HUB|...)',
+                        hintText: 'Ex: A7K2 ou cole o convite completo',
+                        prefixIcon: Icon(Icons.tag_rounded, size: 18),
+                        isDense: true,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: widget.accentColor,
+                      foregroundColor: Colors.black,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 14),
+                    ),
+                    onPressed: widget.busy ? null : _submitCodeOrInvite,
+                    icon: const Icon(Icons.login_rounded, size: 18),
+                    label: Text(
+                      widget.busy ? '...' : 'ENTRAR',
+                      style: const TextStyle(fontWeight: FontWeight.w900),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              if (!onlineReady)
                 const Text(
-                  'Configure um Servidor Online no botão "Online" da tela inicial do Hub para jogar pela internet com amigos.',
+                  'Configure o Servidor Online no botão "INTERNET" da tela inicial do Hub, ou cole um Convite Completo (HUB|...) acima para entrar direto!',
                   style: TextStyle(
                     fontSize: 12,
                     color: NoirTheme.textSecondary,
                     height: 1.35,
                   ),
-                ),
-              ] else ...[
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _codeCtrl,
-                        textCapitalization: TextCapitalization.characters,
-                        maxLength: 6,
-                        decoration: const InputDecoration(
-                          counterText: '',
-                          labelText: 'Código da Sala Online',
-                          hintText: 'Ex: A7K2',
-                          prefixIcon: Icon(Icons.tag_rounded, size: 18),
-                          isDense: true,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: widget.accentColor,
-                        foregroundColor: Colors.black,
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 14),
-                      ),
-                      onPressed: widget.busy
-                          ? null
-                          : () {
-                              final code = _codeCtrl.text.trim().toUpperCase();
-                              if (code.isEmpty) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text(
-                                        'Digite o código de 4 letras da sala.'),
-                                  ),
-                                );
-                                return;
-                              }
-                              widget.onJoinRoomCode(code);
-                            },
-                      icon: const Icon(Icons.login_rounded, size: 18),
-                      label: Text(
-                        widget.busy ? '...' : 'ENTRAR',
-                        style: const TextStyle(fontWeight: FontWeight.w900),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                if (_rooms.isEmpty)
-                  Text(
-                    cfg.isReachable
-                        ? 'Nenhuma sala aberta de ${widget.gameTitle} agora. Crie uma nova sala ou digite o código acima!'
-                        : (cfg.lastError ??
-                            'Servidor online não respondeu. Clique em atualizar ou verifique o servidor no Hub.'),
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: NoirTheme.textSecondary,
-                      height: 1.35,
-                    ),
-                  )
-                else
-                  ..._rooms.map(
-                    (room) => Card(
-                      margin: const EdgeInsets.only(top: 6),
-                      color: NoirTheme.bgDark.withValues(alpha: 0.6),
-                      child: ListTile(
-                        dense: true,
-                        leading: CircleAvatar(
-                          radius: 16,
-                          backgroundColor:
-                              widget.accentColor.withValues(alpha: 0.2),
-                          child: Text(
-                            room.roomCode.substring(
-                                0, room.roomCode.length.clamp(0, 2)),
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w900,
-                              color: widget.accentColor,
-                            ),
+                )
+              else if (_rooms.isEmpty)
+                Text(
+                  cfg.isReachable
+                      ? 'Nenhuma sala aberta de ${widget.gameTitle} neste servidor agora. Crie uma nova sala ou digite o código acima!'
+                      : (cfg.lastError ??
+                          'Servidor online não respondeu. Verifique o endereço em "INTERNET" no Hub.'),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: NoirTheme.textSecondary,
+                    height: 1.35,
+                  ),
+                )
+              else
+                ..._rooms.map(
+                  (room) => Card(
+                    margin: const EdgeInsets.only(top: 6),
+                    color: NoirTheme.bgDark.withValues(alpha: 0.6),
+                    child: ListTile(
+                      dense: true,
+                      leading: CircleAvatar(
+                        radius: 16,
+                        backgroundColor:
+                            widget.accentColor.withValues(alpha: 0.2),
+                        child: Text(
+                          room.roomCode.substring(
+                              0, room.roomCode.length.clamp(0, 2)),
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w900,
+                            color: widget.accentColor,
                           ),
                         ),
-                        title: Text(
-                          '${room.roomName} (${room.roomCode})',
+                      ),
+                      title: Text(
+                        '${room.roomName} (${room.roomCode})',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'Host: ${room.hostName} • ${room.currentPlayers}/${room.maxPlayers} jogadores',
+                        style: const TextStyle(fontSize: 11.5),
+                      ),
+                      trailing: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: widget.accentColor,
+                          foregroundColor: Colors.black,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 6),
+                        ),
+                        onPressed: widget.busy || room.started
+                            ? null
+                            : () => widget.onJoinRoomCode(room.roomCode),
+                        child: Text(
+                          room.started ? 'Em jogo' : 'Entrar',
                           style: const TextStyle(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 13,
-                          ),
-                        ),
-                        subtitle: Text(
-                          'Host: ${room.hostName} • ${room.currentPlayers}/${room.maxPlayers} jogadores',
-                          style: const TextStyle(fontSize: 11.5),
-                        ),
-                        trailing: ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: widget.accentColor,
-                            foregroundColor: Colors.black,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 6),
-                          ),
-                          onPressed: widget.busy || room.started
-                              ? null
-                              : () => widget.onJoinRoomCode(room.roomCode),
-                          child: Text(
-                            room.started ? 'Em jogo' : 'Entrar',
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w900, fontSize: 12),
-                          ),
+                              fontWeight: FontWeight.w900, fontSize: 12),
                         ),
                       ),
                     ),
                   ),
-              ],
+                ),
             ],
           ),
         );
@@ -382,7 +395,7 @@ class _OnlineJoinSectionState extends State<OnlineJoinSection> {
   }
 }
 
-/// Seletor compacto de Modo de Rede ("Online (Navegador/Internet)" vs "Wi-Fi Local (LAN)")
+/// Seletor compacto de Modo de Rede ("Online (Internet)" vs "Wi-Fi Local (LAN)")
 /// exibido nas telas de Criar Sala de cada jogo.
 class NetworkModeSelectorCard extends StatelessWidget {
   final bool useOnline;
@@ -446,7 +459,7 @@ class NetworkModeSelectorCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
-                      cfg.isReachable ? 'Online Ativo' : 'Wi-Fi / Bots',
+                      cfg.isReachable ? 'Internet Ativa' : 'Wi-Fi Local',
                       style: TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w800,
@@ -476,7 +489,7 @@ class NetworkModeSelectorCard extends StatelessWidget {
                     child: _ModeChip(
                       selected: !useOnline,
                       icon: Icons.wifi_rounded,
-                      label: 'Wi-Fi Local / Bots',
+                      label: 'Wi-Fi Local (LAN)',
                       accentColor: NoirTheme.locationGreen,
                       enabled: true,
                       onTap: () => onChanged(false),
@@ -488,9 +501,9 @@ class NetworkModeSelectorCard extends StatelessWidget {
               Text(
                 useOnline
                     ? (cfg.isReachable
-                        ? 'Cria uma sala Online com Código de 4 letras e link compartilhável — amigos entram direto do navegador ou celular!'
-                        : 'Tentará conectar ao servidor online configurado (${cfg.serverBaseUrl ?? "não definido"}). Se indisponível, usa sala local com Bots.')
-                    : 'Hospeda localmente na sua rede Wi-Fi (Android/iOS/Desktop) ou inicia sala offline com Bots no navegador.',
+                        ? 'Cria uma sala Online pela Internet com Código de 4 letras e Convite 1-clique para PC, Android e iOS!'
+                        : 'Configure ou ligue o Servidor Online no botão "INTERNET" da tela inicial do Hub.')
+                    : 'Hospeda localmente na sua rede Wi-Fi/LAN (PC, Android ou iOS) sem depender da Internet.',
                 style: const TextStyle(
                   fontSize: 11.5,
                   color: NoirTheme.textSecondary,

@@ -18,7 +18,7 @@ Future<Map<String, dynamic>> _nextMessageOfType(
 }
 
 void main() {
-  group('Servidor Online Unificado (Navegador / 8 Jogos)', () {
+  group('Servidor Online Unificado (Desktop PC / Mobile / 8 Jogos)', () {
     late OnlineHubServer server;
     late int port;
 
@@ -50,6 +50,13 @@ void main() {
             .toString(),
         'ws://127.0.0.1:8080/ws/online',
       );
+      final parsed = OnlineServerConfig.parseInviteCode(
+        'HUB|https://meu-hub.onrender.com|rats_relics|wacd',
+      );
+      expect(parsed, isNotNull);
+      expect(parsed!.serverUrl, 'https://meu-hub.onrender.com');
+      expect(parsed.gameId, 'rats_relics');
+      expect(parsed.roomCode, 'WACD');
     });
 
     test('Endpoint HTTP /api/health e WebSocket ping/pong reportam os 8 jogos', () async {

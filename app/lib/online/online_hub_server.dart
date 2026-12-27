@@ -20,10 +20,10 @@ import '../games/the_mind/models/the_mind_models.dart';
 import '../games/uno/engine/uno_engine.dart';
 import '../games/uno/models/uno_models.dart';
 
-/// Servidor Online unificado em Dart puro que hospeda:
-/// 1) O aplicativo Web compilado (`build/web`) em HTTP;
-/// 2) API REST `/api/health` e `/api/rooms`;
-/// 3) Salas Multiplayer autoritativas em tempo real (`/ws/online`) para TODOS os 8 jogos do Hub,
+/// Servidor Online unificado em Dart puro para o aplicativo Desktop (Windows, macOS, Linux),
+/// Android e iOS:
+/// 1) API REST `/api/health` e `/api/rooms`;
+/// 2) Salas Multiplayer autoritativas pela Internet (`/ws/online`) para TODOS os 8 jogos do Hub,
 ///    com códigos de 4 letras, anti-trapaça por jogador, Bots e sinalização WebRTC de chat de voz!
 class OnlineHubServer {
   static const List<String> supportedGameIds = [
@@ -37,7 +37,6 @@ class OnlineHubServer {
     'rats_relics',
   ];
 
-  final Directory? webRoot;
   final Duration emptyRoomTtl;
   final Random _rng = Random();
 
@@ -46,7 +45,6 @@ class OnlineHubServer {
   final Map<String, _OnlineRoom> _roomsByCode = {};
 
   OnlineHubServer({
-    this.webRoot,
     this.emptyRoomTtl = const Duration(seconds: 90),
   });
 
@@ -162,89 +160,17 @@ class OnlineHubServer {
       return;
     }
 
-    await _serveStaticWeb(req);
-  }
-
-  Future<void> _serveStaticWeb(HttpRequest req) async {
-    final root = webRoot;
-    if (root == null || !root.existsSync()) {
-      req.response.statusCode = HttpStatus.ok;
-      req.response.headers.contentType = ContentType.json;
-      req.response.write(jsonEncode({
-        'service': 'Hub de Jogos Online Server',
-        'wsEndpoint': '/ws/online',
-        'healthEndpoint': '/api/health',
-        'roomsEndpoint': '/api/rooms',
-      }));
-      await req.response.close();
-      return;
-    }
-
-    var reqPath = Uri.decodeComponent(req.uri.path);
-    if (reqPath.isEmpty || reqPath == '/') {
-      reqPath = '/index.html';
-    }
-    if (reqPath.contains('..')) {
-      req.response.statusCode = HttpStatus.forbidden;
-      await req.response.close();
-      return;
-    }
-
-    final rootPath = root.absolute.path;
-    final relative = reqPath.startsWith('/') ? reqPath.substring(1) : reqPath;
-    var file = File('$rootPath${Platform.pathSeparator}$relative');
-    if (!file.existsSync()) {
-      // Fallback SPA para deep-links e rotas do Flutter Web
-      file = File('$rootPath${Platform.pathSeparator}index.html');
-    }
-
-    if (!file.existsSync()) {
-      req.response.statusCode = HttpStatus.notFound;
-      await req.response.close();
-      return;
-    }
-
-    final lower = file.path.toLowerCase();
-    req.response.headers.set('Content-Type', _contentTypeFor(lower));
-    if (lower.endsWith('index.html') ||
-        lower.endsWith('flutter_service_worker.js') ||
-        lower.endsWith('flutter_bootstrap.js') ||
-        lower.endsWith('version.json')) {
-      req.response.headers.set('Cache-Control', 'no-cache, no-store');
-    } else {
-      req.response.headers.set('Cache-Control', 'public, max-age=3600');
-    }
-
-    try {
-      await file.openRead().pipe(req.response);
-    } catch (_) {
-      try {
-        await req.response.close();
-      } catch (_) {}
-    }
-  }
-
-  String _contentTypeFor(String lowerPath) {
-    if (lowerPath.endsWith('.html')) return 'text/html; charset=utf-8';
-    if (lowerPath.endsWith('.js') || lowerPath.endsWith('.mjs')) {
-      return 'application/javascript; charset=utf-8';
-    }
-    if (lowerPath.endsWith('.css')) return 'text/css; charset=utf-8';
-    if (lowerPath.endsWith('.json') || lowerPath.endsWith('.webmanifest')) {
-      return 'application/json; charset=utf-8';
-    }
-    if (lowerPath.endsWith('.wasm')) return 'application/wasm';
-    if (lowerPath.endsWith('.png')) return 'image/png';
-    if (lowerPath.endsWith('.jpg') || lowerPath.endsWith('.jpeg')) {
-      return 'image/jpeg';
-    }
-    if (lowerPath.endsWith('.webp')) return 'image/webp';
-    if (lowerPath.endsWith('.svg')) return 'image/svg+xml';
-    if (lowerPath.endsWith('.ico')) return 'image/x-icon';
-    if (lowerPath.endsWith('.ttf')) return 'font/ttf';
-    if (lowerPath.endsWith('.otf')) return 'font/otf';
-    if (lowerPath.endsWith('.woff2')) return 'font/woff2';
-    return 'application/octet-stream';
+    req.response.statusCode = HttpStatus.ok;
+    req.response.headers.contentType = ContentType.json;
+    req.response.write(jsonEncode({
+      'service': 'Hub de Jogos — Servidor Online Multiplayer (PC, Android & iOS)',
+      'games': supportedGameIds,
+      'rooms': _roomsByCode.length,
+      'wsEndpoint': '/ws/online',
+      'healthEndpoint': '/api/health',
+      'roomsEndpoint': '/api/rooms',
+    }));
+    await req.response.close();
   }
 
   void _attachClientSocket(WebSocket socket, String requestHost) {

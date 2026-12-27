@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/network/network_info_service.dart';
+import '../../../../core/network/online_server_config.dart';
 import '../../../../core/theme/noir_theme.dart';
+import '../../../../core/widgets/online_room_widgets.dart';
 import '../../engine/fishing_engine.dart';
 import '../../models/fishing_models.dart';
 import '../../network/fishing_session_controller.dart';
@@ -21,6 +23,7 @@ class _FishingCreateRoomScreenState extends State<FishingCreateRoomScreen> {
   final _nameCtrl = TextEditingController(text: 'Capitão');
   final _roomCtrl = TextEditingController(text: 'Mesa Fishing');
   int _playerCount = 4;
+  bool _useOnline = OnlineServerConfig.instance.useOnlineMode;
   LocalNetworkAddress? _wifiInfo;
 
   @override
@@ -48,6 +51,7 @@ class _FishingCreateRoomScreenState extends State<FishingCreateRoomScreen> {
       playerName: _nameCtrl.text,
       roomName: _roomCtrl.text,
       targetPlayerCount: _playerCount,
+      useOnline: _useOnline,
     );
     if (ok && mounted) {
       Navigator.of(context).pushReplacement(
@@ -74,6 +78,12 @@ class _FishingCreateRoomScreenState extends State<FishingCreateRoomScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    NetworkModeSelectorCard(
+                      useOnline: _useOnline,
+                      accentColor: const Color(0xFF1995AD),
+                      onChanged: (v) => setState(() => _useOnline = v),
+                    ),
+                    const SizedBox(height: 14),
                     TextField(
                       controller: _nameCtrl,
                       decoration: const InputDecoration(
