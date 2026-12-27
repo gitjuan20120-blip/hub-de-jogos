@@ -30,7 +30,10 @@ class _FishingGameScreenState extends State<FishingGameScreen> {
   final GlobalKey _stackKey = GlobalKey();
   final GlobalKey _oceanDeckKey = GlobalKey();
   final GlobalKey _boatDeckKey = GlobalKey();
+  final GlobalKey _trickTableKey = GlobalKey();
   final GlobalKey _handKey = GlobalKey();
+  int _lastTrickNum = -1;
+  int _lastTrickPlayCount = 0;
 
   @override
   void initState() {
@@ -101,6 +104,35 @@ class _FishingGameScreenState extends State<FishingGameScreen> {
     if (err != null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
       widget.controller.clearError();
+    }
+
+    // Dispara animação de carta jogada voando para o centro da vaza com o nome de quem jogou!
+    final trick = state?.currentTrick;
+    if (state != null && trick != null) {
+      if (trick.trickNumber != _lastTrickNum) {
+        _lastTrickNum = trick.trickNumber;
+        _lastTrickPlayCount = 0;
+      }
+      if (trick.plays.length > _lastTrickPlayCount) {
+        final latest = trick.plays.last;
+        _lastTrickPlayCount = trick.plays.length;
+        final actorName = state.playerById(latest.playerId)?.name ?? 'Jogador';
+        final isSelf = latest.playerId == widget.controller.selfId;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _drawAnim.triggerFlight(
+            fromKey: isSelf ? _handKey : null,
+            toKey: _trickTableKey,
+            stackKey: _stackKey,
+            cardBackAsset: latest.card.assetPath,
+            accentColor: fishingSuitColor(latest.card.suit),
+            actorLabel: '$actorName jogou!',
+            fallbackStartFraction:
+                isSelf ? const Offset(0.5, 0.85) : const Offset(0.5, 0.16),
+            fallbackEndFraction: const Offset(0.45, 0.45),
+          );
+        });
+      }
     }
   }
 
@@ -423,6 +455,41 @@ class _FishingGameScreenState extends State<FishingGameScreen> {
                                                 legalIds.contains(card.id));
                                         final dimmed =
                                             isMyTrickTurn && !canAct;
+                                        void openHandZoom() {
+                                          FishingZoomModal.showSwipeable(
+                                            ctx,
+                                            cards: sortedHand,
+                                            initialIndex: i,
+                                            actionLabelFor: (c, _) {
+                                              if (isMyPassCard) {
+                                                return 'Passar à Esquerda';
+                                              }
+                                              if (isMyTrickTurn &&
+                                                  legalIds.contains(c.id)) {
+                                                return 'Jogar na Vaza';
+                                              }
+                                              return null;
+                                            },
+                                            onActionFor: (c, _) {
+                                              if (isMyPassCard) {
+                                                return () => widget.controller
+                                                    .submitPassCardLeft(c.id);
+                                              }
+                                              if (isMyTrickTurn &&
+                                                  legalIds.contains(c.id)) {
+                                                return () => widget.controller
+                                                    .playCard(c.id);
+                                              }
+                                              return null;
+                                            },
+                                            blockedReasonFor: (c, _) =>
+                                                isMyTrickTurn &&
+                                                        !legalIds.contains(c.id)
+                                                    ? 'Você precisa seguir o naipe da vaza!'
+                                                    : null,
+                                          );
+                                        }
+
                                         return SizedBox(
                                           width: 84,
                                           child: FishingCardWidget(
@@ -436,11 +503,8 @@ class _FishingGameScreenState extends State<FishingGameScreen> {
                                                 : (canAct
                                                     ? () => widget.controller
                                                         .playCard(card.id)
-                                                    : () => FishingZoomModal
-                                                        .showCard(ctx, card)),
-                                            onZoomTap: () =>
-                                                FishingZoomModal.showCard(
-                                                    ctx, card),
+                                                    : openHandZoom),
+                                            onZoomTap: openHandZoom,
                                           ),
                                         );
                                       },
@@ -575,6 +639,7 @@ class _FishingGameScreenState extends State<FishingGameScreen> {
     final nextOceanName = state.playerById(nextOceanId)?.name;
 
     return Card(
+      key: _trickTableKey,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: const BorderSide(color: Color(0xFF38BDF8), width: 1.5),
@@ -766,6 +831,7 @@ class _FishingGameScreenState extends State<FishingGameScreen> {
         : <String>{};
 
     return Card(
+      key: _trickTableKey,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
@@ -839,54 +905,76 @@ class _FishingGameScreenState extends State<FishingGameScreen> {
                 spacing: 12,
                 runSpacing: 12,
                 alignment: WrapAlignment.center,
-                children: trick.plays.map((play) {
-                  final ownerName =
-                      state.playerById(play.playerId)?.name ?? '?';
-                  final stillOnTable = state.phase == FishingPhase.trickPlay ||
-                      trick.remainingCards.any((c) => c.id == play.card.id);
-                  final canPickForZero =
-                      selectableZeroIds.contains(play.card.id);
+                children: [
+                  for (int pIdx = 0; pIdx < trick.plays.length; pIdx++)
+                    Builder(builder: (_) {
+                      final play = trick.plays[pIdx];
+                      final ownerName =
+                          state.playerById(play.playerId)?.name ?? '?';
+                      final stillOnTable =
+                          state.phase == FishingPhase.trickPlay ||
+                              trick.remainingCards
+                                  .any((c) => c.id == play.card.id);
+                      final canPickForZero =
+                          selectableZeroIds.contains(play.card.id);
+                      final tableCards =
+                          trick.plays.map((e) => e.card).toList();
+                      void openTableZoom() {
+                        FishingZoomModal.showSwipeable(
+                          context,
+                          cards: tableCards,
+                          initialIndex: pIdx,
+                          actionLabelFor: (c, _) =>
+                              selectableZeroIds.contains(c.id)
+                                  ? 'Capturar para o Pescador'
+                                  : null,
+                          onActionFor: (c, _) =>
+                              selectableZeroIds.contains(c.id)
+                                  ? () => widget.controller
+                                      .chooseZeroCapture(c.id)
+                                  : null,
+                        );
+                      }
 
-                  return Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox(
-                        width: 88,
-                        child: FishingCardWidget(
-                          card: play.card,
-                          playable: canPickForZero,
-                          highlighted: canPickForZero,
-                          dimmed: !stillOnTable ||
-                              (isMyZeroChoice && !canPickForZero),
-                          onTap: canPickForZero
-                              ? () => widget.controller
-                                  .chooseZeroCapture(play.card.id)
-                              : () =>
-                                  FishingZoomModal.showCard(context, play.card),
-                          onZoomTap: () =>
-                              FishingZoomModal.showCard(context, play.card),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      SizedBox(
-                        width: 90,
-                        child: Text(
-                          stillOnTable ? ownerName : '$ownerName (pega)',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: canPickForZero
-                                ? NoirTheme.badgeGold
-                                : NoirTheme.textSecondary,
+                      return Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(
+                            width: 88,
+                            child: FishingCardWidget(
+                              card: play.card,
+                              playable: canPickForZero,
+                              highlighted: canPickForZero,
+                              dimmed: !stillOnTable ||
+                                  (isMyZeroChoice && !canPickForZero),
+                              onTap: canPickForZero
+                                  ? () => widget.controller
+                                      .chooseZeroCapture(play.card.id)
+                                  : openTableZoom,
+                              onZoomTap: openTableZoom,
+                            ),
                           ),
-                        ),
-                      ),
-                    ],
-                  );
-                }).toList(),
+                          const SizedBox(height: 4),
+                          SizedBox(
+                            width: 90,
+                            child: Text(
+                              stillOnTable ? ownerName : '$ownerName (pega)',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: canPickForZero
+                                    ? NoirTheme.badgeGold
+                                    : NoirTheme.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    }),
+                ],
               ),
           ],
         ),
@@ -1075,6 +1163,7 @@ class _FishingGameScreenState extends State<FishingGameScreen> {
         .join(' e ');
 
     return Card(
+      key: _trickTableKey,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: const BorderSide(color: NoirTheme.badgeGold, width: 2.2),

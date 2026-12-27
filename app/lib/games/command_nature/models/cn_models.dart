@@ -442,6 +442,9 @@ class CnBoardUnit {
   final bool performedRitualThisTurn;
   final bool daybreakUsedThisTurn;
   final bool startedTurnOnActiveRow;
+  final String? lastUsedCommandName;
+  final String? lastUsedCommandAssetPath;
+  final String? lastUsedByPlayerName;
 
   const CnBoardUnit({
     required this.instanceId,
@@ -454,6 +457,9 @@ class CnBoardUnit {
     this.performedRitualThisTurn = false,
     this.daybreakUsedThisTurn = false,
     this.startedTurnOnActiveRow = false,
+    this.lastUsedCommandName,
+    this.lastUsedCommandAssetPath,
+    this.lastUsedByPlayerName,
   });
 
   int get remainingHp => (card.hp - damage).clamp(0, card.hp);
@@ -470,6 +476,10 @@ class CnBoardUnit {
     bool? performedRitualThisTurn,
     bool? daybreakUsedThisTurn,
     bool? startedTurnOnActiveRow,
+    String? lastUsedCommandName,
+    String? lastUsedCommandAssetPath,
+    String? lastUsedByPlayerName,
+    bool clearLastUsedCommand = false,
   }) =>
       CnBoardUnit(
         instanceId: instanceId,
@@ -485,6 +495,15 @@ class CnBoardUnit {
             daybreakUsedThisTurn ?? this.daybreakUsedThisTurn,
         startedTurnOnActiveRow:
             startedTurnOnActiveRow ?? this.startedTurnOnActiveRow,
+        lastUsedCommandName: clearLastUsedCommand
+            ? null
+            : (lastUsedCommandName ?? this.lastUsedCommandName),
+        lastUsedCommandAssetPath: clearLastUsedCommand
+            ? null
+            : (lastUsedCommandAssetPath ?? this.lastUsedCommandAssetPath),
+        lastUsedByPlayerName: clearLastUsedCommand
+            ? null
+            : (lastUsedByPlayerName ?? this.lastUsedByPlayerName),
       );
 
   Map<String, dynamic> toJson() => {
@@ -498,6 +517,9 @@ class CnBoardUnit {
         'performedRitualThisTurn': performedRitualThisTurn,
         'daybreakUsedThisTurn': daybreakUsedThisTurn,
         'startedTurnOnActiveRow': startedTurnOnActiveRow,
+        'lastUsedCommandName': lastUsedCommandName,
+        'lastUsedCommandAssetPath': lastUsedCommandAssetPath,
+        'lastUsedByPlayerName': lastUsedByPlayerName,
       };
 
   factory CnBoardUnit.fromJson(Map<String, dynamic> json) => CnBoardUnit(
@@ -513,6 +535,9 @@ class CnBoardUnit {
         daybreakUsedThisTurn: json['daybreakUsedThisTurn'] as bool? ?? false,
         startedTurnOnActiveRow:
             json['startedTurnOnActiveRow'] as bool? ?? false,
+        lastUsedCommandName: json['lastUsedCommandName'] as String?,
+        lastUsedCommandAssetPath: json['lastUsedCommandAssetPath'] as String?,
+        lastUsedByPlayerName: json['lastUsedByPlayerName'] as String?,
       );
 }
 
@@ -1156,6 +1181,69 @@ class CnQueuedTask {
       );
 }
 
+class CnTurnCardPlay {
+  final int seq;
+  final String playerId;
+  final String playerName;
+  final String cardName;
+  final String cardAssetPath;
+  final String destination; // attack, formation, discard, utility, ritual, instant, buy, sell
+  final String? actorUnitName;
+
+  const CnTurnCardPlay({
+    required this.seq,
+    required this.playerId,
+    required this.playerName,
+    required this.cardName,
+    required this.cardAssetPath,
+    required this.destination,
+    this.actorUnitName,
+  });
+
+  String get verbLabel {
+    switch (destination) {
+      case 'attack':
+        return actorUnitName != null ? 'atacou ($actorUnitName) com' : 'atacou com';
+      case 'formation':
+        return 'invocou';
+      case 'ritual':
+        return 'fez ritual';
+      case 'instant':
+        return 'respondeu com';
+      case 'utility':
+        return 'usou';
+      case 'buy':
+        return 'comprou';
+      case 'sell':
+        return 'vendeu';
+      case 'discard':
+      default:
+        return 'descartou';
+    }
+  }
+
+  Map<String, dynamic> toJson() => {
+        'seq': seq,
+        'playerId': playerId,
+        'playerName': playerName,
+        'cardName': cardName,
+        'cardAssetPath': cardAssetPath,
+        'destination': destination,
+        'actorUnitName': actorUnitName,
+      };
+
+  factory CnTurnCardPlay.fromJson(Map<String, dynamic> json) =>
+      CnTurnCardPlay(
+        seq: json['seq'] as int? ?? 0,
+        playerId: json['playerId'] as String? ?? '',
+        playerName: json['playerName'] as String? ?? '',
+        cardName: json['cardName'] as String? ?? '',
+        cardAssetPath: json['cardAssetPath'] as String? ?? '',
+        destination: json['destination'] as String? ?? 'discard',
+        actorUnitName: json['actorUnitName'] as String?,
+      );
+}
+
 class CnState {
   final String roomCode;
   final String roomName;
@@ -1193,6 +1281,8 @@ class CnState {
   final String? winReason;
   final int lastDrawSeq;
   final String? lastDrawPlayerId;
+  final int lastPlaySeq;
+  final List<CnTurnCardPlay> turnCardPlays;
   final String statusBanner;
   final List<String> log;
 
@@ -1228,6 +1318,8 @@ class CnState {
     this.winReason,
     this.lastDrawSeq = 0,
     this.lastDrawPlayerId,
+    this.lastPlaySeq = 0,
+    this.turnCardPlays = const [],
     this.statusBanner = '',
     this.log = const [],
   });
@@ -1339,6 +1431,8 @@ class CnState {
     String? winReason,
     int? lastDrawSeq,
     String? lastDrawPlayerId,
+    int? lastPlaySeq,
+    List<CnTurnCardPlay>? turnCardPlays,
     String? statusBanner,
     List<String>? log,
   }) =>
@@ -1383,6 +1477,8 @@ class CnState {
         winReason: clearWinner ? null : (winReason ?? this.winReason),
         lastDrawSeq: lastDrawSeq ?? this.lastDrawSeq,
         lastDrawPlayerId: lastDrawPlayerId ?? this.lastDrawPlayerId,
+        lastPlaySeq: lastPlaySeq ?? this.lastPlaySeq,
+        turnCardPlays: turnCardPlays ?? this.turnCardPlays,
         statusBanner: statusBanner ?? this.statusBanner,
         log: log ?? this.log,
       );
@@ -1421,6 +1517,8 @@ class CnState {
         'winReason': winReason,
         'lastDrawSeq': lastDrawSeq,
         'lastDrawPlayerId': lastDrawPlayerId,
+        'lastPlaySeq': lastPlaySeq,
+        'turnCardPlays': turnCardPlays.map((p) => p.toJson()).toList(),
         'statusBanner': statusBanner,
         'log': log,
       };
@@ -1492,6 +1590,10 @@ class CnState {
         winReason: json['winReason'] as String?,
         lastDrawSeq: json['lastDrawSeq'] as int? ?? 0,
         lastDrawPlayerId: json['lastDrawPlayerId'] as String?,
+        lastPlaySeq: json['lastPlaySeq'] as int? ?? 0,
+        turnCardPlays: (json['turnCardPlays'] as List? ?? const [])
+            .map((e) => CnTurnCardPlay.fromJson(e as Map<String, dynamic>))
+            .toList(),
         statusBanner: json['statusBanner'] as String? ?? '',
         log: (json['log'] as List? ?? const [])
             .map((e) => e.toString())

@@ -323,16 +323,22 @@ class CnEngine {
 
   CnState _enterPhase1Daybreak(CnState state) {
     final teamId = state.activeTeamIndex;
+    final otherTeamId = 1 - teamId;
     final updatedForm = state.formationForTeam(teamId).mapUnits((coord, unit) {
       return unit.copyWith(
         attackedThisTurn: false,
         performedRitualThisTurn: false,
         daybreakUsedThisTurn: false,
         startedTurnOnActiveRow: unit.isEffectActiveAtRow(coord.row),
+        clearLastUsedCommand: true,
       );
     });
+    final clearedOther = state
+        .formationForTeam(otherTeamId)
+        .mapUnits((coord, unit) => unit.copyWith(clearLastUsedCommand: true));
     final nextForms = [...state.formations];
     nextForms[teamId] = updatedForm;
+    nextForms[otherTeamId] = clearedOther;
 
     final next = state.copyWith(
       phase: CnPhase.phase1Daybreak,
@@ -341,6 +347,7 @@ class CnEngine {
       apRemaining: state.apPerTurn,
       factionActionUsedThisTurn: false,
       cleanupDonePlayerIds: const [],
+      turnCardPlays: const [],
       clearPendingCombat: true,
       clearPendingChoice: true,
       statusBanner:
@@ -841,6 +848,13 @@ class CnEngine {
       apRemaining: state.apRemaining - 1,
     );
     next = _placeElementalInFormation(next, actor.teamId, actor.id, card, targetSlot);
+    next = _recordCardPlay(
+      next,
+      playerId: actor.id,
+      playerName: actor.name,
+      card: card,
+      destination: 'formation',
+    );
     return CnActionResult(_continuePipeline(next, CnPhase.phase2Actions));
   }
 
@@ -1372,11 +1386,24 @@ class CnEngine {
       next = next.copyWith(apRemaining: next.apRemaining - 1);
     }
 
-    // Marca atacante como já atacou neste turno
+    // Marca atacante como já atacou neste turno e registra qual carta de ataque este personagem utilizou até o fim do turno!
     final ownForm = next.formationForTeam(actor.teamId);
     var attacker = ownForm.unitAt(attackerSlot)!;
-    attacker = attacker.copyWith(attackedThisTurn: true);
+    attacker = attacker.copyWith(
+      attackedThisTurn: true,
+      lastUsedCommandName: card.name,
+      lastUsedCommandAssetPath: card.assetPath,
+      lastUsedByPlayerName: actor.name,
+    );
     next = _updateUnit(next, actor.teamId, attackerSlot, attacker);
+    next = _recordCardPlay(
+      next,
+      playerId: actor.id,
+      playerName: actor.name,
+      card: card,
+      destination: 'attack',
+      actorUnitName: attacker.card.name,
+    );
 
     // Calcula Dano Base conforme o Comando de Ataque + gatilhos de ataque!
     int baseDmg = attacker.card.str;
@@ -1906,6 +1933,13 @@ class CnEngine {
       log: _appendLog(
           next.log, '${p.name} respondeu com Instantâneo ${card.name} (0 AP)!'),
     );
+    next = _recordCardPlay(
+      next,
+      playerId: p.id,
+      playerName: p.name,
+      card: card,
+      destination: 'instant',
+    );
 
     return CnActionResult(_continuePipeline(next, CnPhase.instantWindow));
   }
@@ -2112,6 +2146,13 @@ class CnEngine {
       log: _appendLog(
           state.log, '${actor.name} jogou Comando de Utilidade ${card.name}!'),
     );
+    next = _recordCardPlay(
+      next,
+      playerId: actor.id,
+      playerName: actor.name,
+      card: card,
+      destination: 'utility',
+    );
 
     final enemyTeam = 1 - actor.teamId;
 
@@ -2278,12 +2319,28 @@ class CnEngine {
           state.log, '${actor.name} realizou o Ritual ${card.name} ($minCount+ conectados)!'),
     );
 
-    // Marca participantes e ativa gatilhos de Ritual (Bico de Madeira, Doninha de Vime, Rei Cobra, Patife de Pedra, Acrobata Aquático)
+    // Marca participantes (incluindo carta de ritual se ainda não atacaram) e ativa gatilhos de Ritual
+    next = _recordCardPlay(
+      next,
+      playerId: actor.id,
+      playerName: actor.name,
+      card: card,
+      destination: 'ritual',
+    );
     for (final s in ritualSlots) {
       final u = next.formationForTeam(actor.teamId).unitAt(s);
       if (u == null) continue;
       next = _updateUnit(
-          next, actor.teamId, s, u.copyWith(performedRitualThisTurn: true));
+          next,
+          actor.teamId,
+          s,
+          u.copyWith(
+            performedRitualThisTurn: true,
+            lastUsedCommandName: u.lastUsedCommandName ?? card.name,
+            lastUsedCommandAssetPath:
+                u.lastUsedCommandAssetPath ?? card.assetPath,
+            lastUsedByPlayerName: u.lastUsedByPlayerName ?? actor.name,
+          ));
       if (u.card.effectId == CnEffectId.woodBeak &&
           u.isEffectActiveAtRow(s.row)) {
         next = _addBoosts(next, actor.teamId, s, 3, reason: 'Bico de Madeira');
@@ -2622,6 +2679,13 @@ class CnEngine {
         log: _appendLog(next.log,
             '${actor.name} comprou e invocou ${card.name} direto na Fileira ${finalSummonSlot.row} por $totalCost ouro!'),
       );
+      next = _recordCardPlay(
+        next,
+        playerId: actor.id,
+        playerName: actor.name,
+        card: card,
+        destination: 'formation',
+      );
     } else {
       final fresh = next.playerById(actor.id)!;
       next = _replacePlayer(
@@ -2630,6 +2694,13 @@ class CnEngine {
       ).copyWith(
         log: _appendLog(next.log,
             '${actor.name} comprou ${card.name} por $totalCost ouro (enviada ao descarte).'),
+      );
+      next = _recordCardPlay(
+        next,
+        playerId: actor.id,
+        playerName: actor.name,
+        card: card,
+        destination: 'buy',
       );
     }
 
@@ -2658,6 +2729,13 @@ class CnEngine {
     );
     next = _addTeamGold(next, actor.teamId, gain,
         reason: '${actor.name} vendeu ${card.name} (removida do jogo)');
+    next = _recordCardPlay(
+      next,
+      playerId: actor.id,
+      playerName: actor.name,
+      card: card,
+      destination: 'sell',
+    );
     return CnActionResult(next);
   }
 
@@ -2763,6 +2841,15 @@ class CnEngine {
         discard: [...actor.discard, ...toDiscard],
       ),
     );
+    for (final dc in toDiscard) {
+      next = _recordCardPlay(
+        next,
+        playerId: actor.id,
+        playerName: actor.name,
+        card: dc,
+        destination: 'discard',
+      );
+    }
     final needDraw = handRefillSize - kept.length;
     if (needDraw > 0) {
       next = _drawPersonalCards(next, playerId, needDraw,
@@ -4660,6 +4747,33 @@ class CnEngine {
       if (c.id == id) return c;
     }
     return null;
+  }
+
+  CnState _recordCardPlay(
+    CnState state, {
+    required String playerId,
+    required String playerName,
+    required CnCard card,
+    required String destination,
+    String? actorUnitName,
+  }) {
+    final nextSeq = state.lastPlaySeq + 1;
+    final play = CnTurnCardPlay(
+      seq: nextSeq,
+      playerId: playerId,
+      playerName: playerName,
+      cardName: card.name,
+      cardAssetPath: card.assetPath,
+      destination: destination,
+      actorUnitName: actorUnitName,
+    );
+    final updated = [...state.turnCardPlays, play];
+    return state.copyWith(
+      lastPlaySeq: nextSeq,
+      turnCardPlays: updated.length > 12
+          ? updated.sublist(updated.length - 12)
+          : updated,
+    );
   }
 
   List<String> _appendLog(List<String> current, String msg) {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/noir_theme.dart';
+import '../../../../core/widgets/card_draw_widgets.dart';
 import '../../data/uno_catalog.dart';
 import '../../models/uno_models.dart';
 
@@ -116,11 +117,51 @@ class UnoZoomModal extends StatefulWidget {
 
   const UnoZoomModal({super.key, required this.card});
 
-  static Future<void> show(BuildContext context, UnoCard card) {
-    return showDialog<void>(
-      context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.92),
-      builder: (_) => UnoZoomModal(card: card),
+  static Future<void> show(
+    BuildContext context,
+    UnoCard card, {
+    String? actionLabel,
+    VoidCallback? onAction,
+    String? blockedReason,
+  }) {
+    return showSwipeable(
+      context,
+      cards: [card],
+      initialIndex: 0,
+      actionLabelFor: (_, __) => actionLabel,
+      onActionFor: (_, __) => onAction,
+      blockedReasonFor: (_, __) => blockedReason,
+    );
+  }
+
+  static Future<void> showSwipeable(
+    BuildContext context, {
+    required List<UnoCard> cards,
+    int initialIndex = 0,
+    String? Function(UnoCard card, int index)? actionLabelFor,
+    VoidCallback? Function(UnoCard card, int index)? onActionFor,
+    String? Function(UnoCard card, int index)? blockedReasonFor,
+  }) {
+    return showSwipeableCardZoom(
+      context,
+      initialIndex: initialIndex,
+      items: [
+        for (int i = 0; i < cards.length; i++)
+          SwipeableZoomCardItem(
+            title: cards[i].displayName,
+            assetPath: cards[i].assetPath,
+            accentColor: unoColorToUiColor(cards[i].color),
+            tags: [
+              (
+                label: cards[i].color.displayName.toUpperCase(),
+                color: unoColorToUiColor(cards[i].color),
+              ),
+            ],
+            actionLabel: actionLabelFor?.call(cards[i], i),
+            onAction: onActionFor?.call(cards[i], i),
+            blockedReason: blockedReasonFor?.call(cards[i], i),
+          ),
+      ],
     );
   }
 

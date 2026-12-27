@@ -26,6 +26,7 @@ class _CoupGameScreenState extends State<CoupGameScreen> {
   final GlobalKey _stackKey = GlobalKey();
   final GlobalKey _courtDeckKey = GlobalKey();
   final GlobalKey _selfHandKey = GlobalKey();
+  String? _lastPendingActionKey;
 
   @override
   void initState() {
@@ -71,6 +72,37 @@ class _CoupGameScreenState extends State<CoupGameScreen> {
     if (err != null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
       widget.controller.clearError();
+    }
+
+    // Anima carta de personagem declarada/bloqueada voando para a Corte com o nome de quem usou!
+    final pa = state?.pendingAction;
+    if (state != null && pa != null) {
+      final claimed = pa.blockerCharacter ?? pa.type.claimedCharacter;
+      final actorId = pa.blockerCharacter != null ? pa.blockerId : pa.actorId;
+      final sig =
+          '${pa.actorId}:${pa.type.name}:${claimed?.name ?? ""}:${pa.blockerId ?? ""}';
+      if (claimed != null && sig != _lastPendingActionKey) {
+        _lastPendingActionKey = sig;
+        final actorName = state.playerById(actorId)?.name ?? 'Jogador';
+        final isSelf = actorId == widget.controller.selfId;
+        final verb = pa.blockerCharacter != null ? 'bloqueou com' : 'usou';
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _drawAnim.triggerFlight(
+            fromKey: isSelf ? _selfHandKey : null,
+            toKey: _courtDeckKey,
+            stackKey: _stackKey,
+            cardBackAsset: claimed.assetPath,
+            accentColor: NoirTheme.badgeGold,
+            actorLabel: '$actorName $verb ${claimed.displayName}!',
+            fallbackStartFraction:
+                isSelf ? const Offset(0.5, 0.55) : const Offset(0.5, 0.78),
+            fallbackEndFraction: const Offset(0.75, 0.28),
+          );
+        });
+      }
+    } else {
+      _lastPendingActionKey = null;
     }
   }
 
@@ -313,41 +345,49 @@ class _CoupGameScreenState extends State<CoupGameScreen> {
             const SizedBox(height: 10),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
-              children: self.cards.map((card) {
-                final ch = card.character;
-                return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: SizedBox(
-                    width: 112,
-                    child: Column(
-                      children: [
-                        CoupCardWidget(
-                          card: card,
-                          onZoomTap: ch == null
-                              ? null
-                              : () => CoupZoomModal.show(
-                                    context,
-                                    title: ch.displayName,
-                                    subtitle: ch.abilitySummary,
-                                    assetPath: ch.assetPath,
-                                  ),
+              children: [
+                for (int cIdx = 0; cIdx < self.cards.length; cIdx++)
+                  Builder(builder: (_) {
+                    final card = self.cards[cIdx];
+                    final ch = card.character;
+                    final visibleChars = self.cards
+                        .map((c) => c.character)
+                        .whereType<CoupCharacter>()
+                        .toList();
+                    final vIdx = ch == null ? 0 : visibleChars.indexOf(ch);
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: SizedBox(
+                        width: 112,
+                        child: Column(
+                          children: [
+                            CoupCardWidget(
+                              card: card,
+                              onZoomTap: ch == null
+                                  ? null
+                                  : () => CoupZoomModal.showSwipeableCharacters(
+                                        context,
+                                        characters: visibleChars,
+                                        initialIndex: vIdx < 0 ? 0 : vIdx,
+                                      ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              ch?.displayName ?? 'Oculta',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                                color: card.isRevealed
+                                    ? NoirTheme.crimsonGlow
+                                    : NoirTheme.textPrimary,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          ch?.displayName ?? 'Oculta',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w800,
-                            color: card.isRevealed
-                                ? NoirTheme.crimsonGlow
-                                : NoirTheme.textPrimary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }).toList(),
+                      ),
+                    );
+                  }),
+              ],
             ),
           ],
         ),

@@ -29,13 +29,17 @@ class _UnoGameScreenState extends State<UnoGameScreen> {
   final CardDrawAnimationController _drawAnim = CardDrawAnimationController();
   final GlobalKey _stackKey = GlobalKey();
   final GlobalKey _monteKey = GlobalKey();
+  final GlobalKey _discardKey = GlobalKey();
   final GlobalKey _handKey = GlobalKey();
   int? _lastSelfHandCount;
+  String? _lastTopDiscardId;
+  String? _lastPlayedActorName;
 
   @override
   void initState() {
     super.initState();
     _lastSelfHandCount = widget.controller.selfPlayer?.hand.length;
+    _lastTopDiscardId = widget.controller.state?.topDiscardCard?.id;
     widget.controller.addListener(_onChanged);
   }
 
@@ -78,6 +82,40 @@ class _UnoGameScreenState extends State<UnoGameScreen> {
       widget.controller.clearError();
     }
 
+    // Dispara animação de carta voando para o MONTE CENTRAL quando qualquer jogador joga uma carta!
+    final topCard = state?.topDiscardCard;
+    if (state != null &&
+        state.phase == UnoPhase.playing &&
+        topCard != null &&
+        topCard.id != _lastTopDiscardId) {
+      final wasInit = _lastTopDiscardId != null;
+      _lastTopDiscardId = topCard.id;
+      if (wasInit) {
+        final selfName = widget.controller.selfPlayer?.name;
+        final actorName = _extractLastUnoActor(state);
+        _lastPlayedActorName = actorName;
+        final playedBySelf = actorName != null && actorName == selfName;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _drawAnim.triggerFlight(
+            fromKey: playedBySelf ? _handKey : null,
+            toKey: _discardKey,
+            stackKey: _stackKey,
+            cardBackAsset: topCard.assetPath,
+            accentColor: unoColorToUiColor(state.activeColor),
+            actorLabel: actorName != null ? '$actorName jogou!' : 'Jogada!',
+            fallbackStartFraction: playedBySelf
+                ? const Offset(0.5, 0.85)
+                : const Offset(0.5, 0.16),
+            fallbackEndFraction: const Offset(0.62, 0.45),
+          );
+        });
+      }
+    } else if (state?.phase != UnoPhase.playing) {
+      _lastTopDiscardId = null;
+      _lastPlayedActorName = null;
+    }
+
     // Dispara animação de carta voando sempre que o jogador recebe cartas compradas (clique no Monte, +2, +4 ou sem UNO)
     final selfHandCount = widget.controller.selfPlayer?.hand.length;
     if (state != null &&
@@ -101,6 +139,16 @@ class _UnoGameScreenState extends State<UnoGameScreen> {
     } else if (state?.phase != UnoPhase.playing) {
       _lastSelfHandCount = null;
     }
+  }
+
+  String? _extractLastUnoActor(UnoState state) {
+    for (int i = state.logs.length - 1; i >= 0; i--) {
+      final text = state.logs[i].text;
+      if (text.contains(' jogou ')) {
+        return text.split(' jogou ').first.trim();
+      }
+    }
+    return null;
   }
 
   Future<void> _confirmLeave() async {
@@ -529,6 +577,31 @@ class _UnoGameScreenState extends State<UnoGameScreen> {
                                         final card = sortedHand[i];
                                         final canPlayThis = isMyTurn &&
                                             widget.controller.canPlayCard(card);
+                                        void openHandZoom() {
+                                          UnoZoomModal.showSwipeable(
+                                            ctx,
+                                            cards: sortedHand,
+                                            initialIndex: i,
+                                            actionLabelFor: (c, _) =>
+                                                (isMyTurn &&
+                                                        widget.controller
+                                                            .canPlayCard(c))
+                                                    ? 'Jogar Carta'
+                                                    : null,
+                                            onActionFor: (c, _) => (isMyTurn &&
+                                                    widget.controller
+                                                        .canPlayCard(c))
+                                                ? () => _onTapHandCard(c)
+                                                : null,
+                                            blockedReasonFor: (c, _) =>
+                                                isMyTurn &&
+                                                        !widget.controller
+                                                            .canPlayCard(c)
+                                                    ? 'Esta carta não combina com a cor ou símbolo atual.'
+                                                    : null,
+                                          );
+                                        }
+
                                         return SizedBox(
                                           width: 84,
                                           child: UnoCardWidget(
@@ -540,10 +613,8 @@ class _UnoGameScreenState extends State<UnoGameScreen> {
                                                     card.id,
                                             onTap: canPlayThis
                                                 ? () => _onTapHandCard(card)
-                                                : () => UnoZoomModal.show(
-                                                    ctx, card),
-                                            onZoomTap: () =>
-                                                UnoZoomModal.show(ctx, card),
+                                                : openHandZoom,
+                                            onZoomTap: openHandZoom,
                                           ),
                                         );
                                       },
@@ -624,8 +695,9 @@ class _UnoGameScreenState extends State<UnoGameScreen> {
                 ),
                 const SizedBox(width: 24),
 
-                // Pilha de descarte (topo)
+                // Pilha de descarte (topo) — destino da animação de jogada
                 Column(
+                  key: _discardKey,
                   children: [
                     SizedBox(
                       width: 108,
@@ -650,6 +722,17 @@ class _UnoGameScreenState extends State<UnoGameScreen> {
                 ),
               ],
             ),
+            if (top != null && _lastPlayedActorName != null) ...[
+              const SizedBox(height: 10),
+              CardPlayActorPill(
+                actorName: _lastPlayedActorName!,
+                actionVerb: 'jogou',
+                cardName: top.displayName,
+                cardAssetPath: top.assetPath,
+                accentColor: activeUiColor,
+                onTap: () => UnoZoomModal.show(context, top),
+              ),
+            ],
           ],
         ),
       ),

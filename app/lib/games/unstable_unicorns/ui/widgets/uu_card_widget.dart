@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/noir_theme.dart';
+import '../../../../core/widgets/card_draw_widgets.dart';
 import '../../data/uu_catalog.dart';
 import '../../models/uu_models.dart';
 
@@ -264,6 +265,35 @@ class UuDeckPileWidget extends StatelessWidget {
   }
 }
 
+void showUuSwipeableCardZoom(
+  BuildContext context, {
+  required List<UuCard> cards,
+  int initialIndex = 0,
+  String? Function(UuCard card, int index)? actionLabelFor,
+  VoidCallback? Function(UuCard card, int index)? onActionFor,
+  String? Function(UuCard card, int index)? blockedReasonFor,
+}) {
+  showSwipeableCardZoom(
+    context,
+    initialIndex: initialIndex,
+    items: [
+      for (int i = 0; i < cards.length; i++)
+        SwipeableZoomCardItem(
+          title: cards[i].name,
+          assetPath: cards[i].assetPath,
+          subtitle: cards[i].description,
+          accentColor: uuTypeColor(cards[i].type),
+          tags: [
+            (label: cards[i].type.label, color: uuTypeColor(cards[i].type)),
+          ],
+          actionLabel: actionLabelFor?.call(cards[i], i),
+          onAction: onActionFor?.call(cards[i], i),
+          blockedReason: blockedReasonFor?.call(cards[i], i),
+        ),
+    ],
+  );
+}
+
 void showUuCardZoom(
   BuildContext context,
   UuCard card, {
@@ -271,131 +301,12 @@ void showUuCardZoom(
   VoidCallback? onAction,
   String? blockedReason,
 }) {
-  showDialog<void>(
-    context: context,
-    builder: (ctx) => Dialog(
-      backgroundColor: NoirTheme.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: uuTypeColor(card.type), width: 1.6),
-      ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 360),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 9, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: uuTypeColor(card.type).withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: uuTypeColor(card.type)),
-                      ),
-                      child: Text(
-                        card.type.label,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          color: uuTypeColor(card.type),
-                        ),
-                      ),
-                    ),
-                    const Spacer(),
-                    IconButton(
-                      onPressed: () => Navigator.pop(ctx),
-                      icon: const Icon(Icons.close_rounded, size: 20),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 330),
-                    child: Image.asset(
-                      card.assetPath,
-                      fit: BoxFit.contain,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  card.name,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  card.description,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    color: NoirTheme.textSecondary,
-                    height: 1.35,
-                  ),
-                ),
-                if (blockedReason != null) ...[
-                  const SizedBox(height: 10),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                    decoration: BoxDecoration(
-                      color: NoirTheme.crimson.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: NoirTheme.crimson),
-                    ),
-                    child: Text(
-                      blockedReason,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        color: NoirTheme.crimsonGlow,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => Navigator.pop(ctx),
-                        child: const Text('FECHAR'),
-                      ),
-                    ),
-                    if (actionLabel != null && onAction != null) ...[
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: uuAccent,
-                            foregroundColor: Colors.white,
-                          ),
-                          onPressed: () {
-                            Navigator.pop(ctx);
-                            onAction();
-                          },
-                          child: Text(actionLabel),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    ),
+  showUuSwipeableCardZoom(
+    context,
+    cards: [card],
+    initialIndex: 0,
+    actionLabelFor: (_, __) => actionLabel,
+    onActionFor: (_, __) => onAction,
+    blockedReasonFor: (_, __) => blockedReason,
   );
 }

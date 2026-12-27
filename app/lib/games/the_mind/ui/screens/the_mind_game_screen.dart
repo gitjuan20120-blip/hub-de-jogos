@@ -32,6 +32,7 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
   bool _returnedToLobby = false;
   int _lastDealSeq = 0;
   int _lastPlaySeq = 0;
+  int _lastDiscardCount = 0;
 
   @override
   void initState() {
@@ -39,6 +40,7 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
     final s = widget.controller.state;
     _lastDealSeq = s?.dealAnimSeq ?? 0;
     _lastPlaySeq = s?.playAnimSeq ?? 0;
+    _lastDiscardCount = s?.discardPile.length ?? 0;
     widget.controller.addListener(_onChanged);
   }
 
@@ -83,20 +85,49 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
 
     if (state.playAnimSeq > _lastPlaySeq) {
       _lastPlaySeq = state.playAnimSeq;
-      final topAsset = state.tablePile.isNotEmpty
-          ? TheMindCatalog.numberCardPath(state.tablePile.last.cardNumber)
+      final topPlay = state.tablePile.isNotEmpty ? state.tablePile.last : null;
+      final topAsset = topPlay != null
+          ? TheMindCatalog.numberCardPath(topPlay.cardNumber)
           : TheMindCatalog.cardBackPath;
+      final playedBySelf = topPlay?.playerId == widget.controller.selfId;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         _flightCtrl.triggerFlight(
-          fromKey: _handKey,
+          fromKey: playedBySelf ? _handKey : null,
           toKey: _tableKey,
           stackKey: _stackKey,
           cardBackAsset: topAsset,
           accentColor: mindAccent,
           count: 1,
+          actorLabel: topPlay != null
+              ? '${topPlay.playerName} jogou ${topPlay.cardNumber}!'
+              : null,
+          fallbackStartFraction:
+              playedBySelf ? const Offset(0.5, 0.85) : const Offset(0.5, 0.16),
+          fallbackEndFraction: const Offset(0.5, 0.45),
         );
       });
+    }
+
+    if (state.discardPile.length > _lastDiscardCount) {
+      final latestDisc = state.discardPile.last;
+      _lastDiscardCount = state.discardPile.length;
+      final isSelf = latestDisc.playerId == widget.controller.selfId;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _flightCtrl.triggerFlight(
+          fromKey: isSelf ? _handKey : null,
+          stackKey: _stackKey,
+          cardBackAsset: TheMindCatalog.numberCardPath(latestDisc.cardNumber),
+          accentColor: NoirTheme.crimsonGlow,
+          actorLabel: '${latestDisc.playerName} descartou ${latestDisc.cardNumber}',
+          fallbackStartFraction:
+              isSelf ? const Offset(0.5, 0.85) : const Offset(0.5, 0.16),
+          fallbackEndFraction: const Offset(0.5, 0.64),
+        );
+      });
+    } else if (state.discardPile.length < _lastDiscardCount) {
+      _lastDiscardCount = state.discardPile.length;
     }
 
     final err = widget.controller.errorMessage;
@@ -788,12 +819,14 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
                           TheMindNumberCardWidget(
                             number: top.cardNumber,
                             width: 96,
-                            onZoomTap: () => TheMindZoomDialog.show(
+                            onZoomTap: () => TheMindZoomDialog.showSwipeableNumbers(
                               context,
-                              assetPath:
-                                  TheMindCatalog.numberCardPath(top.cardNumber),
-                              title:
-                                  'Carta ${top.cardNumber} • Jogada por ${top.playerName}',
+                              numbers: state.tablePile
+                                  .map((e) => e.cardNumber)
+                                  .toList(),
+                              initialIndex: state.tablePile.length - 1,
+                              subtitleFor: (_, idx) =>
+                                  'Jogada por ${state.tablePile[idx].playerName} na pilha central.',
                             ),
                           ),
                           const SizedBox(height: 5),
@@ -1001,6 +1034,26 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
                   itemBuilder: (_, i) {
                     final numVal = self.hand[i];
                     final isLowest = i == 0;
+                    void openHandZoom() {
+                      TheMindZoomDialog.showSwipeableNumbers(
+                        context,
+                        numbers: self.hand,
+                        initialIndex: i,
+                        actionLabelFor: (n, idx) =>
+                            (idx == 0 && canPlayLowest)
+                                ? 'Jogar Menor ($n)'
+                                : null,
+                        onActionFor: (_, idx) =>
+                            (idx == 0 && canPlayLowest)
+                                ? widget.controller.playLowestCard
+                                : null,
+                        blockedReasonFor: (_, idx) =>
+                            (idx > 0 && canPlayLowest)
+                                ? 'Você só pode jogar sua menor carta ($lowest) primeiro!'
+                                : null,
+                      );
+                    }
+
                     return TheMindNumberCardWidget(
                       number: numVal,
                       width: 80,
@@ -1010,27 +1063,12 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
                         if (isLowest && canPlayLowest) {
                           widget.controller.playLowestCard();
                         } else if (!isLowest && canPlayLowest) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              duration: const Duration(milliseconds: 1400),
-                              content: Text(
-                                'Você só pode jogar a sua menor carta ($lowest)!',
-                              ),
-                            ),
-                          );
+                          openHandZoom();
                         } else {
-                          TheMindZoomDialog.show(
-                            context,
-                            assetPath: TheMindCatalog.numberCardPath(numVal),
-                            title: 'Carta $numVal',
-                          );
+                          openHandZoom();
                         }
                       },
-                      onZoomTap: () => TheMindZoomDialog.show(
-                        context,
-                        assetPath: TheMindCatalog.numberCardPath(numVal),
-                        title: 'Carta $numVal',
-                      ),
+                      onZoomTap: openHandZoom,
                     );
                   },
                 ),

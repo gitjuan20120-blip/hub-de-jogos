@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/noir_theme.dart';
+import '../../../../core/widgets/card_draw_widgets.dart';
 import '../../data/coup_catalog.dart';
 import '../../models/coup_models.dart';
 
@@ -240,15 +241,45 @@ class CoupZoomModal extends StatefulWidget {
     required String title,
     required String subtitle,
     required String assetPath,
+    String? actionLabel,
+    VoidCallback? onAction,
   }) {
-    return showDialog<void>(
-      context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.92),
-      builder: (_) => CoupZoomModal(
-        title: title,
-        subtitle: subtitle,
-        assetPath: assetPath,
-      ),
+    return showSwipeableCardZoom(
+      context,
+      items: [
+        SwipeableZoomCardItem(
+          title: title,
+          subtitle: subtitle,
+          assetPath: assetPath,
+          accentColor: NoirTheme.badgeGold,
+          actionLabel: actionLabel,
+          onAction: onAction,
+        ),
+      ],
+    );
+  }
+
+  static Future<void> showSwipeableCharacters(
+    BuildContext context, {
+    required List<CoupCharacter> characters,
+    int initialIndex = 0,
+    String? Function(CoupCharacter ch, int index)? actionLabelFor,
+    VoidCallback? Function(CoupCharacter ch, int index)? onActionFor,
+  }) {
+    return showSwipeableCardZoom(
+      context,
+      initialIndex: initialIndex,
+      items: [
+        for (int i = 0; i < characters.length; i++)
+          SwipeableZoomCardItem(
+            title: characters[i].displayName,
+            subtitle: characters[i].abilitySummary,
+            assetPath: characters[i].assetPath,
+            accentColor: NoirTheme.badgeGold,
+            actionLabel: actionLabelFor?.call(characters[i], i),
+            onAction: onActionFor?.call(characters[i], i),
+          ),
+      ],
     );
   }
 

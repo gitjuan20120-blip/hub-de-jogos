@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/noir_theme.dart';
+import '../../../../core/widgets/card_draw_widgets.dart';
 import '../../data/scout_catalog.dart';
 import '../../models/scout_models.dart';
 
@@ -223,16 +224,49 @@ class ScoutZoomDialog extends StatelessWidget {
     this.isFlipped = false,
   });
 
-  static Future<void> showCard(BuildContext context, ScoutCard card) {
-    return showDialog<void>(
-      context: context,
-      builder: (_) => ScoutZoomDialog(
-        assetPath: card.assetPath,
-        title: '${card.characterName} • Valor Ativo: ${card.activeValue}',
-        subtitle:
-            'Valor na base (se girada 180°): ${card.inactiveValue} • Use pinça para dar zoom',
-        isFlipped: card.isFlipped,
-      ),
+  static Future<void> showCard(
+    BuildContext context,
+    ScoutCard card, {
+    String? actionLabel,
+    VoidCallback? onAction,
+  }) {
+    return showSwipeable(
+      context,
+      cards: [card],
+      initialIndex: 0,
+      actionLabelFor: (_, __) => actionLabel,
+      onActionFor: (_, __) => onAction,
+    );
+  }
+
+  static Future<void> showSwipeable(
+    BuildContext context, {
+    required List<ScoutCard> cards,
+    int initialIndex = 0,
+    String? Function(ScoutCard card, int index)? actionLabelFor,
+    VoidCallback? Function(ScoutCard card, int index)? onActionFor,
+  }) {
+    return showSwipeableCardZoom(
+      context,
+      initialIndex: initialIndex,
+      items: [
+        for (int i = 0; i < cards.length; i++)
+          SwipeableZoomCardItem(
+            title:
+                '${cards[i].characterName} • Valor Ativo: ${cards[i].activeValue}',
+            assetPath: cards[i].assetPath,
+            subtitle:
+                'Valor na base (se girada 180°): ${cards[i].inactiveValue}',
+            accentColor: scoutAccent,
+            isFlipped: cards[i].isFlipped,
+            tags: [
+              (label: 'TOPO ${cards[i].activeValue}', color: scoutGold),
+              (label: 'BASE ${cards[i].inactiveValue}', color: scoutAccent),
+            ],
+            actionLabel: actionLabelFor?.call(cards[i], i),
+            onAction: onActionFor?.call(cards[i], i),
+          ),
+      ],
     );
   }
 

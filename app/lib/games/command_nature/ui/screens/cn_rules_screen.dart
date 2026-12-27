@@ -297,7 +297,11 @@ class _CnRulesScreenState extends State<CnRulesScreen>
               final card = filtered[i];
               return CnCardTile(
                 card: card,
-                onTap: () => showCnCardZoomDialog(context, card),
+                onTap: () => showCnSwipeableCardZoom(
+                  context,
+                  cards: filtered,
+                  initialIndex: i,
+                ),
               );
             },
           ),

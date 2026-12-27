@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/noir_theme.dart';
+import '../../../../core/widgets/card_draw_widgets.dart';
 import '../../models/flip7_models.dart';
 
 class Flip7CardWidget extends StatelessWidget {
@@ -124,33 +125,69 @@ class Flip7ZoomModal extends StatefulWidget {
     this.subtitle,
   });
 
-  static Future<void> showCard(BuildContext context, Flip7Card card) {
-    String info;
+  static String _cardInfo(Flip7Card card) {
     switch (card.type) {
       case Flip7CardType.number:
         final v = card.numberValue ?? 0;
-        info = v == 0
+        return v == 0
             ? 'Número 0 (1 cópia no baralho) • Vale 0 pontos, nunca estoura sozinho e conta para completar o bônus Flip 7 (+15 pts)!'
             : 'Número $v ($v cópia${v > 1 ? "s" : ""} no baralho) • Soma $v pontos e conta como 1 dos 7 números únicos para o Flip 7.';
-        break;
       case Flip7CardType.modifier:
-        info = card.isDouble
+        return card.isDouble
             ? 'Modificador ×2 (1 cópia no baralho) • Dobra a soma das suas Cartas de Número (antes de somar +2..+10 e o bônus Flip 7). Nunca estoura!'
             : 'Modificador +${card.bonusValue} (1 cópia no baralho) • Soma +${card.bonusValue} pontos extras após multiplicar pelo ×2. Nunca estoura!';
-        break;
       case Flip7CardType.action:
-        info =
-            'Carta de Ação (3 cópias no baralho) • ${card.actionKind?.shortDescription ?? ""}';
-        break;
+        return 'Carta de Ação (3 cópias no baralho) • ${card.actionKind?.shortDescription ?? ""}';
     }
-    return showDialog<void>(
-      context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.92),
-      builder: (_) => Flip7ZoomModal(
-        title: card.displayName,
-        assetPath: card.assetPath,
-        subtitle: info,
-      ),
+  }
+
+  static Color _cardAccent(Flip7Card card) {
+    switch (card.type) {
+      case Flip7CardType.number:
+        return const Color(0xFF4ADE80);
+      case Flip7CardType.modifier:
+        return const Color(0xFFF5B700);
+      case Flip7CardType.action:
+        return const Color(0xFF38BDF8);
+    }
+  }
+
+  static Future<void> showCard(
+    BuildContext context,
+    Flip7Card card, {
+    String? actionLabel,
+    VoidCallback? onAction,
+  }) {
+    return showSwipeable(
+      context,
+      cards: [card],
+      initialIndex: 0,
+      actionLabelFor: (_, __) => actionLabel,
+      onActionFor: (_, __) => onAction,
+    );
+  }
+
+  static Future<void> showSwipeable(
+    BuildContext context, {
+    required List<Flip7Card> cards,
+    int initialIndex = 0,
+    String? Function(Flip7Card card, int index)? actionLabelFor,
+    VoidCallback? Function(Flip7Card card, int index)? onActionFor,
+  }) {
+    return showSwipeableCardZoom(
+      context,
+      initialIndex: initialIndex,
+      items: [
+        for (int i = 0; i < cards.length; i++)
+          SwipeableZoomCardItem(
+            title: cards[i].displayName,
+            assetPath: cards[i].assetPath,
+            subtitle: _cardInfo(cards[i]),
+            accentColor: _cardAccent(cards[i]),
+            actionLabel: actionLabelFor?.call(cards[i], i),
+            onAction: onActionFor?.call(cards[i], i),
+          ),
+      ],
     );
   }
 

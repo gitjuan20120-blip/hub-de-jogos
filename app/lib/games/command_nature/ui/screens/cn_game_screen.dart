@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/voice/voice_widgets.dart';
+import '../../../../core/widgets/card_draw_widgets.dart';
 import '../../data/cn_catalog.dart';
 import '../../models/cn_models.dart';
 import '../../network/cn_session_controller.dart';
@@ -49,6 +50,16 @@ class _CnGameScreenState extends State<CnGameScreen>
   String? _lastChoiceId;
   CnPhase? _lastPhase;
   int _lastDrawSeq = 0;
+  int _lastPlaySeq = 0;
+
+  final CardDrawAnimationController _flightCtrl = CardDrawAnimationController();
+  final GlobalKey _stackKey = GlobalKey();
+  final GlobalKey _enemyFormKey = GlobalKey();
+  final GlobalKey _ownFormKey = GlobalKey();
+  final GlobalKey _centerKey = GlobalKey();
+  final GlobalKey _handKey = GlobalKey();
+  final GlobalKey _deckKey = GlobalKey();
+  final GlobalKey _discardKey = GlobalKey();
 
   late final AnimationController _drawAnimCtrl;
   bool _showDrawFly = false;
@@ -66,6 +77,7 @@ class _CnGameScreenState extends State<CnGameScreen>
         }
       });
     _lastDrawSeq = widget.controller.state?.lastDrawSeq ?? 0;
+    _lastPlaySeq = widget.controller.state?.lastPlaySeq ?? 0;
     widget.controller.addListener(_onControllerChanged);
   }
 
@@ -73,6 +85,7 @@ class _CnGameScreenState extends State<CnGameScreen>
   void dispose() {
     widget.controller.removeListener(_onControllerChanged);
     _drawAnimCtrl.dispose();
+    _flightCtrl.dispose();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     super.dispose();
   }
@@ -99,6 +112,56 @@ class _CnGameScreenState extends State<CnGameScreen>
       if (s.lastDrawPlayerId == widget.controller.selfId) {
         setState(() => _showDrawFly = true);
         _drawAnimCtrl.forward(from: 0);
+      }
+    }
+
+    if (s.lastPlaySeq > _lastPlaySeq) {
+      _lastPlaySeq = s.lastPlaySeq;
+      if (s.turnCardPlays.isNotEmpty) {
+        final play = s.turnCardPlays.last;
+        final isSelf = play.playerId == widget.controller.selfId;
+        GlobalKey? toKey;
+        Color accent = cnPrimary;
+        switch (play.destination) {
+          case 'attack':
+            toKey = isSelf ? _enemyFormKey : _ownFormKey;
+            accent = const Color(0xFFF97316);
+            break;
+          case 'formation':
+            toKey = isSelf ? _ownFormKey : _enemyFormKey;
+            accent = cnPrimary;
+            break;
+          case 'discard':
+          case 'sell':
+          case 'buy':
+          case 'utility':
+            toKey = isSelf ? _discardKey : _centerKey;
+            accent = cnGold;
+            break;
+          case 'instant':
+            toKey = _centerKey;
+            accent = const Color(0xFFA855F7);
+            break;
+          case 'ritual':
+          default:
+            toKey = _centerKey;
+            accent = cnDropletColor;
+            break;
+        }
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _flightCtrl.triggerFlight(
+            fromKey: isSelf ? _handKey : _enemyFormKey,
+            toKey: toKey,
+            stackKey: _stackKey,
+            cardBackAsset: play.cardAssetPath,
+            accentColor: accent,
+            actorLabel: '${play.playerName} ${play.verbLabel}',
+            fallbackStartFraction:
+                isSelf ? const Offset(0.5, 0.85) : const Offset(0.5, 0.18),
+            fallbackEndFraction: const Offset(0.5, 0.45),
+          );
+        });
       }
     }
 
@@ -176,6 +239,7 @@ class _CnGameScreenState extends State<CnGameScreen>
             backgroundColor: const Color(0xFF0A0F14),
             body: SafeArea(
               child: Stack(
+                key: _stackKey,
                 children: [
                   Column(
                     children: [
@@ -195,29 +259,42 @@ class _CnGameScreenState extends State<CnGameScreen>
                                       CrossAxisAlignment.stretch,
                                   children: [
                                     // Formação Inimiga (invertida: F3 -> F2 -> F1)
-                                    _buildFormationSection(
-                                      state: state,
-                                      form: enemyForm,
-                                      teamId: enemyTeam,
-                                      isOwn: false,
-                                      title:
-                                          'FORMAÇÃO INIMIGA (Time ${enemyTeam + 1} • ${state.goldForTeam(enemyTeam)}/${state.maxGold} ouro)',
+                                    KeyedSubtree(
+                                      key: _enemyFormKey,
+                                      child: _buildFormationSection(
+                                        state: state,
+                                        form: enemyForm,
+                                        teamId: enemyTeam,
+                                        isOwn: false,
+                                        title:
+                                            'FORMAÇÃO INIMIGA (Time ${enemyTeam + 1} • ${state.goldForTeam(enemyTeam)}/${state.maxGold} ouro)',
+                                      ),
                                     ),
                                     const SizedBox(height: 6),
 
                                     // Barra central de Fase, Status, Instantâneos, Escolhas e Ações
-                                    _buildCenterCommandPanel(
-                                        state, me, isMyTurn, myForm),
+                                    KeyedSubtree(
+                                      key: _centerKey,
+                                      child: _buildCenterCommandPanel(
+                                          state, me, isMyTurn, myForm),
+                                    ),
+                                    if (state.turnCardPlays.isNotEmpty) ...[
+                                      const SizedBox(height: 6),
+                                      _buildTurnPlaysRibbon(state),
+                                    ],
                                     const SizedBox(height: 6),
 
                                     // Sua Formação (F1 -> F2 -> F3)
-                                    _buildFormationSection(
-                                      state: state,
-                                      form: myForm,
-                                      teamId: myTeam,
-                                      isOwn: true,
-                                      title:
-                                          'SUA FORMAÇÃO (Time ${myTeam + 1} • ${state.goldForTeam(myTeam)}/${state.maxGold} ouro)',
+                                    KeyedSubtree(
+                                      key: _ownFormKey,
+                                      child: _buildFormationSection(
+                                        state: state,
+                                        form: myForm,
+                                        teamId: myTeam,
+                                        isOwn: true,
+                                        title:
+                                            'SUA FORMAÇÃO (Time ${myTeam + 1} • ${state.goldForTeam(myTeam)}/${state.maxGold} ouro)',
+                                      ),
                                     ),
 
                                     // Mão visível do colega em 4P (regra oficial 2x2)
@@ -284,6 +361,9 @@ class _CnGameScreenState extends State<CnGameScreen>
                         ),
                       ),
                     ),
+
+                  // Camada de voo direcional de cartas jogadas/usadas/descartadas com nome de quem usou
+                  CardDrawFlightOverlay(controller: _flightCtrl),
 
                   // Sobreposição discreta estilo Discord na lateral
                   SharedDiscordVoiceOverlay(session: widget.controller),
@@ -738,10 +818,110 @@ class _CnGameScreenState extends State<CnGameScreen>
       return;
     }
 
-    // 5) Padrão: abrir zoom da carta com todos os detalhes
+    // 5) Padrão: abrir zoom arrastável para os lados percorrendo todos os Elementais da formação
     if (unit != null) {
-      showCnCardZoomDialog(context, unit.card, unit: unit);
+      final form = state.formationForTeam(
+          isOwn ? widget.controller.myTeamId : widget.controller.enemyTeamId);
+      final occupied = form.occupiedEntries;
+      final cards = occupied.map((e) => e.unit.card).toList();
+      final unitsByCardId = {
+        for (final e in occupied) e.unit.card.id: e.unit,
+      };
+      final idx = occupied.indexWhere((e) => e.coord == coord);
+      showCnSwipeableCardZoom(
+        context,
+        cards: cards,
+        initialIndex: idx < 0 ? 0 : idx,
+        unitsByCardId: unitsByCardId,
+        actionLabelFor: (c, i) {
+          final entry = occupied[i];
+          if (isOwn &&
+              state.phase == CnPhase.phase1Daybreak &&
+              daybreakReadySlots.contains(entry.coord)) {
+            return 'Ativar Amanhecer';
+          }
+          return null;
+        },
+        onActionFor: (c, i) {
+          final entry = occupied[i];
+          if (isOwn &&
+              state.phase == CnPhase.phase1Daybreak &&
+              daybreakReadySlots.contains(entry.coord)) {
+            return () => widget.controller.activateDaybreak(entry.coord);
+          }
+          return null;
+        },
+      );
     }
+  }
+
+  Widget _buildTurnPlaysRibbon(CnState state) {
+    final plays = state.turnCardPlays.reversed.toList();
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      decoration: BoxDecoration(
+        color: NoirTheme.surface.withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFFF97316).withValues(alpha: 0.45)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'CARTAS UTILIZADAS NESTE TURNO (visível até o fim do turno)',
+            style: TextStyle(
+              fontSize: 9.5,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 0.4,
+              color: Color(0xFFFDBA74),
+            ),
+          ),
+          const SizedBox(height: 4),
+          SizedBox(
+            height: 36,
+            child: ScrollConfiguration(
+              behavior: const _InvisibleDragScrollBehavior(),
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: plays.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 6),
+                itemBuilder: (context, i) {
+                  final p = plays[i];
+                  final color = p.destination == 'attack'
+                      ? const Color(0xFFF97316)
+                      : (p.destination == 'instant'
+                          ? const Color(0xFFA855F7)
+                          : (p.destination == 'formation'
+                              ? cnPrimary
+                              : cnGold));
+                  return CardPlayActorPill(
+                    actorName: p.playerName,
+                    actionVerb: p.verbLabel,
+                    cardName: p.cardName,
+                    cardAssetPath: p.cardAssetPath,
+                    accentColor: color,
+                    onTap: () => showSwipeableCardZoom(
+                      context,
+                      initialIndex: i,
+                      items: [
+                        for (final x in plays)
+                          SwipeableZoomCardItem(
+                            title: x.cardName,
+                            assetPath: x.cardAssetPath,
+                            subtitle:
+                                '${x.playerName} ${x.verbLabel} ${x.cardName} neste turno.',
+                            accentColor: color,
+                          ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildCenterCommandPanel(
@@ -1133,7 +1313,11 @@ class _CnGameScreenState extends State<CnGameScreen>
                   card: mate.hand[i],
                   width: 54,
                   height: 74,
-                  onTap: () => showCnCardZoomDialog(context, mate.hand[i]),
+                  onTap: () => showCnSwipeableCardZoom(
+                    context,
+                    cards: mate.hand,
+                    initialIndex: i,
+                  ),
                 ),
               ),
             ),
@@ -1232,8 +1416,15 @@ class _CnGameScreenState extends State<CnGameScreen>
                     tooltip: 'Ampliar carta',
                     icon: const Icon(Icons.zoom_in_rounded,
                         color: Colors.white70, size: 20),
-                    onPressed: () =>
-                        showCnCardZoomDialog(context, selectedCard),
+                    onPressed: () => _openHandSwipeZoom(
+                      state: state,
+                      me: me,
+                      isMyTurn: isMyTurn,
+                      myForm: myForm,
+                      initialIndex: me.hand
+                          .indexWhere((c) => c.id == selectedCard.id)
+                          .clamp(0, me.hand.length - 1),
+                    ),
                   ),
                 ],
               ),
@@ -1245,6 +1436,7 @@ class _CnGameScreenState extends State<CnGameScreen>
               children: [
                 // Baralho pessoal clicável + botão Descarte
                 Column(
+                  key: _deckKey,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Expanded(
@@ -1276,6 +1468,7 @@ class _CnGameScreenState extends State<CnGameScreen>
                 ),
                 const SizedBox(width: 6),
                 InkWell(
+                  key: _discardKey,
                   borderRadius: BorderRadius.circular(10),
                   onTap: () => _openDiscardSheet(me),
                   child: Container(
@@ -1310,6 +1503,7 @@ class _CnGameScreenState extends State<CnGameScreen>
 
                 // Mão com rolagem horizontal arrastável e barra invisível!
                 Expanded(
+                  key: _handKey,
                   child: me.hand.isEmpty
                       ? const Center(
                           child: Text(
@@ -1350,6 +1544,13 @@ class _CnGameScreenState extends State<CnGameScreen>
                                             isMyTurn
                                         ? '+${card.sellValue}g'
                                         : null),
+                                onLongPress: () => _openHandSwipeZoom(
+                                  state: state,
+                                  me: me,
+                                  isMyTurn: isMyTurn,
+                                  myForm: myForm,
+                                  initialIndex: idx,
+                                ),
                                 onTap: () {
                                   if (mustDrawCleanup) {
                                     setState(() {
@@ -1364,7 +1565,13 @@ class _CnGameScreenState extends State<CnGameScreen>
                                   }
                                   if (card.kind == CnCardKind.instantCommand &&
                                       state.phase == CnPhase.phase2Actions) {
-                                    showCnCardZoomDialog(context, card);
+                                    _openHandSwipeZoom(
+                                      state: state,
+                                      me: me,
+                                      isMyTurn: isMyTurn,
+                                      myForm: myForm,
+                                      initialIndex: idx,
+                                    );
                                     return;
                                   }
                                   setState(() {
@@ -1386,6 +1593,85 @@ class _CnGameScreenState extends State<CnGameScreen>
           ),
         ],
       ),
+    );
+  }
+
+  void _openHandSwipeZoom({
+    required CnState state,
+    required CnPlayer me,
+    required bool isMyTurn,
+    required CnFormation myForm,
+    required int initialIndex,
+  }) {
+    final openSlots = myForm.openSlotsInFrontMostRow;
+    showCnSwipeableCardZoom(
+      context,
+      cards: me.hand,
+      initialIndex: initialIndex,
+      actionLabelFor: (card, _) {
+        if (isMyTurn &&
+            state.phase == CnPhase.phase2Actions &&
+            state.apRemaining > 0) {
+          if (card.isElemental && openSlots.isNotEmpty) {
+            return 'Invocar na F${openSlots.first.row} (1 AP)';
+          }
+          if (card.isCommand && card.kind != CnCardKind.instantCommand) {
+            return 'Usar Carta (1 AP)';
+          }
+        }
+        if (isMyTurn && state.phase == CnPhase.phase3Markets) {
+          return 'Vender (+${card.sellValue} ouro)';
+        }
+        if (widget.controller.mustDrawOrCleanupNow) {
+          return _cleanupDiscardIds.contains(card.id)
+              ? 'Desmarcar Descarte'
+              : 'Marcar para Descartar';
+        }
+        return null;
+      },
+      onActionFor: (card, _) {
+        if (isMyTurn &&
+            state.phase == CnPhase.phase2Actions &&
+            state.apRemaining > 0) {
+          if (card.isElemental && openSlots.isNotEmpty) {
+            return () {
+              widget.controller.summonElemental(card.id, openSlots.first);
+              setState(() => _selectedHandCardId = null);
+            };
+          }
+          if (card.isCommand && card.kind != CnCardKind.instantCommand) {
+            return () {
+              widget.controller.playCommand(card.id);
+              setState(() => _selectedHandCardId = null);
+            };
+          }
+        }
+        if (isMyTurn && state.phase == CnPhase.phase3Markets) {
+          return () {
+            widget.controller.sellHandCard(card.id);
+            setState(() => _selectedHandCardId = null);
+          };
+        }
+        if (widget.controller.mustDrawOrCleanupNow) {
+          return () {
+            setState(() {
+              if (_cleanupDiscardIds.contains(card.id)) {
+                _cleanupDiscardIds.remove(card.id);
+              } else {
+                _cleanupDiscardIds.add(card.id);
+              }
+            });
+          };
+        }
+        return null;
+      },
+      blockedReasonFor: (card, _) {
+        if (card.kind == CnCardKind.instantCommand &&
+            state.phase == CnPhase.phase2Actions) {
+          return 'Instantâneos (0 AP) são jogados automaticamente quando a Janela Instantânea abrir no turno inimigo.';
+        }
+        return null;
+      },
     );
   }
 
@@ -1557,6 +1843,21 @@ class _CnGameScreenState extends State<CnGameScreen>
                         canDirectSummon: canBuyNow &&
                             hasOpenSlot &&
                             gold >= state.elementalMarketOpen[i].cost + 2,
+                        onZoom: () => showCnSwipeableCardZoom(
+                          context,
+                          cards: state.elementalMarketOpen,
+                          initialIndex: i,
+                          actionLabelFor: (c, idx) =>
+                              (canBuyNow && gold >= c.cost)
+                                  ? 'Comprar (${c.cost}g)'
+                                  : null,
+                          onActionFor: (c, idx) => (canBuyNow && gold >= c.cost)
+                              ? () => widget.controller.buyMarketCard(
+                                    isElementalMarket: true,
+                                    openIndex: idx,
+                                  )
+                              : null,
+                        ),
                         onBuy: () => widget.controller.buyMarketCard(
                           isElementalMarket: true,
                           openIndex: i,
@@ -1605,6 +1906,21 @@ class _CnGameScreenState extends State<CnGameScreen>
                         canBuy: canBuyNow &&
                             gold >= state.commandMarketOpen[i].cost,
                         canDirectSummon: false,
+                        onZoom: () => showCnSwipeableCardZoom(
+                          context,
+                          cards: state.commandMarketOpen,
+                          initialIndex: i,
+                          actionLabelFor: (c, idx) =>
+                              (canBuyNow && gold >= c.cost)
+                                  ? 'Comprar (${c.cost}g)'
+                                  : null,
+                          onActionFor: (c, idx) => (canBuyNow && gold >= c.cost)
+                              ? () => widget.controller.buyMarketCard(
+                                    isElementalMarket: false,
+                                    openIndex: idx,
+                                  )
+                              : null,
+                        ),
                         onBuy: () => widget.controller.buyMarketCard(
                           isElementalMarket: false,
                           openIndex: i,
@@ -1765,14 +2081,19 @@ class _CnGameScreenState extends State<CnGameScreen>
                   itemCount: me.discard.length,
                   separatorBuilder: (_, __) => const SizedBox(width: 8),
                   itemBuilder: (_, i) {
-                    // Mostra do topo para o fundo
-                    final card = me.discard[me.discard.length - 1 - i];
+                    // Mostra do topo para o fundo com zoom arrastável para os lados
+                    final ordered = me.discard.reversed.toList();
+                    final card = ordered[i];
                     return CnCardTile(
                       card: card,
                       width: 84,
                       height: 118,
                       badgeText: i == 0 ? 'TOPO' : null,
-                      onTap: () => showCnCardZoomDialog(context, card),
+                      onTap: () => showCnSwipeableCardZoom(
+                        context,
+                        cards: ordered,
+                        initialIndex: i,
+                      ),
                     );
                   },
                 ),
@@ -1881,6 +2202,7 @@ class _MarketCardColumn extends StatelessWidget {
   final CnCard card;
   final bool canBuy;
   final bool canDirectSummon;
+  final VoidCallback onZoom;
   final VoidCallback onBuy;
   final VoidCallback? onDirectSummon;
 
@@ -1888,6 +2210,7 @@ class _MarketCardColumn extends StatelessWidget {
     required this.card,
     required this.canBuy,
     required this.canDirectSummon,
+    required this.onZoom,
     required this.onBuy,
     this.onDirectSummon,
   });
@@ -1902,7 +2225,7 @@ class _MarketCardColumn extends StatelessWidget {
             card: card,
             width: 104,
             height: 146,
-            onTap: () => showCnCardZoomDialog(context, card),
+            onTap: onZoom,
           ),
           const SizedBox(height: 5),
           SizedBox(

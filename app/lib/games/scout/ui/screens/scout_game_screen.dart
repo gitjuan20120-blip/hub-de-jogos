@@ -36,12 +36,16 @@ class _ScoutGameScreenState extends State<ScoutGameScreen> {
 
   bool _returnedToLobby = false;
   int _lastAnimSeq = 0;
+  String _lastActiveSetSig = '';
   final CardDrawAnimationController _flightCtrl = CardDrawAnimationController();
 
   @override
   void initState() {
     super.initState();
-    _lastAnimSeq = widget.controller.state?.scoutAnimSeq ?? 0;
+    final s = widget.controller.state;
+    _lastAnimSeq = s?.scoutAnimSeq ?? 0;
+    _lastActiveSetSig =
+        '${s?.activeSetOwnerId ?? ""}:${s?.activeSet.map((c) => c.id).join(",") ?? ""}';
     widget.controller.addListener(_onChanged);
   }
 
@@ -73,6 +77,35 @@ class _ScoutGameScreenState extends State<ScoutGameScreen> {
     if (state.scoutAnimSeq > _lastAnimSeq) {
       _lastAnimSeq = state.scoutAnimSeq;
       _triggerScoutFlyingAnimation(state.lastScoutedAssetPath);
+    }
+
+    // Dispara animação de SHOW voando da mão (ou oponente) até o centro da mesa!
+    final newSig =
+        '${state.activeSetOwnerId ?? ""}:${state.activeSet.map((c) => c.id).join(",")}';
+    if (newSig != _lastActiveSetSig) {
+      final hadPrev = _lastActiveSetSig.isNotEmpty;
+      _lastActiveSetSig = newSig;
+      if (hadPrev && state.activeSet.isNotEmpty) {
+        final owner = state.playerById(state.activeSetOwnerId);
+        final isSelf = state.activeSetOwnerId == widget.controller.selfId;
+        final lead = state.activeSet.first;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _flightCtrl.triggerFlight(
+            fromKey: isSelf ? _handKey : null,
+            toKey: _tableKey,
+            stackKey: _stackKey,
+            cardBackAsset: lead.assetPath,
+            accentColor: scoutAccent,
+            count: state.activeSet.length.clamp(1, 4),
+            isFlipped: lead.isFlipped,
+            actorLabel: '${owner?.name ?? "Jogador"} fez SHOW!',
+            fallbackStartFraction:
+                isSelf ? const Offset(0.5, 0.85) : const Offset(0.5, 0.16),
+            fallbackEndFraction: const Offset(0.5, 0.45),
+          );
+        });
+      }
     }
 
     // Limpa seleções inválidas se a mão mudou ou saiu do turno
@@ -792,6 +825,35 @@ class _ScoutGameScreenState extends State<ScoutGameScreen> {
                   }
                 }
 
+                void openTableZoom() {
+                  ScoutZoomDialog.showSwipeable(
+                    context,
+                    cards: state.activeSet,
+                    initialIndex: i,
+                    actionLabelFor: (_, idx) {
+                      final endL = idx == 0;
+                      final endR = idx == state.activeSet.length - 1;
+                      if (canScoutNow && (endL || endR)) {
+                        return 'Recrutar (Scout)';
+                      }
+                      return null;
+                    },
+                    onActionFor: (_, idx) {
+                      final endL = idx == 0;
+                      final endR = idx == state.activeSet.length - 1;
+                      if (canScoutNow && (endL || endR)) {
+                        return () => _enterScoutMode(
+                              side: endL
+                                  ? ScoutEndSide.left
+                                  : ScoutEndSide.right,
+                              withScoutAndShow: _scoutAndShowToggle,
+                            );
+                      }
+                      return null;
+                    },
+                  );
+                }
+
                 return ScoutCardWidget(
                   card: card,
                   width: 90,
@@ -808,8 +870,8 @@ class _ScoutGameScreenState extends State<ScoutGameScreen> {
                                 : ScoutEndSide.right,
                             withScoutAndShow: _scoutAndShowToggle,
                           )
-                      : () => ScoutZoomDialog.showCard(context, card),
-                  onZoomTap: () => ScoutZoomDialog.showCard(context, card),
+                      : openTableZoom,
+                  onZoomTap: openTableZoom,
                 );
               }),
             ),
@@ -1251,6 +1313,28 @@ class _ScoutGameScreenState extends State<ScoutGameScreen> {
     for (int i = 0; i < self.hand.length; i++) {
       final card = self.hand[i];
       final isSelected = _selectedHandIndices.contains(i);
+      void openHandZoom() {
+        ScoutZoomDialog.showSwipeable(
+          context,
+          cards: self.hand,
+          initialIndex: i,
+          actionLabelFor: (_, idx) {
+            if (isActiveTurn && !_scoutMode) {
+              return _selectedHandIndices.contains(idx)
+                  ? 'Desmarcar Carta'
+                  : 'Selecionar para Show';
+            }
+            return null;
+          },
+          onActionFor: (_, idx) {
+            if (isActiveTurn && !_scoutMode) {
+              return () => _toggleHandCardSelection(idx);
+            }
+            return null;
+          },
+        );
+      }
+
       widgets.add(
         Padding(
           padding: EdgeInsets.only(right: _scoutMode ? 0 : 6),
@@ -1260,8 +1344,8 @@ class _ScoutGameScreenState extends State<ScoutGameScreen> {
             selected: isSelected,
             onTap: (isActiveTurn && !_scoutMode)
                 ? () => _toggleHandCardSelection(i)
-                : () => ScoutZoomDialog.showCard(context, card),
-            onZoomTap: () => ScoutZoomDialog.showCard(context, card),
+                : openHandZoom,
+            onZoomTap: openHandZoom,
           ),
         ),
       );

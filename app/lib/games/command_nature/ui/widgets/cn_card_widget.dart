@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/noir_theme.dart';
+import '../../../../core/widgets/card_draw_widgets.dart';
 import '../../data/cn_catalog.dart';
 import '../../models/cn_models.dart';
 
@@ -273,7 +274,8 @@ class CnCardTile extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (boardUnit!.attackedThisTurn)
+                if (boardUnit!.attackedThisTurn &&
+                    boardUnit!.lastUsedCommandName == null)
                   Positioned(
                     top: 3,
                     right: daybreakReady ? 24 : 3,
@@ -286,6 +288,63 @@ class CnCardTile extends StatelessWidget {
                       ),
                       child: const Icon(Icons.gavel_rounded,
                           size: 11, color: Colors.white54),
+                    ),
+                  ),
+
+                // Carta de ataque/comando utilizada por este personagem (visível até o fim do turno!)
+                if (boardUnit!.lastUsedCommandName != null)
+                  Positioned(
+                    left: 2,
+                    right: 2,
+                    bottom: height * 0.34,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 3, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.90),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                          color: const Color(0xFFF97316),
+                          width: 1.1,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFFF97316)
+                                .withValues(alpha: 0.45),
+                            blurRadius: 6,
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (boardUnit!.lastUsedCommandAssetPath != null) ...[
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(3),
+                              child: Image.asset(
+                                boardUnit!.lastUsedCommandAssetPath!,
+                                width: 14,
+                                height: 20,
+                                fit: BoxFit.cover,
+                                cacheWidth: 64,
+                              ),
+                            ),
+                            const SizedBox(width: 3),
+                          ],
+                          Expanded(
+                            child: Text(
+                              boardUnit!.lastUsedCommandName!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 7.5,
+                                fontWeight: FontWeight.w900,
+                                color: Color(0xFFFDBA74),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
               ],
@@ -546,153 +605,91 @@ class CnDeckPileWidget extends StatelessWidget {
   }
 }
 
+SwipeableZoomCardItem buildCnZoomItem(
+  CnCard card, {
+  CnBoardUnit? unit,
+  String? actionLabel,
+  VoidCallback? onAction,
+  String? blockedReason,
+}) {
+  final tags = <({String label, Color color})>[
+    (label: card.faction.displayName, color: cnFactionColor(card.faction)),
+    (label: card.kind.label, color: cnKindColor(card.kind)),
+    if (card.isElemental)
+      (label: 'FOR ${card.str} • HP ${card.hp}', color: cnPrimary),
+    if (card.cost > 0) (label: 'Custo: ${card.cost} ouro', color: cnGold),
+    (label: 'Venda: +${card.sellValue} ouro', color: const Color(0xFFF59E0B)),
+    if (card.activeRows.isNotEmpty)
+      (
+        label: 'Fileiras: ${card.activeRows.map((r) => "F$r").join(", ")}',
+        color: const Color(0xFF38BDF8),
+      ),
+  ];
+
+  final extraLines = <String>[
+    if (unit != null)
+      'No tabuleiro: HP ${unit.remainingHp}/${card.hp} • Dano ${unit.damage} • Impulsos ${unit.boosts} • Escudos ${unit.shields}',
+    if (unit?.lastUsedCommandName != null)
+      '⚔️ Usou neste turno: ${unit!.lastUsedCommandName}${unit.lastUsedByPlayerName != null ? " (por ${unit.lastUsedByPlayerName})" : ""}',
+    card.description,
+  ];
+
+  return SwipeableZoomCardItem(
+    title: '${card.name} (${card.englishName})',
+    assetPath: card.assetPath,
+    subtitle: extraLines.join('\n'),
+    tags: tags,
+    accentColor: cnFactionColor(card.faction),
+    actionLabel: actionLabel,
+    onAction: onAction,
+    blockedReason: blockedReason,
+  );
+}
+
+Future<void> showCnSwipeableCardZoom(
+  BuildContext context, {
+  required List<CnCard> cards,
+  int initialIndex = 0,
+  Map<String, CnBoardUnit> unitsByCardId = const {},
+  String? Function(CnCard card, int index)? actionLabelFor,
+  VoidCallback? Function(CnCard card, int index)? onActionFor,
+  String? Function(CnCard card, int index)? blockedReasonFor,
+}) {
+  final items = [
+    for (int i = 0; i < cards.length; i++)
+      buildCnZoomItem(
+        cards[i],
+        unit: unitsByCardId[cards[i].id],
+        actionLabel: actionLabelFor?.call(cards[i], i),
+        onAction: onActionFor?.call(cards[i], i),
+        blockedReason: blockedReasonFor?.call(cards[i], i),
+      ),
+  ];
+  return showSwipeableCardZoom(
+    context,
+    items: items,
+    initialIndex: initialIndex,
+  );
+}
+
 Future<void> showCnCardZoomDialog(
   BuildContext context,
   CnCard card, {
   CnBoardUnit? unit,
   String? actionLabel,
   VoidCallback? onAction,
+  String? blockedReason,
 }) {
-  return showDialog<void>(
-    context: context,
-    builder: (ctx) => Dialog(
-      backgroundColor: NoirTheme.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: cnFactionColor(card.faction), width: 1.8),
+  return showSwipeableCardZoom(
+    context,
+    items: [
+      buildCnZoomItem(
+        card,
+        unit: unit,
+        actionLabel: actionLabel,
+        onAction: onAction,
+        blockedReason: blockedReason,
       ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 400),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: AspectRatio(
-                  aspectRatio: 360 / 510,
-                  child: Image.asset(
-                    card.assetPath,
-                    fit: BoxFit.contain,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                '${card.name} (${card.englishName})',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  _InfoChip(card.faction.displayName,
-                      cnFactionColor(card.faction)),
-                  _InfoChip(card.kind.label, cnKindColor(card.kind)),
-                  if (card.isElemental)
-                    _InfoChip('FOR ${card.str} • HP ${card.hp}', cnPrimary),
-                  if (card.cost > 0)
-                    _InfoChip('Custo: ${card.cost} ouro', cnGold),
-                  _InfoChip('Venda: +${card.sellValue} ouro',
-                      const Color(0xFFF59E0B)),
-                  if (card.activeRows.isNotEmpty)
-                    _InfoChip(
-                        'Fileiras: ${card.activeRows.map((r) => "F$r").join(", ")}',
-                        const Color(0xFF38BDF8)),
-                ],
-              ),
-              if (unit != null) ...[
-                const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.35),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    'No tabuleiro: HP ${unit.remainingHp}/${card.hp} • Dano ${unit.damage} • Impulsos ${unit.boosts} • Escudos ${unit.shields}',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: cnGold,
-                    ),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 10),
-              Text(
-                card.description,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 13,
-                  color: NoirTheme.textSecondary,
-                  height: 1.4,
-                ),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.of(ctx).pop(),
-                    child: const Text('Fechar'),
-                  ),
-                  if (actionLabel != null && onAction != null) ...[
-                    const SizedBox(width: 8),
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: cnPrimary,
-                        foregroundColor: Colors.black,
-                      ),
-                      onPressed: () {
-                        Navigator.of(ctx).pop();
-                        onAction();
-                      },
-                      child: Text(actionLabel),
-                    ),
-                  ],
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    ),
+    ],
   );
-}
-
-class _InfoChip extends StatelessWidget {
-  final String text;
-  final Color color;
-
-  const _InfoChip(this.text, this.color);
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withValues(alpha: 0.65)),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w800,
-          color: color,
-        ),
-      ),
-    );
-  }
 }

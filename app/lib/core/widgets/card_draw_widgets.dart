@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
 
@@ -476,6 +477,9 @@ class _FlyingCardSpec {
   final String? cardBackAsset;
   final Color accentColor;
   final Duration delay;
+  final Duration duration;
+  final String? actorLabel;
+  final bool isFlipped;
 
   const _FlyingCardSpec({
     required this.id,
@@ -484,10 +488,14 @@ class _FlyingCardSpec {
     required this.cardBackAsset,
     required this.accentColor,
     required this.delay,
+    required this.duration,
+    this.actorLabel,
+    this.isFlipped = false,
   });
 }
 
-/// Controlador leve que dispara animações de cartas voando do baralho até a mão do jogador.
+/// Controlador leve que dispara animações de cartas voando (compra, jogada, ataque ou descarte)
+/// entre qualquer origem e destino na tela, opcionalmente identificando quem usou a carta.
 class CardDrawAnimationController extends ChangeNotifier {
   final List<_FlyingCardSpec> _active = [];
   int _seq = 0;
@@ -501,6 +509,11 @@ class CardDrawAnimationController extends ChangeNotifier {
     String? cardBackAsset,
     Color accentColor = const Color(0xFF4ADE80),
     int count = 1,
+    String? actorLabel,
+    bool isFlipped = false,
+    Offset fallbackStartFraction = const Offset(0.32, 0.42),
+    Offset fallbackEndFraction = const Offset(0.50, 0.85),
+    Duration? duration,
   }) {
     final stackBox =
         stackKey?.currentContext?.findRenderObject() as RenderBox?;
@@ -518,9 +531,11 @@ class CardDrawAnimationController extends ChangeNotifier {
       );
     }
 
-    final start = resolveCenter(fromKey, const Offset(0.32, 0.42));
-    final end = resolveCenter(toKey, const Offset(0.50, 0.85));
+    final start = resolveCenter(fromKey, fallbackStartFraction);
+    final end = resolveCenter(toKey, fallbackEndFraction);
     final visualCount = count.clamp(1, 5);
+    final flightDuration = duration ??
+        Duration(milliseconds: actorLabel != null ? 680 : 540);
 
     for (int i = 0; i < visualCount; i++) {
       _seq++;
@@ -532,6 +547,9 @@ class CardDrawAnimationController extends ChangeNotifier {
         cardBackAsset: cardBackAsset,
         accentColor: accentColor,
         delay: Duration(milliseconds: i * 90),
+        duration: flightDuration,
+        actorLabel: i == 0 ? actorLabel : null,
+        isFlipped: isFlipped,
       ));
     }
     notifyListeners();
@@ -598,7 +616,7 @@ class _SingleFlyingCardState extends State<_SingleFlyingCard>
     super.initState();
     _anim = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 520),
+      duration: widget.spec.duration,
     )..addStatusListener((status) {
         if (status == AnimationStatus.completed && mounted) {
           widget.onFinished();
@@ -626,32 +644,66 @@ class _SingleFlyingCardState extends State<_SingleFlyingCard>
   @override
   Widget build(BuildContext context) {
     if (!_started) return const SizedBox.shrink();
-    const w = 66.0;
-    const h = 100.0;
+    const w = 68.0;
+    const h = 102.0;
 
     return AnimatedBuilder(
       animation: _anim,
       builder: (context, child) {
         final t = Curves.easeOutCubic.transform(_anim.value);
-        // Arco suave para cima durante o voo da carta
-        final arcY = -sin(t * pi) * 44.0;
+        // Arco suave para cima durante o voo da carta até o destino
+        final arcY = -sin(t * pi) * 48.0;
         final pos = Offset.lerp(widget.spec.start, widget.spec.end, t)! +
             Offset(0, arcY);
-        final angle = (1.0 - t) * -0.22;
-        final scale = 0.88 + sin(t * pi) * 0.22;
-        final opacity = t > 0.82 ? ((1.0 - t) / 0.18).clamp(0.0, 1.0) : 1.0;
+        final angle = (1.0 - t) * -0.18;
+        final scale = 0.88 + sin(t * pi) * 0.24;
+        final opacity = t > 0.84 ? ((1.0 - t) / 0.16).clamp(0.0, 1.0) : 1.0;
 
         return Positioned(
-          left: pos.dx - w / 2,
-          top: pos.dy - h / 2,
+          left: pos.dx - (w + 64) / 2,
+          top: pos.dy - (h + 26) / 2,
+          width: w + 64,
           child: Opacity(
             opacity: opacity,
-            child: Transform.rotate(
-              angle: angle,
-              child: Transform.scale(
-                scale: scale,
-                child: child,
-              ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (widget.spec.actorLabel != null)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.88),
+                      borderRadius: BorderRadius.circular(999),
+                      border:
+                          Border.all(color: widget.spec.accentColor, width: 1.3),
+                      boxShadow: [
+                        BoxShadow(
+                          color: widget.spec.accentColor.withValues(alpha: 0.45),
+                          blurRadius: 8,
+                        ),
+                      ],
+                    ),
+                    child: Text(
+                      widget.spec.actorLabel!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
+                        color: widget.spec.accentColor,
+                      ),
+                    ),
+                  ),
+                Transform.rotate(
+                  angle: angle,
+                  child: Transform.scale(
+                    scale: scale,
+                    child: child,
+                  ),
+                ),
+              ],
             ),
           ),
         );
@@ -661,11 +713,11 @@ class _SingleFlyingCardState extends State<_SingleFlyingCard>
         height: h,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: widget.spec.accentColor, width: 2.0),
+          border: Border.all(color: widget.spec.accentColor, width: 2.2),
           boxShadow: [
             BoxShadow(
-              color: widget.spec.accentColor.withValues(alpha: 0.45),
-              blurRadius: 12,
+              color: widget.spec.accentColor.withValues(alpha: 0.5),
+              blurRadius: 14,
               spreadRadius: 1,
             ),
           ],
@@ -673,10 +725,13 @@ class _SingleFlyingCardState extends State<_SingleFlyingCard>
         child: ClipRRect(
           borderRadius: BorderRadius.circular(8.5),
           child: widget.spec.cardBackAsset != null
-              ? Image.asset(
-                  widget.spec.cardBackAsset!,
-                  fit: BoxFit.cover,
-                  cacheWidth: 260,
+              ? RotatedBox(
+                  quarterTurns: widget.spec.isFlipped ? 2 : 0,
+                  child: Image.asset(
+                    widget.spec.cardBackAsset!,
+                    fit: BoxFit.cover,
+                    cacheWidth: 260,
+                  ),
                 )
               : Container(
                   decoration: const BoxDecoration(
@@ -689,6 +744,493 @@ class _SingleFlyingCardState extends State<_SingleFlyingCard>
                         color: NoirTheme.badgeGold, size: 22),
                   ),
                 ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Chip discreto na mesa mostrando quem utilizou qual carta e para onde ela foi.
+class CardPlayActorPill extends StatelessWidget {
+  final String actorName;
+  final String actionVerb;
+  final String cardName;
+  final String? cardAssetPath;
+  final bool isFlipped;
+  final Color accentColor;
+  final VoidCallback? onTap;
+
+  const CardPlayActorPill({
+    super.key,
+    required this.actorName,
+    required this.actionVerb,
+    required this.cardName,
+    this.cardAssetPath,
+    this.isFlipped = false,
+    this.accentColor = const Color(0xFF4ADE80),
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: NoirTheme.surfaceElevated.withValues(alpha: 0.94),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: accentColor.withValues(alpha: 0.72)),
+          boxShadow: [
+            BoxShadow(
+              color: accentColor.withValues(alpha: 0.22),
+              blurRadius: 8,
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (cardAssetPath != null) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: RotatedBox(
+                  quarterTurns: isFlipped ? 2 : 0,
+                  child: Image.asset(
+                    cardAssetPath!,
+                    width: 20,
+                    height: 28,
+                    fit: BoxFit.cover,
+                    cacheWidth: 96,
+                    errorBuilder: (_, __, ___) => Icon(
+                      Icons.style_rounded,
+                      size: 16,
+                      color: accentColor,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+            ],
+            Flexible(
+              child: Text(
+                '$actorName $actionVerb $cardName',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  color: accentColor,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Representa uma carta dentro do modal de Zoom arrastável para os lados.
+class SwipeableZoomCardItem {
+  final String title;
+  final String assetPath;
+  final String? subtitle;
+  final List<({String label, Color color})> tags;
+  final Color accentColor;
+  final bool isFlipped;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final String? blockedReason;
+
+  const SwipeableZoomCardItem({
+    required this.title,
+    required this.assetPath,
+    this.subtitle,
+    this.tags = const [],
+    this.accentColor = NoirTheme.badgeGold,
+    this.isFlipped = false,
+    this.actionLabel,
+    this.onAction,
+    this.blockedReason,
+  });
+}
+
+class _SwipeScrollBehavior extends MaterialScrollBehavior {
+  const _SwipeScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => {
+        PointerDeviceKind.touch,
+        PointerDeviceKind.mouse,
+        PointerDeviceKind.stylus,
+        PointerDeviceKind.trackpad,
+      };
+}
+
+/// Abre o modal de Zoom em alta definição com troca de cartas arrastando para os lados,
+/// botões de navegação, botão de Fechar e botão de Confirmar/Usar a carta exibida.
+Future<void> showSwipeableCardZoom(
+  BuildContext context, {
+  required List<SwipeableZoomCardItem> items,
+  int initialIndex = 0,
+}) {
+  if (items.isEmpty) return Future.value();
+  final safeIndex = initialIndex.clamp(0, items.length - 1);
+  return showDialog<void>(
+    context: context,
+    barrierColor: Colors.black.withValues(alpha: 0.90),
+    builder: (_) => SwipeableCardZoomDialog(
+      items: items,
+      initialIndex: safeIndex,
+    ),
+  );
+}
+
+class SwipeableCardZoomDialog extends StatefulWidget {
+  final List<SwipeableZoomCardItem> items;
+  final int initialIndex;
+
+  const SwipeableCardZoomDialog({
+    super.key,
+    required this.items,
+    this.initialIndex = 0,
+  });
+
+  @override
+  State<SwipeableCardZoomDialog> createState() =>
+      _SwipeableCardZoomDialogState();
+}
+
+class _SwipeableCardZoomDialogState extends State<SwipeableCardZoomDialog> {
+  late final PageController _pageCtrl;
+  late int _currentIndex;
+  final TransformationController _transform = TransformationController();
+  double _scale = 1.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentIndex = widget.initialIndex.clamp(0, widget.items.length - 1);
+    _pageCtrl = PageController(initialPage: _currentIndex);
+  }
+
+  @override
+  void dispose() {
+    _pageCtrl.dispose();
+    _transform.dispose();
+    super.dispose();
+  }
+
+  void _resetZoom() {
+    _scale = 1.0;
+    _transform.value = Matrix4.identity();
+  }
+
+  void _setScale(double target) {
+    final clamped = target.clamp(1.0, 4.5);
+    setState(() {
+      _scale = clamped;
+      _transform.value = Matrix4.diagonal3Values(clamped, clamped, 1.0);
+    });
+  }
+
+  void _goToPage(int index) {
+    if (index < 0 || index >= widget.items.length) return;
+    _resetZoom();
+    _pageCtrl.animateToPage(
+      index,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final current = widget.items[_currentIndex];
+    final hasMultiple = widget.items.length > 1;
+
+    return Dialog(
+      backgroundColor: NoirTheme.surface,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 18),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: current.accentColor, width: 1.8),
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 460, maxHeight: 680),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Cabeçalho com título, contador de cartas e botão X
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 10, 8, 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          current.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        if (hasMultiple)
+                          Text(
+                            'Carta ${_currentIndex + 1} de ${widget.items.length} • Arraste para os lados',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: current.accentColor,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Fechar zoom',
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+            ),
+
+            // Área arrastável para os lados com setas laterais e zoom por pinça / toque duplo
+            Expanded(
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  ScrollConfiguration(
+                    behavior: const _SwipeScrollBehavior(),
+                    child: PageView.builder(
+                      controller: _pageCtrl,
+                      physics: _scale > 1.05
+                          ? const NeverScrollableScrollPhysics()
+                          : const PageScrollPhysics(),
+                      itemCount: widget.items.length,
+                      onPageChanged: (idx) {
+                        setState(() {
+                          _currentIndex = idx;
+                          _resetZoom();
+                        });
+                      },
+                      itemBuilder: (context, idx) {
+                        final item = widget.items[idx];
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 24, vertical: 6),
+                          child: GestureDetector(
+                            onDoubleTap: () =>
+                                _setScale(_scale > 1.2 ? 1.0 : 2.2),
+                            child: InteractiveViewer(
+                              transformationController:
+                                  idx == _currentIndex ? _transform : null,
+                              panEnabled: _scale > 1.05,
+                              minScale: 1.0,
+                              maxScale: 4.5,
+                              onInteractionEnd: (_) {
+                                if (idx == _currentIndex) {
+                                  setState(() {
+                                    _scale =
+                                        _transform.value.getMaxScaleOnAxis();
+                                  });
+                                }
+                              },
+                              child: Center(
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(14),
+                                  child: RotatedBox(
+                                    quarterTurns: item.isFlipped ? 2 : 0,
+                                    child: Image.asset(
+                                      item.assetPath,
+                                      fit: BoxFit.contain,
+                                      errorBuilder: (_, __, ___) => Container(
+                                        width: 220,
+                                        height: 310,
+                                        color: NoirTheme.surfaceElevated,
+                                        padding: const EdgeInsets.all(16),
+                                        child: Center(
+                                          child: Text(
+                                            item.title,
+                                            textAlign: TextAlign.center,
+                                            style: const TextStyle(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w900,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  if (hasMultiple && _currentIndex > 0)
+                    Positioned(
+                      left: 4,
+                      child: Material(
+                        color: Colors.black.withValues(alpha: 0.65),
+                        shape: const CircleBorder(),
+                        child: IconButton(
+                          tooltip: 'Carta anterior',
+                          icon: const Icon(Icons.chevron_left_rounded,
+                              color: Colors.white),
+                          onPressed: () => _goToPage(_currentIndex - 1),
+                        ),
+                      ),
+                    ),
+                  if (hasMultiple && _currentIndex < widget.items.length - 1)
+                    Positioned(
+                      right: 4,
+                      child: Material(
+                        color: Colors.black.withValues(alpha: 0.65),
+                        shape: const CircleBorder(),
+                        child: IconButton(
+                          tooltip: 'Próxima carta',
+                          icon: const Icon(Icons.chevron_right_rounded,
+                              color: Colors.white),
+                          onPressed: () => _goToPage(_currentIndex + 1),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+
+            // Tags + descrição da carta atual
+            if (current.tags.isNotEmpty ||
+                (current.subtitle != null && current.subtitle!.isNotEmpty) ||
+                current.blockedReason != null)
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 145),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(14, 4, 14, 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (current.tags.isNotEmpty)
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 6,
+                          runSpacing: 5,
+                          children: [
+                            for (final t in current.tags)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: t.color.withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                      color: t.color.withValues(alpha: 0.65)),
+                                ),
+                                child: Text(
+                                  t.label,
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: t.color,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      if (current.subtitle != null &&
+                          current.subtitle!.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          current.subtitle!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 12.2,
+                            color: NoirTheme.textSecondary,
+                            height: 1.35,
+                          ),
+                        ),
+                      ],
+                      if (current.blockedReason != null) ...[
+                        const SizedBox(height: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: NoirTheme.crimson.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                                color:
+                                    NoirTheme.crimson.withValues(alpha: 0.55)),
+                          ),
+                          child: Text(
+                            current.blockedReason!,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: NoirTheme.crimsonGlow,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+
+            // Rodapé com botões claros: Fechar e Confirmar/Utilizar Jogada
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 6, 14, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                      label: const Text('Fechar'),
+                    ),
+                  ),
+                  if (current.actionLabel != null &&
+                      current.onAction != null) ...[
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 2,
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: current.accentColor,
+                          foregroundColor: Colors.black,
+                          padding: const EdgeInsets.symmetric(vertical: 11),
+                        ),
+                        onPressed: () {
+                          final cb = current.onAction!;
+                          Navigator.of(context).pop();
+                          cb();
+                        },
+                        icon: const Icon(Icons.check_circle_outline_rounded,
+                            size: 18),
+                        label: Text(
+                          current.actionLabel!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w900),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

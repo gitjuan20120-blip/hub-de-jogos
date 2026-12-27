@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/noir_theme.dart';
+import '../../../../core/widgets/card_draw_widgets.dart';
 import '../../models/fishing_models.dart';
 
 Color fishingSuitColor(FishingSuit suit) {
@@ -121,29 +122,70 @@ class FishingZoomModal extends StatefulWidget {
     this.subtitle,
   });
 
-  static Future<void> showCard(BuildContext context, FishingCard card) {
-    String? info;
+  static String _cardSubtitle(FishingCard card) {
     if (card.isBuoy) {
-      info = '${card.stars}★ Boia • ${card.buoyEffect.shortDescription}';
+      return '${card.stars}★ Boia • ${card.buoyEffect.shortDescription}';
     } else if (card.isZero) {
-      info =
-          '${card.stars}★ Carta 0 • Segue o naipe normalmente; não vence a vaza, mas permite escolher 1 outra carta da vaza para o seu Pescador.';
+      return '${card.stars}★ Carta 0 • Segue o naipe normalmente; não vence a vaza, mas permite escolher 1 outra carta da vaza para o seu Pescador.';
     } else if (card.isTrump) {
-      info =
-          '${card.stars}★ Trunfo Verde • Vence qualquer carta das 4 cores comuns.';
+      return '${card.stars}★ Trunfo Verde • Vence qualquer carta das 4 cores comuns.';
     } else if (card.stars > 0) {
-      info = '${card.stars}★ Carta do Oceano • ${card.suit.displayName}.';
-    } else {
-      info = 'Carta Inicial • ${card.suit.displayName}.';
+      return '${card.stars}★ Carta do Oceano • ${card.suit.displayName}.';
     }
-    return showDialog<void>(
-      context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.92),
-      builder: (_) => FishingZoomModal(
-        title: card.displayName,
-        assetPath: card.assetPath,
-        subtitle: info,
-      ),
+    return 'Carta Inicial • ${card.suit.displayName}.';
+  }
+
+  static Future<void> showCard(
+    BuildContext context,
+    FishingCard card, {
+    String? actionLabel,
+    VoidCallback? onAction,
+    String? blockedReason,
+  }) {
+    return showSwipeable(
+      context,
+      cards: [card],
+      initialIndex: 0,
+      actionLabelFor: (_, __) => actionLabel,
+      onActionFor: (_, __) => onAction,
+      blockedReasonFor: (_, __) => blockedReason,
+    );
+  }
+
+  static Future<void> showSwipeable(
+    BuildContext context, {
+    required List<FishingCard> cards,
+    int initialIndex = 0,
+    String? Function(FishingCard card, int index)? actionLabelFor,
+    VoidCallback? Function(FishingCard card, int index)? onActionFor,
+    String? Function(FishingCard card, int index)? blockedReasonFor,
+  }) {
+    return showSwipeableCardZoom(
+      context,
+      initialIndex: initialIndex,
+      items: [
+        for (int i = 0; i < cards.length; i++)
+          SwipeableZoomCardItem(
+            title: cards[i].displayName,
+            assetPath: cards[i].assetPath,
+            subtitle: _cardSubtitle(cards[i]),
+            accentColor: fishingSuitColor(cards[i].suit),
+            tags: [
+              (
+                label: cards[i].suit.displayName,
+                color: fishingSuitColor(cards[i].suit),
+              ),
+              if (cards[i].stars > 0)
+                (
+                  label: '★' * cards[i].stars,
+                  color: NoirTheme.badgeGold,
+                ),
+            ],
+            actionLabel: actionLabelFor?.call(cards[i], i),
+            onAction: onActionFor?.call(cards[i], i),
+            blockedReason: blockedReasonFor?.call(cards[i], i),
+          ),
+      ],
     );
   }
 

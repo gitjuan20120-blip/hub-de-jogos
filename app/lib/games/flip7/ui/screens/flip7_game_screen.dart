@@ -28,10 +28,15 @@ class _Flip7GameScreenState extends State<Flip7GameScreen> {
   final GlobalKey _stackKey = GlobalKey();
   final GlobalKey _deckKey = GlobalKey();
   final GlobalKey _selfRowKey = GlobalKey();
+  int _lastLogCount = 0;
+  String? _lastActionBannerText;
+  String? _lastActionAssetPath;
+  String? _lastActionActor;
 
   @override
   void initState() {
     super.initState();
+    _lastLogCount = widget.controller.state?.logs.length ?? 0;
     widget.controller.addListener(_onChanged);
   }
 
@@ -57,6 +62,53 @@ class _Flip7GameScreenState extends State<Flip7GameScreen> {
     if (err != null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
       widget.controller.clearError();
+    }
+
+    // Dispara animação direcional quando uma carta de Ação ou Número é virada/aplicada!
+    if (state != null && state.logs.length > _lastLogCount) {
+      final latestLog = state.logs.last.text;
+      _lastLogCount = state.logs.length;
+      final pending = state.activePendingAction;
+      if (pending != null) {
+        final ownerName =
+            state.playerById(pending.ownerPlayerId)?.name ?? 'Jogador';
+        _lastActionActor = ownerName;
+        _lastActionBannerText = pending.card.displayName;
+        _lastActionAssetPath = pending.card.assetPath;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _drawAnim.triggerFlight(
+            fromKey: _deckKey,
+            toKey: pending.ownerPlayerId == widget.controller.selfId
+                ? _selfRowKey
+                : null,
+            stackKey: _stackKey,
+            cardBackAsset: pending.card.assetPath,
+            accentColor: const Color(0xFF38BDF8),
+            actorLabel: '$ownerName tirou ${pending.card.displayName}!',
+            fallbackEndFraction: const Offset(0.5, 0.55),
+          );
+        });
+      } else if (latestLog.contains('Freeze') ||
+          latestLog.contains('Flip Three') ||
+          latestLog.contains('Second Chance') ||
+          latestLog.contains('2ª Chance')) {
+        _lastActionActor = latestLog.split(' ').first;
+        _lastActionBannerText = latestLog;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _drawAnim.triggerFlight(
+            fromKey: _deckKey,
+            stackKey: _stackKey,
+            cardBackAsset: _lastActionAssetPath ?? Flip7Catalog.cardBackPath,
+            accentColor: const Color(0xFFF5B700),
+            actorLabel: latestLog.length > 28
+                ? '${latestLog.substring(0, 28)}...'
+                : latestLog,
+            fallbackEndFraction: const Offset(0.5, 0.62),
+          );
+        });
+      }
     }
   }
 
@@ -622,6 +674,19 @@ class _Flip7GameScreenState extends State<Flip7GameScreen> {
                 ),
               ],
             ),
+            if (_lastActionActor != null &&
+                _lastActionBannerText != null &&
+                state.phase != Flip7Phase.roundSummary &&
+                state.phase != Flip7Phase.gameOver) ...[
+              const SizedBox(height: 6),
+              CardPlayActorPill(
+                actorName: _lastActionActor!,
+                actionVerb: '•',
+                cardName: _lastActionBannerText!,
+                cardAssetPath: _lastActionAssetPath,
+                accentColor: const Color(0xFF38BDF8),
+              ),
+            ],
             if (isMyAction) ...[
               const SizedBox(height: 12),
               const Text(
@@ -831,6 +896,11 @@ class _Flip7GameScreenState extends State<Flip7GameScreen> {
                 child: Flip7CardWidget(
                   card: c,
                   busted: bustedCardId != null && c.id == bustedCardId,
+                  onTap: () => Flip7ZoomModal.showSwipeable(
+                    context,
+                    cards: cards,
+                    initialIndex: i,
+                  ),
                 ),
               );
             },

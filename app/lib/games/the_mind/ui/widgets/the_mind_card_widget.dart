@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/noir_theme.dart';
+import '../../../../core/widgets/card_draw_widgets.dart';
 import '../../data/the_mind_catalog.dart';
 
 const Color mindAccent = Color(0xFFFF7A18);
@@ -137,14 +138,49 @@ class TheMindZoomDialog extends StatelessWidget {
     required String assetPath,
     required String title,
     String subtitle = 'Use pinça ou arraste para ampliar',
+    String? actionLabel,
+    VoidCallback? onAction,
   }) {
-    return showDialog<void>(
-      context: context,
-      builder: (_) => TheMindZoomDialog(
-        assetPath: assetPath,
-        title: title,
-        subtitle: subtitle,
-      ),
+    return showSwipeableCardZoom(
+      context,
+      items: [
+        SwipeableZoomCardItem(
+          title: title,
+          assetPath: assetPath,
+          subtitle: subtitle,
+          accentColor: mindAccent,
+          actionLabel: actionLabel,
+          onAction: onAction,
+        ),
+      ],
+    );
+  }
+
+  static Future<void> showSwipeableNumbers(
+    BuildContext context, {
+    required List<int> numbers,
+    int initialIndex = 0,
+    String? Function(int number, int index)? subtitleFor,
+    String? Function(int number, int index)? actionLabelFor,
+    VoidCallback? Function(int number, int index)? onActionFor,
+    String? Function(int number, int index)? blockedReasonFor,
+  }) {
+    return showSwipeableCardZoom(
+      context,
+      initialIndex: initialIndex,
+      items: [
+        for (int i = 0; i < numbers.length; i++)
+          SwipeableZoomCardItem(
+            title: 'Carta ${numbers[i]}',
+            assetPath: TheMindCatalog.numberCardPath(numbers[i]),
+            subtitle: subtitleFor?.call(numbers[i], i) ??
+                'As cartas devem ser jogadas em ordem crescente (1 → 100) em silêncio!',
+            accentColor: mindAccent,
+            actionLabel: actionLabelFor?.call(numbers[i], i),
+            onAction: onActionFor?.call(numbers[i], i),
+            blockedReason: blockedReasonFor?.call(numbers[i], i),
+          ),
+      ],
     );
   }
 

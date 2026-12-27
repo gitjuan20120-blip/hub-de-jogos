@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/voice/voice_widgets.dart';
+import '../../../../core/widgets/card_draw_widgets.dart';
 import '../../data/uu_catalog.dart';
 import '../../models/uu_models.dart';
 import '../../network/uu_session_controller.dart';
@@ -22,8 +23,20 @@ class UuGameScreen extends StatefulWidget {
 class _UuGameScreenState extends State<UuGameScreen>
     with SingleTickerProviderStateMixin {
   final ScrollController _handScrollCtrl = ScrollController();
+  final CardDrawAnimationController _flightCtrl = CardDrawAnimationController();
+  final GlobalKey _stackKey = GlobalKey();
+  final GlobalKey _discardKey = GlobalKey();
+  final GlobalKey _ownStableKey = GlobalKey();
+  final GlobalKey _opponentsKey = GlobalKey();
+  final GlobalKey _handKey = GlobalKey();
   late final AnimationController _drawAnimCtrl;
   int _lastSeenDrawSeq = 0;
+  int _lastDiscardCount = 0;
+  String? _lastNeighCardId;
+  int _lastNeighLen = 0;
+  String? _lastPlayedActor;
+  String? _lastPlayedVerb;
+  UuCard? _lastPlayedCard;
   String? _lastChoiceId;
   final Set<String> _multiSelectedIds = {};
 
@@ -34,7 +47,9 @@ class _UuGameScreenState extends State<UuGameScreen>
       vsync: this,
       duration: const Duration(milliseconds: 420),
     );
-    _lastSeenDrawSeq = widget.controller.state?.lastDrawSeq ?? 0;
+    final s = widget.controller.state;
+    _lastSeenDrawSeq = s?.lastDrawSeq ?? 0;
+    _lastDiscardCount = s?.discardPile.length ?? 0;
     widget.controller.addListener(_onStateChanged);
   }
 
@@ -42,6 +57,7 @@ class _UuGameScreenState extends State<UuGameScreen>
   void dispose() {
     widget.controller.removeListener(_onStateChanged);
     _drawAnimCtrl.dispose();
+    _flightCtrl.dispose();
     _handScrollCtrl.dispose();
     super.dispose();
   }
@@ -52,6 +68,96 @@ class _UuGameScreenState extends State<UuGameScreen>
       _lastSeenDrawSeq = s.lastDrawSeq;
       _drawAnimCtrl.forward(from: 0);
     }
+
+    // Dispara voo direcional quando uma carta entra na janela de Neigh (jogada!) ou recebe Neigh
+    final ns = s?.neighStack;
+    if (s != null && ns != null) {
+      if (ns.pendingPlay.card.id != _lastNeighCardId) {
+        _lastNeighCardId = ns.pendingPlay.card.id;
+        _lastNeighLen = ns.neighCards.length;
+        final caster = s.playerById(ns.pendingPlay.playerId);
+        final isSelf = ns.pendingPlay.playerId == widget.controller.selfId;
+        final card = ns.pendingPlay.card;
+        final targetIsSelf =
+            ns.pendingPlay.targetPlayerId == widget.controller.selfId;
+        final toKey = card.type == UuCardType.magic
+            ? _discardKey
+            : (targetIsSelf ? _ownStableKey : _opponentsKey);
+        _lastPlayedActor = caster?.name ?? 'Jogador';
+        _lastPlayedVerb = 'jogou';
+        _lastPlayedCard = card;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _flightCtrl.triggerFlight(
+            fromKey: isSelf ? _handKey : _opponentsKey,
+            toKey: toKey,
+            stackKey: _stackKey,
+            cardBackAsset: card.assetPath,
+            accentColor: uuTypeColor(card.type),
+            actorLabel: '${caster?.name ?? "Jogador"} jogou ${card.name}!',
+            fallbackStartFraction:
+                isSelf ? const Offset(0.5, 0.85) : const Offset(0.5, 0.16),
+            fallbackEndFraction: const Offset(0.5, 0.45),
+          );
+        });
+      } else if (ns.neighCards.length > _lastNeighLen) {
+        _lastNeighLen = ns.neighCards.length;
+        final neighEntry = ns.neighCards.last;
+        final neighCard = neighEntry.card;
+        final actor = s.playerById(neighEntry.playerId);
+        final isSelf = neighEntry.playerId == widget.controller.selfId;
+        _lastPlayedActor = actor?.name ?? 'Jogador';
+        _lastPlayedVerb = 'usou';
+        _lastPlayedCard = neighCard;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _flightCtrl.triggerFlight(
+            fromKey: isSelf ? _handKey : _opponentsKey,
+            toKey: _discardKey,
+            stackKey: _stackKey,
+            cardBackAsset: neighCard.assetPath,
+            accentColor: const Color(0xFFEF5350),
+            actorLabel: '${actor?.name ?? "Jogador"} usou ${neighCard.name}!',
+            fallbackStartFraction:
+                isSelf ? const Offset(0.5, 0.85) : const Offset(0.5, 0.16),
+            fallbackEndFraction: const Offset(0.5, 0.40),
+          );
+        });
+      }
+    } else {
+      _lastNeighCardId = null;
+      _lastNeighLen = 0;
+    }
+
+    // Dispara voo para a Pilha de Descarte quando cartas são descartadas/resolvidas
+    if (s != null && s.discardPile.length > _lastDiscardCount) {
+      final topDisc = s.discardPile.last;
+      _lastDiscardCount = s.discardPile.length;
+      if (_lastPlayedCard?.id != topDisc.id) {
+        final actorName = s.activePlayer?.name ?? 'Jogador';
+        final isSelf = s.activePlayer?.id == widget.controller.selfId;
+        _lastPlayedActor = actorName;
+        _lastPlayedVerb = 'descartou';
+        _lastPlayedCard = topDisc;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _flightCtrl.triggerFlight(
+            fromKey: isSelf ? _handKey : _opponentsKey,
+            toKey: _discardKey,
+            stackKey: _stackKey,
+            cardBackAsset: topDisc.assetPath,
+            accentColor: uuTypeColor(topDisc.type),
+            actorLabel: '$actorName → Descarte',
+            fallbackStartFraction:
+                isSelf ? const Offset(0.5, 0.85) : const Offset(0.5, 0.16),
+            fallbackEndFraction: const Offset(0.5, 0.40),
+          );
+        });
+      }
+    } else if (s != null) {
+      _lastDiscardCount = s.discardPile.length;
+    }
+
     final cid = s?.pendingChoice?.id;
     if (cid != _lastChoiceId) {
       _lastChoiceId = cid;
@@ -183,10 +289,15 @@ class _UuGameScreenState extends State<UuGameScreen>
                     ),
                     itemCount: discard.length,
                     itemBuilder: (_, i) {
-                      final card = discard[discard.length - 1 - i];
+                      final ordered = discard.reversed.toList();
+                      final card = ordered[i];
                       return UuCardWidget(
                         card: card,
-                        onTap: () => showUuCardZoom(ctx, card),
+                        onTap: () => showUuSwipeableCardZoom(
+                          ctx,
+                          cards: ordered,
+                          initialIndex: i,
+                        ),
                       );
                     },
                   ),
@@ -238,36 +349,45 @@ class _UuGameScreenState extends State<UuGameScreen>
     );
   }
 
-  Future<void> _onHandCardTap(UuState state, UuCard card) async {
+  Future<void> _onHandCardTap(
+    UuState state,
+    List<UuCard> hand,
+    int initialIndex,
+  ) async {
     final canAct = widget.controller.isMyActionPhase;
-    if (!canAct) {
-      showUuCardZoom(context, card);
-      return;
-    }
-
-    if (card.type == UuCardType.downgrade) {
-      showUuCardZoom(
-        context,
-        card,
-        actionLabel: 'ESCOLHER ALVO',
-        onAction: () => _pickDowngradeTarget(state, card),
-      );
-      return;
-    }
-
-    final blocked = widget.controller.validatePlayCardForSelf(
-      card.id,
-      targetPlayerId: widget.controller.selfId,
-    );
-    showUuCardZoom(
+    showUuSwipeableCardZoom(
       context,
-      card,
-      actionLabel: blocked == null ? 'JOGAR CARTA' : null,
-      onAction: blocked == null
-          ? () => widget.controller
-              .playCard(card.id, targetPlayerId: widget.controller.selfId)
-          : null,
-      blockedReason: blocked,
+      cards: hand,
+      initialIndex: initialIndex,
+      actionLabelFor: (card, _) {
+        if (!canAct) return null;
+        if (card.type == UuCardType.downgrade) return 'ESCOLHER ALVO';
+        final blocked = widget.controller.validatePlayCardForSelf(
+          card.id,
+          targetPlayerId: widget.controller.selfId,
+        );
+        return blocked == null ? 'JOGAR CARTA' : null;
+      },
+      onActionFor: (card, _) {
+        if (!canAct) return null;
+        if (card.type == UuCardType.downgrade) {
+          return () => _pickDowngradeTarget(state, card);
+        }
+        final blocked = widget.controller.validatePlayCardForSelf(
+          card.id,
+          targetPlayerId: widget.controller.selfId,
+        );
+        if (blocked != null) return null;
+        return () => widget.controller
+            .playCard(card.id, targetPlayerId: widget.controller.selfId);
+      },
+      blockedReasonFor: (card, _) {
+        if (!canAct || card.type == UuCardType.downgrade) return null;
+        return widget.controller.validatePlayCardForSelf(
+          card.id,
+          targetPlayerId: widget.controller.selfId,
+        );
+      },
     );
   }
 
@@ -406,6 +526,7 @@ class _UuGameScreenState extends State<UuGameScreen>
               ],
             ),
             body: Stack(
+              key: _stackKey,
               children: [
                 Column(
                   children: [
@@ -419,6 +540,7 @@ class _UuGameScreenState extends State<UuGameScreen>
 
                     // Estábulos dos oponentes
                     SizedBox(
+                      key: _opponentsKey,
                       height: 126,
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
@@ -474,6 +596,7 @@ class _UuGameScreenState extends State<UuGameScreen>
                                         : null,
                                   ),
                                   UuDeckPileWidget(
+                                    key: _discardKey,
                                     label: 'Descarte',
                                     count: state.discardPile.length,
                                     assetPath: state.discardPile.isNotEmpty
@@ -489,13 +612,31 @@ class _UuGameScreenState extends State<UuGameScreen>
                                         ? state.nurseryDeck.first.assetPath
                                         : UuCatalog.cardBackPath,
                                     onTap: state.nurseryDeck.isNotEmpty
-                                        ? () => showUuCardZoom(
-                                            context, state.nurseryDeck.first)
+                                        ? () => showUuSwipeableCardZoom(
+                                            context,
+                                            cards: state.nurseryDeck)
                                         : null,
                                   ),
                                 ],
                               ),
                             ),
+
+                            if (_lastPlayedCard != null &&
+                                _lastPlayedActor != null) ...[
+                              const SizedBox(height: 6),
+                              Center(
+                                child: CardPlayActorPill(
+                                  actorName: _lastPlayedActor!,
+                                  actionVerb: _lastPlayedVerb ?? 'usou',
+                                  cardName: _lastPlayedCard!.name,
+                                  cardAssetPath: _lastPlayedCard!.assetPath,
+                                  accentColor:
+                                      uuTypeColor(_lastPlayedCard!.type),
+                                  onTap: () => showUuCardZoom(
+                                      context, _lastPlayedCard!),
+                                ),
+                              ),
+                            ],
 
                             // Janela de Neigh (Pilha LIFO)
                             if (state.phase == UuPhase.neighWindow &&
@@ -577,6 +718,7 @@ class _UuGameScreenState extends State<UuGameScreen>
                   ),
                 ),
 
+                CardDrawFlightOverlay(controller: _flightCtrl),
                 SharedDiscordVoiceOverlay(session: widget.controller),
               ],
             ),
@@ -708,15 +850,20 @@ class _UuGameScreenState extends State<UuGameScreen>
             child: ListView(
               scrollDirection: Axis.horizontal,
               children: [
-                ...allCards.map((c) => Padding(
-                      padding: const EdgeInsets.only(right: 5),
-                      child: UuCardWidget(
-                        card: c,
-                        width: 54,
-                        height: 78,
-                        onTap: () => showUuCardZoom(context, c),
+                for (int idx = 0; idx < allCards.length; idx++)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 5),
+                    child: UuCardWidget(
+                      card: allCards[idx],
+                      width: 54,
+                      height: 78,
+                      onTap: () => showUuSwipeableCardZoom(
+                        context,
+                        cards: allCards,
+                        initialIndex: idx,
                       ),
-                    )),
+                    ),
+                  ),
                 if (opp.hasBabyMonitor && opp.hand.isNotEmpty) ...[
                   Container(
                     width: 2,
@@ -1098,6 +1245,7 @@ class _UuGameScreenState extends State<UuGameScreen>
   Widget _buildOwnStablePanel(UuState state, UuPlayer me) {
     final all = me.allStableCards;
     return Container(
+      key: _ownStableKey,
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: NoirTheme.surface,
@@ -1157,7 +1305,11 @@ class _UuGameScreenState extends State<UuGameScreen>
                     card: all[i],
                     width: 72,
                     height: 100,
-                    onTap: () => showUuCardZoom(context, all[i]),
+                    onTap: () => showUuSwipeableCardZoom(
+                      context,
+                      cards: all,
+                      initialIndex: i,
+                    ),
                   ),
                 ),
               ),
@@ -1171,6 +1323,7 @@ class _UuGameScreenState extends State<UuGameScreen>
     final canAct = widget.controller.isMyActionPhase;
 
     return Container(
+      key: _handKey,
       padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
       decoration: const BoxDecoration(
         color: Color(0xFF0E0E15),
@@ -1253,7 +1406,7 @@ class _UuGameScreenState extends State<UuGameScreen>
                           height: 120,
                           highlighted: playable,
                           dimmed: canAct && !playable,
-                          onTap: () => _onHandCardTap(state, card),
+                          onTap: () => _onHandCardTap(state, me.hand, i),
                         );
                       },
                     ),

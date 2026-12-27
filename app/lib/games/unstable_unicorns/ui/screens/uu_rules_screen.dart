@@ -150,7 +150,11 @@ class _UuRulesScreenState extends State<UuRulesScreen> {
                       final c = filtered[i];
                       return UuCardWidget(
                         card: c,
-                        onTap: () => showUuCardZoom(ctx, c),
+                        onTap: () => showUuSwipeableCardZoom(
+                          ctx,
+                          cards: filtered,
+                          initialIndex: i,
+                        ),
                       );
                     },
                   ),
