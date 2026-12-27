@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/network/lan_discovery_service.dart';
 import '../../../../core/theme/noir_theme.dart';
+import '../../../../core/widgets/online_room_widgets.dart';
 import '../../models/game_models.dart';
 import '../../network/game_session_controller.dart';
 import '../../network/local_host_server.dart';
@@ -11,8 +12,13 @@ import 'lobby_screen.dart';
 
 class JoinRoomScreen extends StatefulWidget {
   final GameSessionController controller;
+  final String? initialRoomCode;
 
-  const JoinRoomScreen({super.key, required this.controller});
+  const JoinRoomScreen({
+    super.key,
+    required this.controller,
+    this.initialRoomCode,
+  });
 
   @override
   State<JoinRoomScreen> createState() => _JoinRoomScreenState();
@@ -46,6 +52,37 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
     _ipCtrl.dispose();
     _portCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _joinOnline(String roomCode) async {
+    final name = _nameCtrl.text.trim();
+    if (name.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Digite seu nome antes de entrar.')),
+      );
+      return;
+    }
+
+    final ok = await widget.controller.joinOnlineRoom(
+      roomCode: roomCode,
+      playerName: name,
+    );
+    if (!mounted) return;
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            widget.controller.errorMessage ?? 'Não foi possível entrar online.',
+          ),
+        ),
+      );
+      return;
+    }
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => LobbyScreen(controller: widget.controller),
+      ),
+    );
   }
 
   Future<void> _join(String ip, int port) async {
@@ -108,6 +145,18 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
                   decoration: const InputDecoration(
                     labelText: 'Seu nome de jogador',
                     prefixIcon: Icon(Icons.person_outline),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                ListenableBuilder(
+                  listenable: widget.controller,
+                  builder: (_, __) => OnlineJoinSection(
+                    gameId: 'detetive_forense',
+                    gameTitle: 'Deception',
+                    accentColor: NoirTheme.crimsonGlow,
+                    initialRoomCode: widget.initialRoomCode,
+                    busy: widget.controller.isConnecting,
+                    onJoinRoomCode: _joinOnline,
                   ),
                 ),
                 const SizedBox(height: 18),

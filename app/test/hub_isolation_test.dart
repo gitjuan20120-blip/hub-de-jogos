@@ -10,6 +10,8 @@ import 'package:detetive_forense/games/fishing/data/fishing_catalog.dart';
 import 'package:detetive_forense/games/fishing/network/fishing_host_server.dart';
 import 'package:detetive_forense/games/flip7/data/flip7_catalog.dart';
 import 'package:detetive_forense/games/flip7/network/flip7_host_server.dart';
+import 'package:detetive_forense/games/rats_relics/data/rats_relics_catalog.dart';
+import 'package:detetive_forense/games/rats_relics/network/rats_relics_host_server.dart';
 import 'package:detetive_forense/games/scout/data/scout_catalog.dart';
 import 'package:detetive_forense/games/scout/network/scout_host_server.dart';
 import 'package:detetive_forense/games/the_mind/data/the_mind_catalog.dart';
@@ -21,20 +23,29 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('Isolamento entre Jogos e Integridade do Hub', () {
-    test('Todos os 7 jogos possuem IDs, títulos, ícones e portas padrão exclusivos', () {
+    test('Todos os 8 jogos possuem IDs, títulos, ícones e portas padrão exclusivos', () {
       final games = GameRegistry.games;
-      expect(games.length, 7);
+      expect(games.length, 8);
 
       final ids = games.map((g) => g.id).toSet();
       final titles = games.map((g) => g.title).toSet();
       final icons = games.map((g) => g.iconAssetPath).toSet();
 
-      expect(ids.length, 7);
-      expect(titles.length, 7);
-      expect(icons.length, 7);
+      expect(ids.length, 8);
+      expect(titles.length, 8);
+      expect(icons.length, 8);
       expect(
         titles,
-        containsAll(['Deception', 'Coup', 'UNO', 'Fishing', 'Flip 7', 'Scout', 'The Mind']),
+        containsAll([
+          'Deception',
+          'Coup',
+          'UNO',
+          'Fishing',
+          'Flip 7',
+          'Scout',
+          'The Mind',
+          'Rats & Relics',
+        ]),
       );
 
       // Portas TCP/WebSocket únicas e distintas da porta UDP de descoberta (4546)
@@ -47,8 +58,9 @@ void main() {
         Flip7HostServer.defaultPort,
         ScoutHostServer.defaultPort,
         TheMindHostServer.defaultPort,
+        RatsRelicsHostServer.defaultPort,
       };
-      expect(ports.length, 8);
+      expect(ports.length, 9);
 
       // Todos os ícones do Hub existem no disco e arquivos removidos não existem mais
       expect(File('assets/hub/app_icon_hub.png').existsSync(), isTrue);
@@ -65,6 +77,8 @@ void main() {
       expect(File(Flip7Catalog.cardBackPath).existsSync(), isTrue);
       expect(File(ScoutCatalog.scoutChipPath).existsSync(), isTrue);
       expect(File(TheMindCatalog.lifeCardPath).existsSync(), isTrue);
+      expect(File(RatsRelicsCatalog.ratBackPath).existsSync(), isTrue);
+      expect(File(RatsRelicsCatalog.relicBackPath).existsSync(), isTrue);
     });
 
     test('Servidor WebSocket rejeita conexão cruzada de outro jogo (sem sobreposição)', () async {

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/network/lan_discovery_service.dart';
 import '../../../../core/theme/noir_theme.dart';
+import '../../../../core/widgets/online_room_widgets.dart';
 import '../../models/scout_models.dart';
 import '../../network/scout_host_server.dart';
 import '../../network/scout_session_controller.dart';
@@ -12,8 +13,13 @@ import 'scout_lobby_screen.dart';
 
 class ScoutJoinRoomScreen extends StatefulWidget {
   final ScoutSessionController controller;
+  final String? initialRoomCode;
 
-  const ScoutJoinRoomScreen({super.key, required this.controller});
+  const ScoutJoinRoomScreen({
+    super.key,
+    required this.controller,
+    this.initialRoomCode,
+  });
 
   @override
   State<ScoutJoinRoomScreen> createState() => _ScoutJoinRoomScreenState();
@@ -47,6 +53,33 @@ class _ScoutJoinRoomScreenState extends State<ScoutJoinRoomScreen> {
     _ipCtrl.dispose();
     _portCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _joinOnline(String roomCode) async {
+    if (_joining) return;
+    setState(() => _joining = true);
+    final ok = await widget.controller.joinOnlineRoom(
+      roomCode: roomCode,
+      playerName:
+          _nameCtrl.text.trim().isEmpty ? 'Artista' : _nameCtrl.text.trim(),
+    );
+    if (!mounted) return;
+    setState(() => _joining = false);
+    if (ok) {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => ScoutLobbyScreen(controller: widget.controller),
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            widget.controller.errorMessage ?? 'Não foi possível entrar online.',
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _connect(String ip, int port) async {
@@ -104,6 +137,15 @@ class _ScoutJoinRoomScreenState extends State<ScoutJoinRoomScreen> {
                     labelText: 'Seu Nome',
                     prefixIcon: Icon(Icons.person_outline_rounded),
                   ),
+                ),
+                const SizedBox(height: 16),
+                OnlineJoinSection(
+                  gameId: 'scout',
+                  gameTitle: 'Scout',
+                  accentColor: scoutAccent,
+                  initialRoomCode: widget.initialRoomCode,
+                  busy: _joining,
+                  onJoinRoomCode: _joinOnline,
                 ),
                 const SizedBox(height: 18),
                 const Text(

@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../../../core/network/network_info_service.dart';
+import '../../../core/network/online_server_config.dart';
 import '../../../core/voice/voice_chat_service.dart';
 import '../../../core/voice/voice_widgets.dart';
 import '../engine/coup_engine.dart';
@@ -105,6 +106,7 @@ class CoupSessionController extends ChangeNotifier implements VoiceSessionView {
     required String roomName,
     required int targetPlayerCount,
     required CoupDeckMode deckMode,
+    bool? useOnline,
   }) async {
     await leaveSession();
     _isConnecting = true;
@@ -114,7 +116,34 @@ class CoupSessionController extends ChangeNotifier implements VoiceSessionView {
     final pid = _genPlayerId();
     _selfId = pid;
 
-    if (NetworkInfoService.supportsEmbeddedServer) {
+    final onlineCfg = OnlineServerConfig.instance;
+    if (!onlineCfg.isInitialized) await onlineCfg.initialize();
+    final wantOnline =
+        useOnline ?? (onlineCfg.useOnlineMode && onlineCfg.webSocketUri != null);
+
+    if (wantOnline && onlineCfg.webSocketUri != null) {
+      final ok = await _connectWsUri(
+        uri: onlineCfg.webSocketUri!,
+        handshake: {
+          'type': 'create_room',
+          'gameId': 'coup',
+          'roomName': roomName,
+          'playerId': pid,
+          'name': hostName,
+          'targetPlayerCount': targetPlayerCount,
+          'deckMode': deckMode.name,
+        },
+        playerId: pid,
+        isOnline: true,
+      );
+      if (ok || !kIsWeb) {
+        _isConnecting = false;
+        notifyListeners();
+        return ok;
+      }
+    }
+
+    if (!wantOnline && NetworkInfoService.supportsEmbeddedServer) {
       try {
         final info = await _hostServer.start(
           roomName: roomName,
@@ -150,7 +179,7 @@ class CoupSessionController extends ChangeNotifier implements VoiceSessionView {
       roomName: roomName,
       hostIp: primary.ip,
       hostPort: CoupHostServer.defaultPort,
-      connectionType: NetworkConnectionType.wifi,
+      connectionType: NetworkConnectionType.localDemo,
       targetPlayerCount: targetPlayerCount,
       deckMode: deckMode,
       hostId: pid,
@@ -166,6 +195,45 @@ class CoupSessionController extends ChangeNotifier implements VoiceSessionView {
     _isConnecting = false;
     notifyListeners();
     return true;
+  }
+
+  Future<bool> joinOnlineRoom({
+    required String roomCode,
+    required String playerName,
+  }) async {
+    await leaveSession();
+    _isConnecting = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    final cfg = OnlineServerConfig.instance;
+    if (!cfg.isInitialized) await cfg.initialize();
+    final wsUri = cfg.webSocketUri;
+    if (wsUri == null) {
+      _errorMessage = 'Nenhum servidor online configurado no Hub.';
+      _isConnecting = false;
+      notifyListeners();
+      return false;
+    }
+
+    final pid = _genPlayerId();
+    _selfId = pid;
+
+    final ok = await _connectWsUri(
+      uri: wsUri,
+      handshake: {
+        'type': 'join',
+        'gameId': 'coup',
+        'roomCode': roomCode.trim().toUpperCase(),
+        'playerId': pid,
+        'name': playerName.trim().isEmpty ? 'Nobre' : playerName.trim(),
+      },
+      playerId: pid,
+      isOnline: true,
+    );
+    _isConnecting = false;
+    notifyListeners();
+    return ok;
   }
 
   Future<bool> joinRoom({
@@ -198,9 +266,26 @@ class CoupSessionController extends ChangeNotifier implements VoiceSessionView {
     required int port,
     required String playerId,
     required String playerName,
+  }) =>
+      _connectWsUri(
+        uri: Uri.parse('ws://$hostIp:$port/ws'),
+        handshake: {
+          'type': 'join',
+          'gameId': 'coup',
+          'playerId': playerId,
+          'name': playerName,
+        },
+        playerId: playerId,
+        isOnline: false,
+      );
+
+  Future<bool> _connectWsUri({
+    required Uri uri,
+    required Map<String, dynamic> handshake,
+    required String playerId,
+    required bool isOnline,
   }) async {
     try {
-      final uri = Uri.parse('ws://$hostIp:$port/ws');
       final channel = WebSocketChannel.connect(uri);
       await channel.ready.timeout(const Duration(seconds: 6));
       _channel = channel;
@@ -255,7 +340,9 @@ class CoupSessionController extends ChangeNotifier implements VoiceSessionView {
           } catch (_) {}
         },
         onError: (_) {
-          _errorMessage = 'Conexão perdida com a sala Wi-Fi.';
+          _errorMessage = isOnline
+              ? 'Conexão perdida com o Servidor Online.'
+              : 'Conexão perdida com a sala Wi-Fi.';
           if (!completer.isCompleted) completer.complete(false);
           notifyListeners();
         },
@@ -264,18 +351,14 @@ class CoupSessionController extends ChangeNotifier implements VoiceSessionView {
         },
       );
 
-      channel.sink.add(jsonEncode({
-        'type': 'join',
-        'gameId': 'coup',
-        'playerId': playerId,
-        'name': playerName,
-      }));
+      channel.sink.add(jsonEncode(handshake));
 
       final ok = await completer.future
           .timeout(const Duration(seconds: 6), onTimeout: () => false);
       if (!ok) {
-        _errorMessage ??=
-            'Não foi possível entrar em $hostIp:$port. Verifique se estão no mesmo Wi-Fi.';
+        _errorMessage ??= isOnline
+            ? 'Não foi possível entrar na sala online. Verifique o código.'
+            : 'Não foi possível entrar em ${uri.host}:${uri.port}. Verifique se estão no mesmo Wi-Fi.';
         await leaveSession();
         return false;
       }
@@ -291,8 +374,9 @@ class CoupSessionController extends ChangeNotifier implements VoiceSessionView {
       );
       return true;
     } catch (_) {
-      _errorMessage =
-          'Falha ao conectar em $hostIp:$port. Verifique o IP e o Wi-Fi.';
+      _errorMessage = isOnline
+          ? 'Falha ao conectar no servidor online (${uri.host}).'
+          : 'Falha ao conectar em ${uri.host}:${uri.port}. Verifique o IP e o Wi-Fi.';
       await leaveSession();
       return false;
     }

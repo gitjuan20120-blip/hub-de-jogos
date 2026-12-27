@@ -8,7 +8,9 @@ import 'fishing_join_room_screen.dart';
 import 'fishing_rules_screen.dart';
 
 class FishingHomeScreen extends StatefulWidget {
-  const FishingHomeScreen({super.key});
+  final String? initialRoomCode;
+
+  const FishingHomeScreen({super.key, this.initialRoomCode});
 
   @override
   State<FishingHomeScreen> createState() => _FishingHomeScreenState();
@@ -16,6 +18,25 @@ class FishingHomeScreen extends StatefulWidget {
 
 class _FishingHomeScreenState extends State<FishingHomeScreen> {
   final FishingSessionController _controller = FishingSessionController();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialRoomCode != null &&
+        widget.initialRoomCode!.trim().isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => FishingJoinRoomScreen(
+              controller: _controller,
+              initialRoomCode: widget.initialRoomCode,
+            ),
+          ),
+        );
+      });
+    }
+  }
 
   @override
   void dispose() {

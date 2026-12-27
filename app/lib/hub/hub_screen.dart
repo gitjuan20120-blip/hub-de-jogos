@@ -1,11 +1,162 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import '../core/platform/ios_pwa_detector.dart';
+import '../core/network/online_server_config.dart';
 import '../core/theme/noir_theme.dart';
 import 'game_registry.dart';
 
-class HubScreen extends StatelessWidget {
+class HubScreen extends StatefulWidget {
   const HubScreen({super.key});
+
+  @override
+  State<HubScreen> createState() => _HubScreenState();
+}
+
+class _HubScreenState extends State<HubScreen> {
+  @override
+  void initState() {
+    super.initState();
+    _initOnlineAndDeepLink();
+  }
+
+  Future<void> _initOnlineAndDeepLink() async {
+    await OnlineServerConfig.instance.initialize();
+    if (!mounted) return;
+    final link = OnlineServerConfig.instance.consumeDeepLink();
+    if (link != null) {
+      final game = GameRegistry.byId(link.gameId);
+      if (game != null && mounted) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (ctx) => game.buildForDeepLink(ctx, link.roomCode),
+            ),
+          );
+        });
+      }
+    }
+  }
+
+  void _openOnlineServerDialog() {
+    final cfg = OnlineServerConfig.instance;
+    final urlCtrl = TextEditingController(text: cfg.serverBaseUrl ?? '');
+    bool testing = false;
+    String? feedback;
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          backgroundColor: NoirTheme.surface,
+          title: const Row(
+            children: [
+              Icon(Icons.public_rounded, color: NoirTheme.locationGreen),
+              SizedBox(width: 8),
+              Expanded(child: Text('Modo Online (Navegador / Internet)')),
+            ],
+          ),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  cfg.isReachable
+                      ? 'Conectado ao Servidor Online (${cfg.serverBaseUrl}). Todos os ${GameRegistry.games.length} jogos podem criar e entrar em salas por código de 4 letras!'
+                      : 'Informe o endereço do Servidor Online do Hub de Jogos (ex.: https://hub-de-jogos.onrender.com ou http://127.0.0.1:8080) para jogar online pela internet com amigos no navegador ou celular.',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: NoirTheme.textSecondary,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: urlCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'URL do Servidor Online',
+                    hintText: 'https://seu-hub.onrender.com',
+                    prefixIcon: Icon(Icons.link_rounded),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                if (!kIsWeb)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text(
+                      'Priorizar Salas Online ao criar sala',
+                      style:
+                          TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                    ),
+                    subtitle: const Text(
+                      'Desativado = cria salas Wi-Fi LAN locais por padrão.',
+                      style: TextStyle(fontSize: 11.5),
+                    ),
+                    value: cfg.useOnlineMode,
+                    onChanged: cfg.serverBaseUrl == null
+                        ? null
+                        : (v) {
+                            cfg.setUseOnlineMode(v);
+                            setDialogState(() {});
+                          },
+                  ),
+                if (feedback != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    feedback!,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: cfg.isReachable
+                          ? NoirTheme.locationGreen
+                          : NoirTheme.crimsonGlow,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Fechar'),
+            ),
+            ElevatedButton.icon(
+              onPressed: testing
+                  ? null
+                  : () async {
+                      setDialogState(() {
+                        testing = true;
+                        feedback = 'Testando conexão...';
+                      });
+                      final ok = await cfg.configureServer(
+                        urlCtrl.text,
+                        enableOnlineMode: true,
+                      );
+                      setDialogState(() {
+                        testing = false;
+                        feedback = ok
+                            ? 'Servidor Online conectado com sucesso!'
+                            : (cfg.lastError ??
+                                'Não foi possível conectar neste servidor.');
+                      });
+                    },
+              icon: testing
+                  ? const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.check_circle_outline_rounded, size: 18),
+              label: const Text('Conectar'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -73,7 +224,7 @@ class HubScreen extends StatelessWidget {
                                     ),
                                     SizedBox(height: 2),
                                     Text(
-                                      'Escolha um jogo para jogar com amigos via Wi-Fi',
+                                      'Jogue Online no Navegador ou via Wi-Fi com amigos',
                                       style: TextStyle(
                                         fontSize: 12.5,
                                         color: NoirTheme.textSecondary,
@@ -82,39 +233,105 @@ class HubScreen extends StatelessWidget {
                                   ],
                                 ),
                               ),
+                              ListenableBuilder(
+                                listenable: OnlineServerConfig.instance,
+                                builder: (context, _) {
+                                  final cfg = OnlineServerConfig.instance;
+                                  final online = cfg.isReachable;
+                                  return OutlinedButton.icon(
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: online
+                                          ? NoirTheme.locationGreen
+                                          : NoirTheme.badgeGold,
+                                      side: BorderSide(
+                                        color: (online
+                                                ? NoirTheme.locationGreen
+                                                : NoirTheme.badgeGold)
+                                            .withValues(alpha: 0.7),
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 10, vertical: 8),
+                                    ),
+                                    onPressed: _openOnlineServerDialog,
+                                    icon: Icon(
+                                      online
+                                          ? Icons.public_rounded
+                                          : Icons.wifi_rounded,
+                                      size: 16,
+                                    ),
+                                    label: Text(
+                                      online
+                                          ? 'ONLINE'
+                                          : (cfg.isProbing
+                                              ? '...'
+                                              : 'SERVIDOR'),
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
                             ],
                           ),
                           const SizedBox(height: 14),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: NoirTheme.surface,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: NoirTheme.border),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(Icons.wifi,
-                                    size: 16, color: NoirTheme.locationGreen),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    '${games.length} jogos disponíveis • Multiplayer Wi-Fi + Chat de Voz sem retorno',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: NoirTheme.textSecondary,
+                          ListenableBuilder(
+                            listenable: OnlineServerConfig.instance,
+                            builder: (context, _) {
+                              final cfg = OnlineServerConfig.instance;
+                              final online = cfg.isReachable;
+                              return InkWell(
+                                onTap: _openOnlineServerDialog,
+                                borderRadius: BorderRadius.circular(10),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 8),
+                                  decoration: BoxDecoration(
+                                    color: NoirTheme.surface,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: online
+                                          ? NoirTheme.locationGreen
+                                              .withValues(alpha: 0.55)
+                                          : NoirTheme.border,
                                     ),
                                   ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        online
+                                            ? Icons.public_rounded
+                                            : Icons.wifi,
+                                        size: 16,
+                                        color: online
+                                            ? NoirTheme.locationGreen
+                                            : NoirTheme.badgeGold,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          online
+                                              ? '${games.length} jogos • Modo Online Ativo (salas com código + chat de voz WebRTC)'
+                                              : '${games.length} jogos disponíveis • Multiplayer Online / Wi-Fi + Chat de Voz sem retorno',
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                            color: NoirTheme.textSecondary,
+                                          ),
+                                        ),
+                                      ),
+                                      const Icon(
+                                        Icons.settings_rounded,
+                                        size: 15,
+                                        color: NoirTheme.textSecondary,
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ],
-                            ),
+                              );
+                            },
                           ),
-                          if (shouldShowIosInstallHint) ...[
-                            const SizedBox(height: 12),
-                            const _IosInstallBanner(),
-                          ],
                         ],
                       ),
                     ),
@@ -228,13 +445,13 @@ class _HubGameCard extends StatelessWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.wifi,
+                            Icon(Icons.public_rounded,
                                 size: 12, color: game.accentColor),
                             const SizedBox(width: 4),
                             Text(
-                              'WI-FI',
+                              'ONLINE • WI-FI',
                               style: TextStyle(
-                                fontSize: 10,
+                                fontSize: 9.5,
                                 fontWeight: FontWeight.w900,
                                 color: game.accentColor,
                               ),
@@ -308,76 +525,3 @@ class _HubGameCard extends StatelessWidget {
     );
   }
 }
-
-class _IosInstallBanner extends StatefulWidget {
-  const _IosInstallBanner();
-
-  @override
-  State<_IosInstallBanner> createState() => _IosInstallBannerState();
-}
-
-class _IosInstallBannerState extends State<_IosInstallBanner> {
-  bool _dismissed = false;
-
-  @override
-  Widget build(BuildContext context) {
-    if (_dismissed) return const SizedBox.shrink();
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: NoirTheme.badgeGold.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: NoirTheme.badgeGold.withValues(alpha: 0.55),
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(
-            Icons.ios_share_rounded,
-            size: 22,
-            color: NoirTheme.badgeGold,
-          ),
-          const SizedBox(width: 10),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Instalar no iPhone (sem computador)',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    color: NoirTheme.badgeGold,
-                  ),
-                ),
-                SizedBox(height: 3),
-                Text(
-                  'No Safari, toque em Compartilhar (↑) e escolha "Adicionar à Tela de Início" para usar em tela cheia com ícone próprio.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: NoirTheme.textSecondary,
-                    height: 1.3,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          IconButton(
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(),
-            onPressed: () => setState(() => _dismissed = true),
-            icon: const Icon(
-              Icons.close_rounded,
-              size: 18,
-              color: NoirTheme.textSecondary,
-            ),
-            tooltip: 'Fechar aviso',
-          ),
-        ],
-      ),
-    );
-  }
-}
-

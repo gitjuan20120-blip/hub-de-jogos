@@ -8,7 +8,9 @@ import 'uno_join_room_screen.dart';
 import 'uno_rules_screen.dart';
 
 class UnoHomeScreen extends StatefulWidget {
-  const UnoHomeScreen({super.key});
+  final String? initialRoomCode;
+
+  const UnoHomeScreen({super.key, this.initialRoomCode});
 
   @override
   State<UnoHomeScreen> createState() => _UnoHomeScreenState();
@@ -16,6 +18,25 @@ class UnoHomeScreen extends StatefulWidget {
 
 class _UnoHomeScreenState extends State<UnoHomeScreen> {
   final UnoSessionController _controller = UnoSessionController();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialRoomCode != null &&
+        widget.initialRoomCode!.trim().isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => UnoJoinRoomScreen(
+              controller: _controller,
+              initialRoomCode: widget.initialRoomCode,
+            ),
+          ),
+        );
+      });
+    }
+  }
 
   @override
   void dispose() {

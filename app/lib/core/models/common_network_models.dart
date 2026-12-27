@@ -1,6 +1,7 @@
 enum NetworkConnectionType {
   wifi,
   lan,
+  online,
   localDemo,
 }
 
@@ -11,6 +12,8 @@ extension NetworkConnectionTypeX on NetworkConnectionType {
         return 'Wi-Fi (Primário)';
       case NetworkConnectionType.lan:
         return 'LAN';
+      case NetworkConnectionType.online:
+        return 'Online (Internet)';
       case NetworkConnectionType.localDemo:
         return 'Modo Local';
     }

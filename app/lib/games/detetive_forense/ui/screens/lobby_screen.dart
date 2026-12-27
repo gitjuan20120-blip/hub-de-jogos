@@ -6,6 +6,7 @@ import '../../models/card_models.dart';
 import '../../models/game_models.dart';
 import '../../network/game_session_controller.dart';
 import '../../../../core/theme/noir_theme.dart';
+import '../../../../core/widgets/online_room_widgets.dart';
 import '../../../../core/voice/voice_widgets.dart';
 import 'game_screen.dart';
 
@@ -120,6 +121,13 @@ class _LobbyScreenState extends State<LobbyScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
+                            if (state.connectionType ==
+                                NetworkConnectionType.online)
+                              OnlineLobbyInviteCard(
+                                gameId: 'detetive_forense',
+                                roomCode: state.roomCode,
+                                accentColor: NoirTheme.crimsonGlow,
+                              ),
                             // Cartão de conexão Wi-Fi / LAN
                             Card(
                               child: Padding(

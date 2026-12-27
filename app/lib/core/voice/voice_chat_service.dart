@@ -415,7 +415,12 @@ class VoiceChatService extends ChangeNotifier {
 
     try {
       final config = <String, dynamic>{
-        'iceServers': <Map<String, dynamic>>[],
+        // STUN público permite WebRTC pela Internet (modo Online) e continua
+        // operando normalmente em LAN/Wi-Fi local (candidatos host têm prioridade).
+        'iceServers': <Map<String, dynamic>>[
+          {'urls': 'stun:stun.l.google.com:19302'},
+          {'urls': 'stun:stun1.l.google.com:19302'},
+        ],
         'sdpSemantics': 'unified-plan',
         'iceCandidatePoolSize': 2,
       };

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/network/lan_discovery_service.dart';
 import '../../../../core/theme/noir_theme.dart';
+import '../../../../core/widgets/online_room_widgets.dart';
 import '../../models/uno_models.dart';
 import '../../network/uno_host_server.dart';
 import '../../network/uno_session_controller.dart';
@@ -11,8 +12,13 @@ import 'uno_lobby_screen.dart';
 
 class UnoJoinRoomScreen extends StatefulWidget {
   final UnoSessionController controller;
+  final String? initialRoomCode;
 
-  const UnoJoinRoomScreen({super.key, required this.controller});
+  const UnoJoinRoomScreen({
+    super.key,
+    required this.controller,
+    this.initialRoomCode,
+  });
 
   @override
   State<UnoJoinRoomScreen> createState() => _UnoJoinRoomScreenState();
@@ -45,6 +51,36 @@ class _UnoJoinRoomScreenState extends State<UnoJoinRoomScreen> {
     _ipCtrl.dispose();
     _portCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _joinOnline(String roomCode) async {
+    final name = _nameCtrl.text.trim();
+    if (name.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Digite seu nome antes de entrar.')),
+      );
+      return;
+    }
+    final ok = await widget.controller.joinOnlineRoom(
+      roomCode: roomCode,
+      playerName: name,
+    );
+    if (!mounted) return;
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            widget.controller.errorMessage ?? 'Não foi possível entrar online.',
+          ),
+        ),
+      );
+      return;
+    }
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => UnoLobbyScreen(controller: widget.controller),
+      ),
+    );
   }
 
   Future<void> _join(String ip, int port) async {
@@ -106,6 +142,18 @@ class _UnoJoinRoomScreenState extends State<UnoJoinRoomScreen> {
                   decoration: const InputDecoration(
                     labelText: 'Seu nome de jogador',
                     prefixIcon: Icon(Icons.person_outline),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                ListenableBuilder(
+                  listenable: widget.controller,
+                  builder: (_, __) => OnlineJoinSection(
+                    gameId: 'uno',
+                    gameTitle: 'UNO',
+                    accentColor: const Color(0xFFE53935),
+                    initialRoomCode: widget.initialRoomCode,
+                    busy: widget.controller.isConnecting,
+                    onJoinRoomCode: _joinOnline,
                   ),
                 ),
                 const SizedBox(height: 18),

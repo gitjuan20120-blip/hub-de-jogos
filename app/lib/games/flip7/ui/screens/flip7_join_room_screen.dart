@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/network/lan_discovery_service.dart';
 import '../../../../core/theme/noir_theme.dart';
+import '../../../../core/widgets/online_room_widgets.dart';
 import '../../models/flip7_models.dart';
 import '../../network/flip7_host_server.dart';
 import '../../network/flip7_session_controller.dart';
@@ -11,8 +12,13 @@ import 'flip7_lobby_screen.dart';
 
 class Flip7JoinRoomScreen extends StatefulWidget {
   final Flip7SessionController controller;
+  final String? initialRoomCode;
 
-  const Flip7JoinRoomScreen({super.key, required this.controller});
+  const Flip7JoinRoomScreen({
+    super.key,
+    required this.controller,
+    this.initialRoomCode,
+  });
 
   @override
   State<Flip7JoinRoomScreen> createState() => _Flip7JoinRoomScreenState();
@@ -46,6 +52,36 @@ class _Flip7JoinRoomScreenState extends State<Flip7JoinRoomScreen> {
     _ipCtrl.dispose();
     _portCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _joinOnline(String roomCode) async {
+    final name = _nameCtrl.text.trim();
+    if (name.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Digite seu nome antes de entrar.')),
+      );
+      return;
+    }
+    final ok = await widget.controller.joinOnlineRoom(
+      roomCode: roomCode,
+      playerName: name,
+    );
+    if (!mounted) return;
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            widget.controller.errorMessage ?? 'Não foi possível entrar online.',
+          ),
+        ),
+      );
+      return;
+    }
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => Flip7LobbyScreen(controller: widget.controller),
+      ),
+    );
   }
 
   Future<void> _join(String ip, int port) async {
@@ -107,6 +143,18 @@ class _Flip7JoinRoomScreenState extends State<Flip7JoinRoomScreen> {
                   decoration: const InputDecoration(
                     labelText: 'Seu nome de jogador',
                     prefixIcon: Icon(Icons.person_outline),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                ListenableBuilder(
+                  listenable: widget.controller,
+                  builder: (_, __) => OnlineJoinSection(
+                    gameId: 'flip7',
+                    gameTitle: 'Flip 7',
+                    accentColor: const Color(0xFFF5B700),
+                    initialRoomCode: widget.initialRoomCode,
+                    busy: widget.controller.isConnecting,
+                    onJoinRoomCode: _joinOnline,
                   ),
                 ),
                 const SizedBox(height: 18),

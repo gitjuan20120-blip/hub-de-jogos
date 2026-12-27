@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/network/lan_discovery_service.dart';
 import '../../../../core/theme/noir_theme.dart';
+import '../../../../core/widgets/online_room_widgets.dart';
 import '../../models/the_mind_models.dart';
 import '../../network/the_mind_host_server.dart';
 import '../../network/the_mind_session_controller.dart';
@@ -12,8 +13,13 @@ import 'the_mind_lobby_screen.dart';
 
 class TheMindJoinRoomScreen extends StatefulWidget {
   final TheMindSessionController controller;
+  final String? initialRoomCode;
 
-  const TheMindJoinRoomScreen({super.key, required this.controller});
+  const TheMindJoinRoomScreen({
+    super.key,
+    required this.controller,
+    this.initialRoomCode,
+  });
 
   @override
   State<TheMindJoinRoomScreen> createState() => _TheMindJoinRoomScreenState();
@@ -47,6 +53,33 @@ class _TheMindJoinRoomScreenState extends State<TheMindJoinRoomScreen> {
     _ipCtrl.dispose();
     _portCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _joinOnline(String roomCode) async {
+    if (_joining) return;
+    setState(() => _joining = true);
+    final ok = await widget.controller.joinOnlineRoom(
+      roomCode: roomCode,
+      playerName:
+          _nameCtrl.text.trim().isEmpty ? 'Mente' : _nameCtrl.text.trim(),
+    );
+    if (!mounted) return;
+    setState(() => _joining = false);
+    if (ok) {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => TheMindLobbyScreen(controller: widget.controller),
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            widget.controller.errorMessage ?? 'Não foi possível entrar online.',
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _connect(String ip, int port) async {
@@ -104,6 +137,15 @@ class _TheMindJoinRoomScreenState extends State<TheMindJoinRoomScreen> {
                     labelText: 'Seu Nome',
                     prefixIcon: Icon(Icons.person_outline_rounded),
                   ),
+                ),
+                const SizedBox(height: 16),
+                OnlineJoinSection(
+                  gameId: 'the_mind',
+                  gameTitle: 'The Mind',
+                  accentColor: mindAccent,
+                  initialRoomCode: widget.initialRoomCode,
+                  busy: _joining,
+                  onJoinRoomCode: _joinOnline,
                 ),
                 const SizedBox(height: 18),
                 const Text(

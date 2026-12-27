@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/network/lan_discovery_service.dart';
 import '../../../../core/theme/noir_theme.dart';
+import '../../../../core/widgets/online_room_widgets.dart';
 import '../../models/fishing_models.dart';
 import '../../network/fishing_host_server.dart';
 import '../../network/fishing_session_controller.dart';
@@ -11,8 +12,13 @@ import 'fishing_lobby_screen.dart';
 
 class FishingJoinRoomScreen extends StatefulWidget {
   final FishingSessionController controller;
+  final String? initialRoomCode;
 
-  const FishingJoinRoomScreen({super.key, required this.controller});
+  const FishingJoinRoomScreen({
+    super.key,
+    required this.controller,
+    this.initialRoomCode,
+  });
 
   @override
   State<FishingJoinRoomScreen> createState() => _FishingJoinRoomScreenState();
@@ -46,6 +52,36 @@ class _FishingJoinRoomScreenState extends State<FishingJoinRoomScreen> {
     _ipCtrl.dispose();
     _portCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _joinOnline(String roomCode) async {
+    final name = _nameCtrl.text.trim();
+    if (name.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Digite seu nome antes de entrar.')),
+      );
+      return;
+    }
+    final ok = await widget.controller.joinOnlineRoom(
+      roomCode: roomCode,
+      playerName: name,
+    );
+    if (!mounted) return;
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            widget.controller.errorMessage ?? 'Não foi possível entrar online.',
+          ),
+        ),
+      );
+      return;
+    }
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => FishingLobbyScreen(controller: widget.controller),
+      ),
+    );
   }
 
   Future<void> _join(String ip, int port) async {
@@ -107,6 +143,18 @@ class _FishingJoinRoomScreenState extends State<FishingJoinRoomScreen> {
                   decoration: const InputDecoration(
                     labelText: 'Seu nome de pescador',
                     prefixIcon: Icon(Icons.person_outline),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                ListenableBuilder(
+                  listenable: widget.controller,
+                  builder: (_, __) => OnlineJoinSection(
+                    gameId: 'fishing',
+                    gameTitle: 'Fishing',
+                    accentColor: const Color(0xFF1995AD),
+                    initialRoomCode: widget.initialRoomCode,
+                    busy: widget.controller.isConnecting,
+                    onJoinRoomCode: _joinOnline,
                   ),
                 ),
                 const SizedBox(height: 18),

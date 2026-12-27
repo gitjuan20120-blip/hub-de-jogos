@@ -192,9 +192,13 @@ class SharedVoiceBar extends StatelessWidget {
                 Row(
                   children: [
                     Icon(
-                      session.activeConnectionType == NetworkConnectionType.wifi
-                          ? Icons.wifi
-                          : Icons.lan,
+                      session.activeConnectionType ==
+                              NetworkConnectionType.online
+                          ? Icons.public_rounded
+                          : (session.activeConnectionType ==
+                                  NetworkConnectionType.wifi
+                              ? Icons.wifi
+                              : Icons.lan),
                       size: 13,
                       color: NoirTheme.weaponCyan,
                     ),

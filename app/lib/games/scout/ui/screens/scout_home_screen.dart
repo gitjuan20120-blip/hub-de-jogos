@@ -9,7 +9,9 @@ import 'scout_join_room_screen.dart';
 import 'scout_rules_screen.dart';
 
 class ScoutHomeScreen extends StatefulWidget {
-  const ScoutHomeScreen({super.key});
+  final String? initialRoomCode;
+
+  const ScoutHomeScreen({super.key, this.initialRoomCode});
 
   @override
   State<ScoutHomeScreen> createState() => _ScoutHomeScreenState();
@@ -17,6 +19,25 @@ class ScoutHomeScreen extends StatefulWidget {
 
 class _ScoutHomeScreenState extends State<ScoutHomeScreen> {
   final ScoutSessionController _controller = ScoutSessionController();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialRoomCode != null &&
+        widget.initialRoomCode!.trim().isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => ScoutJoinRoomScreen(
+              controller: _controller,
+              initialRoomCode: widget.initialRoomCode,
+            ),
+          ),
+        );
+      });
+    }
+  }
 
   @override
   void dispose() {

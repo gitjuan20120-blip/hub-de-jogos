@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/theme/noir_theme.dart';
+import '../../../../core/widgets/online_room_widgets.dart';
 import '../../../../core/voice/voice_widgets.dart';
 import '../../engine/flip7_engine.dart';
 import '../../models/flip7_models.dart';
@@ -126,6 +127,13 @@ class _Flip7LobbyScreenState extends State<Flip7LobbyScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
+                                if (state.connectionType ==
+                                    NetworkConnectionType.online)
+                                  OnlineLobbyInviteCard(
+                                    gameId: 'flip7',
+                                    roomCode: state.roomCode,
+                                    accentColor: const Color(0xFFF5B700),
+                                  ),
                                 Card(
                                   child: Padding(
                                     padding: const EdgeInsets.all(14),

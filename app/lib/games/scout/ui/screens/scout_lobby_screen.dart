@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/theme/noir_theme.dart';
+import '../../../../core/widgets/online_room_widgets.dart';
 import '../../../../core/voice/voice_widgets.dart';
 import '../../engine/scout_engine.dart';
 import '../../models/scout_models.dart';
@@ -110,6 +111,13 @@ class _ScoutLobbyScreenState extends State<ScoutLobbyScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
+                                if (state.connectionType ==
+                                    NetworkConnectionType.online)
+                                  OnlineLobbyInviteCard(
+                                    gameId: 'scout',
+                                    roomCode: state.roomCode,
+                                    accentColor: scoutAccent,
+                                  ),
                                 // Cartão Wi-Fi / IP
                                 Container(
                                   padding: const EdgeInsets.all(14),
