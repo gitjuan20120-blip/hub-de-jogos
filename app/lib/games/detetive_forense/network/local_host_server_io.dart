@@ -92,7 +92,6 @@ class _IoLocalHostServer implements LocalHostServer {
         InternetAddress.anyIPv4,
         LanDiscoveryService.discoveryPort,
         reuseAddress: true,
-        reusePort: Platform.isIOS || Platform.isMacOS,
       );
       _udpSocket!.broadcastEnabled = true;
       _udpSocket!.listen((event) {
@@ -243,6 +242,14 @@ class _IoLocalHostServer implements LocalHostServer {
             _broadcastState();
             // Informa pares conectados para iniciar handshake de voz WebRTC P2P local
             _notifyVoicePeerJoined(pid);
+            return;
+          }
+
+          // Cliente confirma que inicializou áudio/microfone -> sincroniza pares de voz
+          if (type == 'voice_ready') {
+            if (boundPlayerId != null) {
+              _notifyVoicePeerJoined(boundPlayerId!);
+            }
             return;
           }
 

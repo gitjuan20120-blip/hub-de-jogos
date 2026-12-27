@@ -22,6 +22,7 @@ class _IoScoutHostServer implements ScoutHostServer {
   ScoutState? _state;
   final Map<String, WebSocket> _socketsByPlayerId = {};
   final Map<String, double> _voiceLevelsByPlayerId = {};
+  final Set<String> _voiceReadyPlayerIds = {};
 
   @override
   bool get isRunning => _httpServer != null;
@@ -91,7 +92,7 @@ class _IoScoutHostServer implements ScoutHostServer {
         InternetAddress.anyIPv4,
         LanDiscoveryService.discoveryPort,
         reuseAddress: true,
-        reusePort: Platform.isIOS || Platform.isMacOS,
+        reusePort: false,
       );
       _udpSocket!.broadcastEnabled = true;
       _udpSocket!.listen((event) {
@@ -245,6 +246,14 @@ class _IoScoutHostServer implements ScoutHostServer {
             return;
           }
 
+          if (type == 'voice_ready') {
+            if (boundPlayerId != null) {
+              _voiceReadyPlayerIds.add(boundPlayerId!);
+              _notifyVoicePeerJoined(boundPlayerId!);
+            }
+            return;
+          }
+
           if (type == 'rtc_offer' ||
               type == 'rtc_answer' ||
               type == 'rtc_ice') {
@@ -286,6 +295,7 @@ class _IoScoutHostServer implements ScoutHostServer {
   void _handleDisconnect(String? playerId) {
     if (playerId == null) return;
     _socketsByPlayerId.remove(playerId);
+    _voiceReadyPlayerIds.remove(playerId);
     _voiceLevelsByPlayerId.remove(playerId);
     _broadcastVoiceLevels();
     if (_state != null) {
@@ -499,6 +509,7 @@ class _IoScoutHostServer implements ScoutHostServer {
     _udpSocket = null;
     final sockets = _socketsByPlayerId.values.toList();
     _socketsByPlayerId.clear();
+    _voiceReadyPlayerIds.clear();
     _voiceLevelsByPlayerId.clear();
     for (final s in sockets) {
       try {

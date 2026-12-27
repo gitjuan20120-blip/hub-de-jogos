@@ -93,7 +93,6 @@ class _IoUnoHostServer implements UnoHostServer {
         InternetAddress.anyIPv4,
         LanDiscoveryService.discoveryPort,
         reuseAddress: true,
-        reusePort: Platform.isIOS || Platform.isMacOS,
       );
       _udpSocket!.broadcastEnabled = true;
       _udpSocket!.listen((event) {
@@ -240,6 +239,13 @@ class _IoUnoHostServer implements UnoHostServer {
             _socketsByPlayerId[pid] = socket;
             _broadcastState();
             _notifyVoicePeerJoined(pid);
+            return;
+          }
+
+          if (type == 'voice_ready') {
+            if (boundPlayerId != null) {
+              _notifyVoicePeerJoined(boundPlayerId!);
+            }
             return;
           }
 

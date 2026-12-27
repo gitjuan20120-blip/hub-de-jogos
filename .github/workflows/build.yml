@@ -5,10 +5,6 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
-concurrency:
-  group: "pages-and-release-${{ github.ref }}"
-  cancel-in-progress: false
-
 jobs:
   test_and_android_apk:
     name: Testes e APK Android
@@ -54,30 +50,15 @@ jobs:
       - name: Instalar dependências
         working-directory: app
         run: flutter pub get
-      - name: Compilar iOS (sem assinatura, com microfone SwiftPM ativo)
+      - name: Compilar iOS (sem assinatura)
         working-directory: app
-        env:
-          PERMISSION_MICROPHONE: "1"
-          PERMISSION_HANDLER_INFO_PLIST: "${{ github.workspace }}/app/ios/Runner/Info.plist"
         run: flutter build ios --release --no-codesign
-      - name: Empacotar Runner.app (.ipa corrigido para iPhone)
+      - name: Empacotar Runner.app (.ipa não assinado)
         working-directory: app/build/ios/iphoneos
         run: |
-          rm -rf Payload HubDeJogos-iOS-unsigned.ipa
           mkdir -p Payload
-          ditto Runner.app Payload/Runner.app
-          rm -rf Payload/Runner.app/Frameworks/Flutter.framework/Headers
-          rm -rf Payload/Runner.app/Frameworks/Flutter.framework/Modules
-          find Payload/Runner.app -name "_CodeSignature" -type d -exec rm -rf {} +
-          chmod -R a+rX Payload/Runner.app
-          chmod +x Payload/Runner.app/Runner
-          for fw in Payload/Runner.app/Frameworks/*.framework; do
-            name=$(basename "$fw" .framework)
-            if [ -f "$fw/$name" ]; then
-              chmod +x "$fw/$name"
-            fi
-          done
-          zip -ry -9 HubDeJogos-iOS-unsigned.ipa Payload
+          cp -r Runner.app Payload/
+          zip -r HubDeJogos-iOS-unsigned.ipa Payload
       - name: Publicar artefato iOS
         uses: actions/upload-artifact@v4
         with:
@@ -107,13 +88,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION=$(grep '^version:' app/pubspec.yaml | awk '{print $2}' | tr -d '\r')
-          TITLE="Hub de Jogos v${VERSION} — Android APK & iOS"
+          TITLE="Hub de Jogos v${VERSION} — Android APK & iOS IPA"
           cat <<EOF > release_notes.md
-          Download direto da versão mais recente do **Hub de Jogos** (Deception, Coup, UNO, Fishing, Flip 7 e Scout), compilada automaticamente pelo GitHub Actions no commit \`${GITHUB_SHA::7}\`.
+          Download direto da versão mais recente do **Hub de Jogos** (Deception, Coup, UNO, Fishing, Flip 7, Scout e The Mind), compilada automaticamente pelo GitHub Actions no commit \`${GITHUB_SHA::7}\`.
 
-          - **iPhone (Sem Computador — Recomendado):** abra https://gitjuan20120-blip.github.io/hub-de-jogos/instalar-ios.html no Safari e instale direto na Tela de Início (ou adicione a fonte no SideStore/AltStore com 1 toque).
-          - **Android:** \`HubDeJogos-Android.apk\` (instale direto no celular habilitando fontes desconhecidas).
-          - **iOS (.ipa nativo):** \`HubDeJogos-iOS-unsigned.ipa\` (instale via SideStore, AltStore, Feather, ESign, TrollStore ou Sideloadly).
+          - **Android:** \`HubDeJogos-Android.apk\` (instale direto no celular habilitando fontes desconhecidas)
+          - **iOS:** \`HubDeJogos-iOS-unsigned.ipa\` (instale via AltStore, Sideloadly ou TrollStore)
           EOF
           sed -i 's/^          //' release_notes.md
 
@@ -141,92 +121,3 @@ jobs:
               --notes-file release_notes.md \
               --latest
           fi
-
-  deploy_ios_pwa:
-    name: Publicar App iPhone Sem PC (PWA + Fonte SideStore/AltStore)
-    needs: [publish_release]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-      - name: Baixar artefato iOS IPA (para medir tamanho exato na fonte AltStore/SideStore)
-        uses: actions/download-artifact@v4
-        with:
-          name: HubDeJogos-iOS-IPA
-          path: ipa_meta
-      - name: Instalar dependências
-        working-directory: app
-        run: flutter pub get
-      - name: Compilar Web App Instalável (PWA para iPhone)
-        working-directory: app
-        run: flutter build web --release --base-href /hub-de-jogos/
-      - name: Gerar fonte oficial SideStore/AltStore (altstore-source.json)
-        run: |
-          FULL_VERSION=$(grep '^version:' app/pubspec.yaml | awk '{print $2}' | tr -d '\r')
-          APP_VERSION="${FULL_VERSION%%+*}"
-          BUILD_NUMBER="${FULL_VERSION##*+}"
-          IPA_SIZE=$(stat -c%s ipa_meta/HubDeJogos-iOS-unsigned.ipa)
-          RELEASE_DATE=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-          cat <<EOF > app/build/web/altstore-source.json
-          {
-            "name": "Hub de Jogos",
-            "identifier": "com.detetive.forense.source",
-            "subtitle": "Biblioteca Wi-Fi de Jogos de Tabuleiro (Deception, Coup, UNO, Fishing, Flip 7 e Scout)",
-            "description": "Fonte oficial do Hub de Jogos para instalação e atualização direta no iPhone sem computador via SideStore, AltStore ou Feather.",
-            "iconURL": "https://gitjuan20120-blip.github.io/hub-de-jogos/icons/Icon-512.png",
-            "website": "https://gitjuan20120-blip.github.io/hub-de-jogos/instalar-ios.html",
-            "tintColor": "#D4AF37",
-            "apps": [
-              {
-                "name": "Hub de Jogos",
-                "bundleIdentifier": "com.detetive.forense.detetiveForense",
-                "developerName": "Hub de Jogos",
-                "subtitle": "Deception, Coup, UNO, Fishing, Flip 7 e Scout via Wi-Fi + Voz",
-                "localizedDescription": "Biblioteca multiplayer via Wi-Fi com 6 jogos de tabuleiro completos (Deception, Coup, UNO, Fishing, Flip 7 e Scout), Bots opcionais e chat de voz WebRTC sem retorno.",
-                "iconURL": "https://gitjuan20120-blip.github.io/hub-de-jogos/icons/Icon-512.png",
-                "tintColor": "#D4AF37",
-                "category": "games",
-                "versions": [
-                  {
-                    "version": "${APP_VERSION}",
-                    "buildVersion": "${BUILD_NUMBER}",
-                    "date": "${RELEASE_DATE}",
-                    "localizedDescription": "Compatibilidade corrigida para iPhone 15 Pro Max (permissões, áudio WebRTC no alto-falante/Bluetooth, descoberta LAN iOS e empacotamento limpo do IPA).",
-                    "downloadURL": "https://github.com/gitjuan20120-blip/hub-de-jogos/releases/latest/download/HubDeJogos-iOS-unsigned.ipa",
-                    "size": ${IPA_SIZE},
-                    "minOSVersion": "15.0"
-                  }
-                ],
-                "appPermissions": {
-                  "entitlements": [],
-                  "privacy": {
-                    "NSMicrophoneUsageDescription": "Necessário para o chat de voz integrado durante as partidas nas salas Wi-Fi/LAN.",
-                    "NSLocalNetworkUsageDescription": "Necessário para descobrir salas e conectar jogadores na mesma rede Wi-Fi ou LAN."
-                  }
-                }
-              }
-            ],
-            "news": []
-          }
-          EOF
-          sed -i 's/^          //' app/build/web/altstore-source.json
-          touch app/build/web/.nojekyll
-      - name: Configurar GitHub Pages
-        uses: actions/configure-pages@v5
-      - name: Enviar artefato do GitHub Pages
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: app/build/web
-      - name: Publicar no GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4

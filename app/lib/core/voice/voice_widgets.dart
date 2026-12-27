@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import '../models/common_network_models.dart';
 import '../theme/noir_theme.dart';
@@ -227,6 +229,42 @@ class SharedVoiceBar extends StatelessWidget {
               ],
             ),
           ),
+          if (!kIsWeb)
+            Tooltip(
+              message: voice.speakerphoneOn
+                  ? 'Viva-voz ativo (toque para trocar)'
+                  : 'Fone/Auricular ativo (toque para viva-voz)',
+              child: IconButton(
+                visualDensity: VisualDensity.compact,
+                icon: Icon(
+                  voice.speakerphoneOn
+                      ? Icons.volume_up_rounded
+                      : Icons.hearing_rounded,
+                  size: 19,
+                  color: voice.speakerphoneOn
+                      ? NoirTheme.locationGreen
+                      : NoirTheme.textSecondary,
+                ),
+                onPressed: voice.toggleSpeakerphone,
+              ),
+            ),
+          // Renderers ocultos APENAS para áudio remoto (garante reprodução Web e nativo sem retorno local).
+          if (voice.remoteRenderers.isNotEmpty)
+            SizedBox(
+              width: 0,
+              height: 0,
+              child: Stack(
+                children: voice.remoteRenderers
+                    .map(
+                      (r) => SizedBox(
+                        width: 1,
+                        height: 1,
+                        child: RTCVideoView(r),
+                      ),
+                    )
+                    .toList(),
+              ),
+            ),
         ],
       ),
     );

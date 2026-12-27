@@ -11,6 +11,8 @@ import '../games/flip7/data/flip7_catalog.dart';
 import '../games/flip7/ui/screens/flip7_home_screen.dart';
 import '../games/scout/data/scout_catalog.dart';
 import '../games/scout/ui/screens/scout_home_screen.dart';
+import '../games/the_mind/data/the_mind_catalog.dart';
+import '../games/the_mind/ui/screens/the_mind_home_screen.dart';
 import '../games/uno/data/uno_catalog.dart';
 import '../games/uno/ui/screens/uno_home_screen.dart';
 
@@ -122,6 +124,16 @@ class GameRegistry {
       iconQuarterTurns: 0,
       accentColor: const Color(0xFFF97316),
       screenBuilder: (_) => const ScoutHomeScreen(),
+    ),
+    HubGameEntry(
+      id: 'the_mind',
+      title: 'The Mind',
+      subtitle: 'Cooperativo em tempo real (1 a 100), silêncio mental e Estrela Ninja',
+      playersLabel: '2 a 12 jogadores • Wi-Fi',
+      iconAssetPath: TheMindCatalog.hubIconPath,
+      iconQuarterTurns: 0,
+      accentColor: const Color(0xFFFF7A18),
+      screenBuilder: (_) => const TheMindHomeScreen(),
     ),
   ];
 }

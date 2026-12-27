@@ -7,16 +7,12 @@ Aplicativo multiplataforma em **Flutter** (Android e iOS) estruturado como uma *
 Os botões abaixo apontam sempre para a compilação mais recente publicada automaticamente pelo GitHub Actions:
 
 <p align="left">
-  <a href="https://gitjuan20120-blip.github.io/hub-de-jogos/instalar-ios.html">
-    <img src="https://img.shields.io/badge/Instalar%20no%20iPhone-Sem%20Computador-D4AF37?style=for-the-badge&logo=apple&logoColor=black" alt="Instalar no iPhone (Sem Computador)" />
-  </a>
-  &nbsp;
   <a href="https://github.com/gitjuan20120-blip/hub-de-jogos/releases/latest/download/HubDeJogos-Android.apk">
     <img src="https://img.shields.io/badge/Baixar%20para%20Android-APK%20Direto-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Baixar para Android (APK)" />
   </a>
   &nbsp;
   <a href="https://github.com/gitjuan20120-blip/hub-de-jogos/releases/latest/download/HubDeJogos-iOS-unsigned.ipa">
-    <img src="https://img.shields.io/badge/Baixar%20IPA%20Nativo-iOS%20Sideload-000000?style=for-the-badge&logo=apple&logoColor=white" alt="Baixar para iOS (IPA)" />
+    <img src="https://img.shields.io/badge/Baixar%20para%20iOS-IPA%20Direto-000000?style=for-the-badge&logo=apple&logoColor=white" alt="Baixar para iOS (IPA)" />
   </a>
   &nbsp;
   <a href="https://github.com/gitjuan20120-blip/hub-de-jogos/releases/latest">
@@ -25,9 +21,8 @@ Os botões abaixo apontam sempre para a compilação mais recente publicada auto
 </p>
 
 > **Como instalar:**
-> - **iPhone (Sem Computador — Recomendado):** abra [**Instalar no iPhone**](https://gitjuan20120-blip.github.io/hub-de-jogos/instalar-ios.html) no **Safari** → toque em **Abrir Hub de Jogos** → **Compartilhar (`↑`)** → **Adicionar à Tela de Início** (grátis, tela cheia e nunca expira). Na mesma página você também pode adicionar a **Fonte oficial no SideStore/AltStore com 1 toque** para instalar o `.ipa` nativo com host Wi-Fi e voz sem PC.
 > - **Android (`.apk`):** toque no botão **Baixar para Android**, abra o arquivo baixado e permita a instalação de fontes desconhecidas.
-> - **iOS (`.ipa` nativo manual):** baixe `HubDeJogos-iOS-unsigned.ipa` e instale via **SideStore**, **AltStore**, **Feather**, **ESign**, **TrollStore** ou **Sideloadly**.
+> - **iOS (`.ipa` não assinado):** toque no botão **Baixar para iOS** e instale utilizando **AltStore**, **Sideloadly** ou **TrollStore**.
 
 ## Estrutura Modular do Repositório
 
@@ -45,9 +40,11 @@ Os botões abaixo apontam sempre para a compilação mais recente publicada auto
 │   ├── flip7/
 │   │   ├── README_FLIP7.txt
 │   │   └── LIVRO_DE_REGRAS_PTBR.md
-│   └── scout/
-│       ├── README_SCOUT.txt
-│       └── LIVRO_DE_REGRAS_PTBR.md
+│   ├── scout/
+│   │   ├── README_SCOUT.txt
+│   │   └── LIVRO_DE_REGRAS_PTBR.md
+│   └── the_mind/
+│       └── README_THE_MIND.txt
 └── app/                               # Aplicativo Flutter (Hub + jogos modulares)
     ├── assets/
     │   ├── hub/                       # Ícone do APK e capas exibidas no Hub
@@ -56,7 +53,8 @@ Os botões abaixo apontam sempre para a compilação mais recente publicada auto
     │   ├── games/uno/                 # Assets originais do UNO (baralho completo e verso)
     │   ├── games/fishing/             # Assets originais do Fishing (100 cartas, Barco, Pescador, regras)
     │   ├── games/flip7/               # Assets originais do Flip 7 (94 cartas, verso e 11 páginas de regras)
-    │   └── games/scout/               # Assets originais do Scout (45 cartas duplas, fichas e 8 páginas de regras)
+    │   ├── games/scout/               # Assets originais do Scout (45 cartas duplas, fichas e 8 páginas de regras)
+    │   └── games/the_mind/            # Assets originais do The Mind (100 cartas, 12 níveis, Vida e Estrela Ninja)
     └── lib/
         ├── core/                      # Rede Wi-Fi/LAN, Voz WebRTC sem retorno, Overlay estilo Discord, Baralhos
         ├── hub/                       # Biblioteca visual extensível de jogos
@@ -66,7 +64,8 @@ Os botões abaixo apontam sempre para a compilação mais recente publicada auto
             ├── uno/                   # Código completo e isolado do UNO
             ├── fishing/               # Código completo e isolado do Fishing
             ├── flip7/                 # Código completo e isolado do Flip 7
-            └── scout/                 # Código completo e isolado do Scout
+            ├── scout/                 # Código completo e isolado do Scout
+            └── the_mind/              # Código completo e isolado do The Mind
 ```
 
 ## Jogos Disponíveis no Hub
@@ -102,6 +101,11 @@ Os botões abaixo apontam sempre para a compilação mais recente publicada auto
 - **Regra de Ouro da Mão Fixa:** proibição total de reordenar a mão durante a rodada; opção inicial de girar a mão inteira 180° antes de travar.
 - **Ações oficiais completas:** **Show** (validação estrita de adjacência, Sequência crescente/decrescente, Iguais e hierarquia de força), **Scout** (recrutar ponta esquerda/direita da mesa com rotação opcional 180°, escolha exata do espaço de inserção e animação de voo da carta), **Scout & Show** (1x por rodada) e **variante oficial para 2 jogadores** (22 cartas reservadas, 3 fichas de Scout, turno contínuo após Scout).
 - **Livro de Regras Traduzido (PT-BR):** tradução fiel das 8 páginas oficiais do manual com zoom + Bots opcionais no lobby.
+
+### 7. The Mind (`games/the_mind`)
+- 2 a 12 jogadores via **Wi-Fi** (**cooperativo em tempo real**, sem turnos e sem comunicação), baralho oficial de **100 cartas** (`1` a `100`), **12 cartas de nível**, cartas de **Vida** (coelho) e **Estrela Ninja** (*Shuriken*).
+- **Regras oficiais completas:** setup automático por jogadores (2J: 2 vidas / 12 níveis; 3J: 3 vidas / 10 níveis; 4–12J: 4 vidas / 8 níveis), fase de concentração (**Pronto / Concentrar**), jogada em tempo real sempre pela menor carta da mão, detecção imediata de erro (`-1 vida` + descarte visível das cartas menores), votação unânime da **Estrela Ninja** e recompensas automáticas por nível (máx. 5 vidas e 3 estrelas).
+- **Bots cooperativos com relógio mental** no lobby para jogar e testar sozinho + tela de Regras PT-BR e galeria das cartas de nível.
 
 ## Recursos Compartilhados pelo Hub
 - **Conexão Wi-Fi local** sem servidor externo e sem coleta de dados.

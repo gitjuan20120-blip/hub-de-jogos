@@ -19,19 +19,30 @@ enum VoiceStatus {
 
 /// Chat de voz integrado peer-to-peer operando 100% na rede Wi-Fi/LAN local.
 ///
-/// IMPORTANTE (Zero retorno da própria voz):
-/// - NUNCA cria loopback de reprodução local (no Android, qualquer track recebida
-///   em um RTCPeerConnection local é reproduzida automaticamente pelo mixer nativo).
-/// - Nunca aceita oferta/áudio vindo do próprio `selfId`.
-/// - Ativa cancelamento de eco por hardware (AEC), supressão de ruído e AGC.
-/// - Mede a altura real do microfone local a partir de `media-source` / `outbound-rtp`
-///   das conexões reais com os outros jogadores, e o volume dos demais por `inbound-rtp`.
+/// Correções estruturais (áudio confiável + zero retorno da própria voz):
+/// - Iniciador determinístico (`selfId.compareTo(peerId) < 0` cria oferta, o outro responde)
+///   + rollback educado em caso de glare -> elimina 100% das colisões de `rtc_offer`.
+/// - Handshake `voice_ready` + fila de sinais/peers antecipados -> elimina race condition
+///   durante pedido de permissão de microfone no Android/iOS.
+/// - Fila de candidatos ICE (`_pendingIce`) aplicada imediatamente após `setRemoteDescription`.
+/// - Configuração nativa de áudio de comunicação + viva-voz/Bluetooth (`Helper.setSpeakerphoneOn`)
+///   e renderers remotos montáveis (Web e nativo) sem NUNCA conectar o stream local (zero eco!).
 class VoiceChatService extends ChangeNotifier {
   static const double speakingThreshold = 0.06;
 
   MediaStream? _localStream;
   final Map<String, RTCPeerConnection> _peers = {};
+  final Map<String, Completer<RTCPeerConnection?>> _peerCreating = {};
   final Map<String, RTCVideoRenderer> _audioRenderers = {};
+  final Map<String, MediaStream> _remoteStreams = {};
+  final Map<String, bool> _remoteDescSet = {};
+  final Map<String, List<RTCIceCandidate>> _pendingIce = {};
+  final Set<String> _connectedPeerIds = {};
+  final Set<String> _knownPeerIds = {};
+  final Set<String> _offeredPeerIds = {};
+
+  final Set<String> _bufferedPeerJoins = {};
+  final List<Map<String, dynamic>> _bufferedSignals = [];
 
   Timer? _levelPollTimer;
   bool _pollingStats = false;
@@ -40,7 +51,9 @@ class VoiceChatService extends ChangeNotifier {
   LocalVoiceActivityCallback? _onLocalActivity;
   String? _selfId;
 
+  bool _isInitialized = false;
   bool _isMuted = false;
+  bool _speakerphoneOn = true;
   bool _isDisposed = false;
   VoiceStatus _status = VoiceStatus.idle;
   String? _statusMessage;
@@ -51,10 +64,16 @@ class VoiceChatService extends ChangeNotifier {
   bool _lastSentSpeaking = false;
 
   bool get isMuted => _isMuted;
+  bool get speakerphoneOn => _speakerphoneOn;
   VoiceStatus get status => _status;
   String? get statusMessage => _statusMessage;
-  int get connectedPeersCount => _peers.length;
+  int get connectedPeersCount =>
+      _connectedPeerIds.isNotEmpty ? _connectedPeerIds.length : _peers.length;
   bool get hasMicrophone => _localStream != null;
+
+  /// Renderers de áudio apenas de OUTROS jogadores (nunca inclui o microfone local).
+  List<RTCVideoRenderer> get remoteRenderers =>
+      List.unmodifiable(_audioRenderers.values);
 
   /// Nível normalizado de voz do microfone local (0.0 a 1.0).
   double get localAudioLevel => _isMuted ? 0.0 : _localAudioLevel;
@@ -72,98 +91,144 @@ class VoiceChatService extends ChangeNotifier {
     }
   }
 
+  /// Determina deterministicamente qual dos dois peers deve criar a oferta SDP (evita glare!).
+  static bool shouldInitiateOffer(String selfId, String peerId) =>
+      selfId.compareTo(peerId) < 0;
+
   Future<void> initialize({
     required String selfId,
     required VoiceSignalSender signalSender,
     LocalVoiceActivityCallback? onLocalActivity,
   }) async {
-    await disposeVoice();
+    await disposeVoice(notify: false, clearBuffers: false);
+    if (_isDisposed) return;
+
     _selfId = selfId;
     _signalSender = signalSender;
     _onLocalActivity = onLocalActivity;
+    _isInitialized = false;
     _status = VoiceStatus.initializing;
-    _statusMessage = 'Ativando microfone para chat de voz...';
+    _statusMessage = 'Ativando microfone e áudio da sala...';
     notifyListeners();
 
+    await _configureNativeAudioOutput();
+
+    bool micOk = false;
     try {
-      bool permissionBlocked = false;
+      bool canRequestMic = true;
       if (!kIsWeb) {
-        try {
-          final perm = await Permission.microphone.request();
-          if (!perm.isGranted) {
-            permissionBlocked = true;
-          }
-        } catch (_) {
-          // Em alguns builds iOS/SwiftPM o permission_handler pode falhar antes
-          // do getUserMedia; deixamos o WebRTC tentar solicitar o microfone nativo.
+        final perm = await Permission.microphone.request();
+        if (!perm.isGranted) {
+          canRequestMic = false;
+          _status = VoiceStatus.unavailable;
+          _statusMessage =
+              'Sem microfone (modo escuta ativo — você pode ouvir a sala).';
         }
       }
 
-      if (permissionBlocked && defaultTargetPlatform != TargetPlatform.iOS) {
-        _status = VoiceStatus.unavailable;
-        _statusMessage =
-            'Permissão de microfone negada (você ainda pode ouvir e jogar).';
-        notifyListeners();
-        return;
+      if (canRequestMic && !_isDisposed) {
+        // Captura APENAS o microfone com AEC/NS/AGC ativos e NUNCA conecta a um renderer local.
+        _localStream = await navigator.mediaDevices.getUserMedia({
+          'audio': {
+            'echoCancellation': true,
+            'googEchoCancellation': true,
+            'googEchoCancellation2': true,
+            'noiseSuppression': true,
+            'googNoiseSuppression': true,
+            'autoGainControl': true,
+            'googAutoGainControl': true,
+          },
+          'video': false,
+        });
+        micOk = true;
+        _applyMuteState();
+        _status = _isMuted ? VoiceStatus.muted : VoiceStatus.active;
+        _statusMessage = _isMuted ? 'Microfone mutado' : 'Voz ativa na sala';
       }
-
-      // No iOS (ex: iPhone 15 Pro Max), configura a sessão de áudio para sair no
-      // alto-falante ou fones Bluetooth (evita áudio preso no auricular baixo).
-      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
-        try {
-          await Helper.setAppleAudioConfiguration(
-            AppleAudioConfiguration(
-              appleAudioCategory: AppleAudioCategory.playAndRecord,
-              appleAudioCategoryOptions: {
-                AppleAudioCategoryOption.allowBluetooth,
-                AppleAudioCategoryOption.allowBluetoothA2DP,
-                AppleAudioCategoryOption.defaultToSpeaker,
-                AppleAudioCategoryOption.mixWithOthers,
-              },
-              appleAudioMode: AppleAudioMode.voiceChat,
-            ),
-          );
-        } catch (_) {}
-      }
-
-      // Captura APENAS o microfone com AEC/NS/AGC ativos e NUNCA conecta a um renderer local.
-      _localStream = await navigator.mediaDevices.getUserMedia({
-        'audio': {
-          'echoCancellation': true,
-          'googEchoCancellation': true,
-          'googEchoCancellation2': true,
-          'noiseSuppression': true,
-          'googNoiseSuppression': true,
-          'autoGainControl': true,
-          'googAutoGainControl': true,
-        },
-        'video': false,
-      });
-
-      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
-        try {
-          await Helper.setSpeakerphoneOnButPreferBluetooth();
-        } catch (_) {}
-      }
-
-      _applyMuteState();
-      _status = _isMuted ? VoiceStatus.muted : VoiceStatus.active;
-      _statusMessage = _isMuted ? 'Microfone mutado' : 'Voz ativa na sala';
-      notifyListeners();
-
-      _startStatsPolling();
     } catch (_) {
       _status = VoiceStatus.unavailable;
       _statusMessage =
-          'Microfone indisponível neste dispositivo (modo somente escuta).';
-      notifyListeners();
+          'Microfone indisponível (modo escuta ativo — você pode ouvir a sala).';
     }
+
+    if (_isDisposed) {
+      await disposeVoice(notify: false);
+      return;
+    }
+
+    // Reaplica saída de áudio (viva-voz / Bluetooth) após getUserMedia no Android/iOS
+    await _applySpeakerphoneRoute();
+
+    _isInitialized = true;
+    _startStatsPolling();
+    notifyListeners();
+
+    // Avisa o servidor que o subsistema de voz (microfone ou modo escuta) está pronto!
+    _signalSender?.call({'type': 'voice_ready', 'hasMic': micOk});
+
+    // Reprocessa quaisquer peers/sinais que chegaram durante o diálogo de permissão!
+    final queuedPeers = _bufferedPeerJoins.toList();
+    _bufferedPeerJoins.clear();
+    for (final pid in queuedPeers) {
+      await onPeerJoined(pid);
+    }
+
+    final queuedSignals = List<Map<String, dynamic>>.from(_bufferedSignals);
+    _bufferedSignals.clear();
+    for (final sig in queuedSignals) {
+      await handleSignal(sig);
+    }
+  }
+
+  Future<void> _configureNativeAudioOutput() async {
+    if (kIsWeb) return;
+    try {
+      if (WebRTC.platformIsAndroid) {
+        await Helper.setAndroidAudioConfiguration(
+          AndroidAudioConfiguration.communication,
+        );
+      } else if (WebRTC.platformIsIOS) {
+        await Helper.setAppleAudioConfiguration(
+          AppleAudioConfiguration(
+            appleAudioCategory: AppleAudioCategory.playAndRecord,
+            appleAudioCategoryOptions: {
+              AppleAudioCategoryOption.allowBluetooth,
+              AppleAudioCategoryOption.allowBluetoothA2DP,
+              AppleAudioCategoryOption.defaultToSpeaker,
+              AppleAudioCategoryOption.mixWithOthers,
+            },
+            appleAudioMode: AppleAudioMode.voiceChat,
+          ),
+        );
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _applySpeakerphoneRoute() async {
+    if (kIsWeb) return;
+    try {
+      if (_speakerphoneOn) {
+        await Helper.setSpeakerphoneOnButPreferBluetooth();
+      } else {
+        await Helper.setSpeakerphoneOn(false);
+      }
+    } catch (_) {
+      try {
+        await Helper.setSpeakerphoneOn(_speakerphoneOn);
+      } catch (_) {}
+    }
+  }
+
+  Future<void> toggleSpeakerphone() async {
+    _speakerphoneOn = !_speakerphoneOn;
+    await _applySpeakerphoneRoute();
+    notifyListeners();
   }
 
   void _startStatsPolling() {
     _levelPollTimer?.cancel();
     _levelPollTimer = Timer.periodic(
-      const Duration(milliseconds: 75),
+      const Duration(milliseconds: 90),
       (_) => _pollAudioLevels(),
     );
   }
@@ -320,7 +385,7 @@ class VoiceChatService extends ChangeNotifier {
     } else {
       _statusMessage = _isMuted
           ? 'Microfone mutado'
-          : 'Microfone indisponível neste dispositivo';
+          : 'Modo escuta ativo (sem microfone)';
     }
     notifyListeners();
   }
@@ -335,71 +400,194 @@ class VoiceChatService extends ChangeNotifier {
 
   Future<RTCPeerConnection?> _getOrCreatePeer(String peerId) async {
     // Blindagem absoluta: nunca criar peer consigo mesmo (evita qualquer retorno de voz).
-    if (_selfId == null || peerId.isEmpty || peerId == _selfId) return null;
+    if (_isDisposed || _selfId == null || peerId.isEmpty || peerId == _selfId) {
+      return null;
+    }
 
     final existing = _peers[peerId];
     if (existing != null) return existing;
 
-    final config = <String, dynamic>{
-      'iceServers': <Map<String, dynamic>>[],
-      'sdpSemantics': 'unified-plan',
-    };
+    final inflight = _peerCreating[peerId];
+    if (inflight != null) return inflight.future;
 
-    final pc = await createPeerConnection(config);
-    _peers[peerId] = pc;
+    final completer = Completer<RTCPeerConnection?>();
+    _peerCreating[peerId] = completer;
 
-    final local = _localStream;
-    if (local != null) {
-      for (final track in local.getAudioTracks()) {
-        await pc.addTrack(track, local);
+    try {
+      final config = <String, dynamic>{
+        'iceServers': <Map<String, dynamic>>[],
+        'sdpSemantics': 'unified-plan',
+        'iceCandidatePoolSize': 2,
+      };
+
+      final pc = await createPeerConnection(config);
+      if (_isDisposed) {
+        await pc.close();
+        completer.complete(null);
+        return null;
+      }
+
+      _peers[peerId] = pc;
+      _remoteDescSet[peerId] = false;
+
+      final local = _localStream;
+      if (local != null && local.getAudioTracks().isNotEmpty) {
+        for (final track in local.getAudioTracks()) {
+          await pc.addTrack(track, local);
+        }
+      } else {
+        // Modo somente escuta (ex.: sem microfone): ainda negocia recebimento de áudio!
+        try {
+          await pc.addTransceiver(
+            kind: RTCRtpMediaType.RTCRtpMediaTypeAudio,
+            init: RTCRtpTransceiverInit(
+              direction: TransceiverDirection.RecvOnly,
+            ),
+          );
+        } catch (_) {}
+      }
+
+      pc.onIceCandidate = (RTCIceCandidate candidate) {
+        if (candidate.candidate == null || candidate.candidate!.isEmpty) return;
+        _signalSender?.call({
+          'type': 'rtc_ice',
+          'to': peerId,
+          'candidate': {
+            'candidate': candidate.candidate,
+            'sdpMid': candidate.sdpMid,
+            'sdpMLineIndex': candidate.sdpMLineIndex,
+          },
+        });
+      };
+
+      pc.onTrack = (RTCTrackEvent event) async {
+        if (_isDisposed || peerId == _selfId) return;
+        if (event.track.kind != 'audio') return;
+
+        // Garante que a faixa de áudio recebida esteja habilitada no mixer.
+        event.track.enabled = true;
+
+        MediaStream remoteStream;
+        if (event.streams.isNotEmpty) {
+          remoteStream = event.streams.first;
+        } else {
+          remoteStream = _remoteStreams[peerId] ??
+              await createLocalMediaStream('remote_audio_$peerId');
+          await remoteStream.addTrack(event.track);
+        }
+
+        if (_localStream != null && remoteStream.id == _localStream!.id) return;
+        _remoteStreams[peerId] = remoteStream;
+
+        for (final t in remoteStream.getAudioTracks()) {
+          t.enabled = true;
+        }
+
+        final renderer = _audioRenderers[peerId] ?? RTCVideoRenderer();
+        if (!_audioRenderers.containsKey(peerId)) {
+          await renderer.initialize();
+          _audioRenderers[peerId] = renderer;
+        }
+        renderer.srcObject = remoteStream;
+        await _applySpeakerphoneRoute();
+        notifyListeners();
+      };
+
+      void handleConnectionChange(bool connected, bool failed) {
+        if (_isDisposed) return;
+        if (connected) {
+          _connectedPeerIds.add(peerId);
+          unawaited(_applySpeakerphoneRoute());
+        } else if (failed) {
+          _connectedPeerIds.remove(peerId);
+          unawaited(_resetAndRetryPeer(peerId));
+        }
+        notifyListeners();
+      }
+
+      pc.onIceConnectionState = (RTCIceConnectionState state) {
+        final isConn =
+            state == RTCIceConnectionState.RTCIceConnectionStateConnected ||
+                state == RTCIceConnectionState.RTCIceConnectionStateCompleted;
+        final isFail =
+            state == RTCIceConnectionState.RTCIceConnectionStateFailed ||
+                state == RTCIceConnectionState.RTCIceConnectionStateClosed;
+        handleConnectionChange(isConn, isFail);
+      };
+
+      pc.onConnectionState = (RTCPeerConnectionState state) {
+        final isConn =
+            state == RTCPeerConnectionState.RTCPeerConnectionStateConnected;
+        final isFail =
+            state == RTCPeerConnectionState.RTCPeerConnectionStateFailed ||
+                state == RTCPeerConnectionState.RTCPeerConnectionStateClosed;
+        handleConnectionChange(isConn, isFail);
+      };
+
+      completer.complete(pc);
+      notifyListeners();
+      return pc;
+    } catch (_) {
+      completer.complete(null);
+      return null;
+    } finally {
+      _peerCreating.remove(peerId);
+    }
+  }
+
+  Future<void> _resetAndRetryPeer(String peerId) async {
+    final shouldReconnect = _knownPeerIds.contains(peerId);
+    await removePeer(peerId, forgetKnown: false);
+    if (!shouldReconnect || _isDisposed || !_isInitialized || _selfId == null) {
+      return;
+    }
+    if (shouldInitiateOffer(_selfId!, peerId)) {
+      await Future<void>.delayed(const Duration(milliseconds: 900));
+      if (!_isDisposed && _knownPeerIds.contains(peerId)) {
+        await onPeerJoined(peerId);
       }
     }
+  }
 
-    pc.onIceCandidate = (RTCIceCandidate candidate) {
-      if (candidate.candidate == null) return;
-      _signalSender?.call({
-        'type': 'rtc_ice',
-        'to': peerId,
-        'candidate': {
-          'candidate': candidate.candidate,
-          'sdpMid': candidate.sdpMid,
-          'sdpMLineIndex': candidate.sdpMLineIndex,
-        },
-      });
-    };
-
-    pc.onTrack = (RTCTrackEvent event) async {
-      // Apenas reproduz áudio recebido de OUTROS jogadores.
-      if (peerId == _selfId || event.streams.isEmpty) return;
-      final remoteStream = event.streams.first;
-      if (_localStream != null && remoteStream.id == _localStream!.id) return;
-
-      final renderer = _audioRenderers[peerId] ?? RTCVideoRenderer();
-      if (!_audioRenderers.containsKey(peerId)) {
-        await renderer.initialize();
-        _audioRenderers[peerId] = renderer;
-      }
-      renderer.srcObject = remoteStream;
-      notifyListeners();
-    };
-
-    pc.onConnectionState = (RTCPeerConnectionState state) {
-      if (state == RTCPeerConnectionState.RTCPeerConnectionStateFailed ||
-          state == RTCPeerConnectionState.RTCPeerConnectionStateClosed) {
-        removePeer(peerId);
-      }
-      notifyListeners();
-    };
-
-    notifyListeners();
-    return pc;
+  Future<void> _flushPendingIce(String peerId, RTCPeerConnection pc) async {
+    final queued = _pendingIce.remove(peerId);
+    if (queued == null || queued.isEmpty) return;
+    for (final c in queued) {
+      try {
+        await pc.addCandidate(c);
+      } catch (_) {}
+    }
   }
 
   Future<void> onPeerJoined(String peerId) async {
-    if (_selfId == null || peerId.isEmpty || peerId == _selfId) return;
+    if (_isDisposed || peerId.isEmpty) return;
+    if (!_isInitialized || _selfId == null) {
+      _bufferedPeerJoins.add(peerId);
+      return;
+    }
+    if (peerId == _selfId) return;
+
+    _knownPeerIds.add(peerId);
+
+    // Regra anti-glare: apenas o peer de ID lexicograficamente menor envia a oferta!
+    if (!shouldInitiateOffer(_selfId!, peerId)) {
+      // Peer passivo apenas prepara a conexão (se ainda não existir) e aguarda o rtc_offer.
+      await _getOrCreatePeer(peerId);
+      return;
+    }
+
+    // Evita enviar ofertas duplicadas para o mesmo peer já em negociação/conectado.
+    if (_offeredPeerIds.contains(peerId) && _peers.containsKey(peerId)) {
+      return;
+    }
+    _offeredPeerIds.add(peerId);
+
     try {
       final pc = await _getOrCreatePeer(peerId);
-      if (pc == null) return;
+      if (pc == null) {
+        _offeredPeerIds.remove(peerId);
+        return;
+      }
       final offer = await pc.createOffer({
         'offerToReceiveAudio': true,
         'offerToReceiveVideo': false,
@@ -411,21 +599,49 @@ class VoiceChatService extends ChangeNotifier {
         'sdp': offer.sdp,
         'sdpType': offer.type,
       });
-    } catch (_) {}
+    } catch (_) {
+      _offeredPeerIds.remove(peerId);
+    }
   }
 
   Future<void> handleSignal(Map<String, dynamic> msg) async {
+    if (_isDisposed) return;
     final type = msg['type'] as String? ?? '';
     final fromId = msg['from'] as String? ?? '';
-    if (fromId.isEmpty || fromId == _selfId) return;
+    if (fromId.isEmpty) return;
+
+    if (!_isInitialized || _selfId == null) {
+      _bufferedSignals.add(Map<String, dynamic>.from(msg));
+      return;
+    }
+    if (fromId == _selfId) return;
+
+    _knownPeerIds.add(fromId);
 
     try {
       if (type == 'rtc_offer') {
         final pc = await _getOrCreatePeer(fromId);
         if (pc == null) return;
+
+        // Proteção extra (Polite Peer Rollback) caso haja oferta concorrente
+        if (pc.signalingState ==
+            RTCSignalingState.RTCSignalingStateHaveLocalOffer) {
+          if (shouldInitiateOffer(_selfId!, fromId)) {
+            // Somos o iniciador determinístico -> ignoramos a oferta concorrente
+            return;
+          }
+          try {
+            await pc.setLocalDescription(RTCSessionDescription('', 'rollback'));
+          } catch (_) {}
+        }
+
         await pc.setRemoteDescription(
-          RTCSessionDescription(msg['sdp'] as String?, msg['sdpType'] as String?),
+          RTCSessionDescription(
+              msg['sdp'] as String?, msg['sdpType'] as String?),
         );
+        _remoteDescSet[fromId] = true;
+        await _flushPendingIce(fromId, pc);
+
         final answer = await pc.createAnswer({
           'offerToReceiveAudio': true,
           'offerToReceiveVideo': false,
@@ -439,32 +655,54 @@ class VoiceChatService extends ChangeNotifier {
         });
       } else if (type == 'rtc_answer') {
         final pc = _peers[fromId];
-        if (pc != null) {
+        if (pc != null &&
+            pc.signalingState ==
+                RTCSignalingState.RTCSignalingStateHaveLocalOffer) {
           await pc.setRemoteDescription(
             RTCSessionDescription(
                 msg['sdp'] as String?, msg['sdpType'] as String?),
           );
+          _remoteDescSet[fromId] = true;
+          await _flushPendingIce(fromId, pc);
         }
       } else if (type == 'rtc_ice') {
-        final pc = _peers[fromId];
         final cand = msg['candidate'] as Map<String, dynamic>?;
-        if (pc != null && cand != null) {
-          await pc.addCandidate(RTCIceCandidate(
-            cand['candidate'] as String?,
-            cand['sdpMid'] as String?,
-            (cand['sdpMLineIndex'] as num?)?.toInt(),
-          ));
+        if (cand == null) return;
+        final ice = RTCIceCandidate(
+          cand['candidate'] as String?,
+          cand['sdpMid'] as String?,
+          (cand['sdpMLineIndex'] as num?)?.toInt(),
+        );
+        final pc = _peers[fromId];
+        if (pc != null && _remoteDescSet[fromId] == true) {
+          await pc.addCandidate(ice);
+        } else {
+          (_pendingIce[fromId] ??= []).add(ice);
         }
       }
     } catch (_) {}
   }
 
-  Future<void> removePeer(String peerId) async {
+  Future<void> removePeer(String peerId, {bool forgetKnown = true}) async {
+    if (forgetKnown) {
+      _knownPeerIds.remove(peerId);
+    }
+    _connectedPeerIds.remove(peerId);
+    _offeredPeerIds.remove(peerId);
+    _remoteDescSet.remove(peerId);
+    _pendingIce.remove(peerId);
     _peerAudioLevels.remove(peerId);
+
     final pc = _peers.remove(peerId);
     if (pc != null) {
       try {
         await pc.close();
+      } catch (_) {}
+    }
+    final stream = _remoteStreams.remove(peerId);
+    if (stream != null) {
+      try {
+        await stream.dispose();
       } catch (_) {}
     }
     final renderer = _audioRenderers.remove(peerId);
@@ -477,9 +715,19 @@ class VoiceChatService extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> disposeVoice({bool notify = true}) async {
+  Future<void> disposeVoice({bool notify = true, bool clearBuffers = true}) async {
+    _isInitialized = false;
     _levelPollTimer?.cancel();
     _levelPollTimer = null;
+    if (clearBuffers) {
+      _bufferedPeerJoins.clear();
+      _bufferedSignals.clear();
+    }
+    _knownPeerIds.clear();
+    _connectedPeerIds.clear();
+    _offeredPeerIds.clear();
+    _remoteDescSet.clear();
+    _pendingIce.clear();
 
     for (final peerId in _peers.keys.toList()) {
       await removePeer(peerId);
