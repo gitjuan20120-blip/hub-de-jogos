@@ -40,7 +40,7 @@ jobs:
 
   ios_build:
     name: Build iOS (macOS / Xcode)
-    runs-on: macos-latest
+    runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -68,6 +68,7 @@ jobs:
   publish_release:
     name: Publicar Release (Android & iOS)
     needs: [test_and_android_apk, ios_build]
+    if: always() && needs.test_and_android_apk.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -79,6 +80,7 @@ jobs:
           name: HubDeJogos-Android-APK
           path: release_assets
       - name: Baixar artefato iOS IPA
+        if: needs.ios_build.result == 'success'
         uses: actions/download-artifact@v4
         with:
           name: HubDeJogos-iOS-IPA
@@ -98,6 +100,10 @@ jobs:
           sed -i 's/^          //' release_notes.md
 
           ls -lh release_assets/
+          ASSETS=(release_assets/HubDeJogos-Android.apk)
+          if [ -f release_assets/HubDeJogos-iOS-unsigned.ipa ]; then
+            ASSETS+=(release_assets/HubDeJogos-iOS-unsigned.ipa)
+          fi
 
           if gh release view latest >/dev/null 2>&1; then
             git config user.name "github-actions[bot]"
@@ -106,18 +112,13 @@ jobs:
             git push origin refs/tags/latest --force
             gh release delete-asset latest HubDeJogos-Windows-x64.zip -y || true
             gh release delete-asset latest HubDeJogos-macOS.zip -y || true
-            gh release upload latest \
-              release_assets/HubDeJogos-Android.apk \
-              release_assets/HubDeJogos-iOS-unsigned.ipa \
-              --clobber
+            gh release upload latest "${ASSETS[@]}" --clobber
             gh release edit latest \
               --title "${TITLE}" \
               --notes-file release_notes.md \
               --latest
           else
-            gh release create latest \
-              release_assets/HubDeJogos-Android.apk \
-              release_assets/HubDeJogos-iOS-unsigned.ipa \
+            gh release create latest "${ASSETS[@]}" \
               --target "${GITHUB_SHA}" \
               --title "${TITLE}" \
               --notes-file release_notes.md \
