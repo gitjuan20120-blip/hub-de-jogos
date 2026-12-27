@@ -1,6 +1,6 @@
 # Hub de Jogos — Aplicativo Multiplayer Wi-Fi (Android & iOS)
 
-Aplicativo mobile nativo em **Flutter** para **Android** e **iOS**, estruturado como uma **Biblioteca / Hub extensível de 7 jogos de tabuleiro**, onde cada jogo possui sua própria pasta isolada de regras, modelos, motor, rede Wi-Fi e telas.
+Aplicativo mobile nativo em **Flutter** para **Android** e **iOS**, estruturado como uma **Biblioteca / Hub extensível de 8 jogos de tabuleiro**, onde cada jogo possui sua própria pasta isolada de regras, modelos, motor, rede Wi-Fi e telas.
 
 ## Download Direto (Última Versão)
 
@@ -35,17 +35,18 @@ Os botões abaixo apontam sempre para a compilação mais recente publicada auto
 │   ├── fishing/                       # Fishing
 │   ├── flip7/                         # Flip 7 + Livro de Regras PT-BR
 │   ├── scout/                         # Scout + Livro de Regras PT-BR
-│   └── the_mind/                      # The Mind
+│   ├── the_mind/                      # The Mind
+│   └── unstable_unicorns/             # Unstable Unicorns (2ª Edição)
 └── app/                               # Aplicativo Flutter (Android & iOS)
     ├── android/ & ios/                # Runners nativos Mobile com ícone oficial
-    ├── assets/                        # Assets otimizados dos 7 jogos e ícone do Hub
+    ├── assets/                        # Assets otimizados dos 8 jogos e ícone do Hub
     └── lib/
         ├── core/                      # Descoberta automática Wi-Fi, tema e chat de voz WebRTC
-        ├── hub/                       # Biblioteca visual extensível dos 7 jogos
-        └── games/                     # 7 módulos 100% isolados (models, data, engine, network, ui)
+        ├── hub/                       # Biblioteca visual extensível dos 8 jogos
+        └── games/                     # 8 módulos 100% isolados (models, data, engine, network, ui)
 ```
 
-## Jogos Disponíveis no Hub (7 Jogos)
+## Jogos Disponíveis no Hub (8 Jogos)
 
 ### 1. Deception (`games/detetive_forense`)
 - 4 a 12 jogadores (4–5 sem Cúmplice/Testemunha; 6–12 com Cúmplice e Testemunha).
@@ -69,6 +70,10 @@ Os botões abaixo apontam sempre para a compilação mais recente publicada auto
 
 ### 7. The Mind (`games/the_mind`)
 - 2 a 12 jogadores (**cooperativo em tempo real**), cartas `1–100`, 12 níveis, Vidas, Estrela Ninja (*Shuriken*) com votação unânime e Bots com relógio mental.
+
+### 8. Unstable Unicorns (`games/unstable_unicorns`)
+- 2 a 8 jogadores (meta de **7 Unicórnios** para 2–5 jogadores ou **6 Unicórnios** para 6–8 jogadores), com todos os **12 Unicórnios Bebês** no Berçário e todas as **107 cartas do Baralho Principal** (Unicórnios Básicos, Unicórnios Mágicos, Mágicas, Upgrades, Downgrades, Neigh e Super Neigh).
+- Fluxo fiel das **4 fases do turno** (Início do Turno com escolha de ordem, Fase de Compra clicando no Baralho empilhado com animação, Fase de Ação e Fim do Turno com limite de 7 cartas), **pilha LIFO de Neigh & Super Neigh**, **Regra Global do Unicórnio Bebê** (sempre retorna ao Berçário), **Bots** e Guia de Regras + Catálogo completo em PT-BR.
 
 ## Recursos Compartilhados pelo Hub
 - **Multiplayer 100% Wi-Fi:** descoberta automática de salas na rede Wi-Fi com portas isoladas por jogo e conexão direta por IP como alternativa.

@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   testWidgets(
-      'Hub de Jogos exibe Biblioteca com os 7 jogos (sem Rats & Relics) e abre todos',
+      'Hub de Jogos exibe Biblioteca com os 8 jogos (incluindo Unstable Unicorns) e abre todos',
       (WidgetTester tester) async {
     await tester.pumpWidget(const MesaHubApp());
     await tester.pump();
@@ -19,7 +19,26 @@ void main() {
     expect(find.textContaining('INTERNET'), findsNothing);
     expect(find.textContaining('LAN'), findsNothing);
 
-    await tester.scrollUntilVisible(find.text('The Mind'), 250);
+    await tester.scrollUntilVisible(find.text('Unstable Unicorns'), 250);
+    await tester.ensureVisible(find.text('Unstable Unicorns'));
+    await tester.pumpAndSettle();
+    expect(find.text('Unstable Unicorns'), findsOneWidget);
+
+    // Abre Unstable Unicorns e verifica menu Wi-Fi e Regras PT-BR
+    await tester.tap(find.text('Unstable Unicorns'));
+    await tester.pumpAndSettle();
+    expect(find.text('CRIAR SALA (WI-FI)'), findsOneWidget);
+    expect(find.text('ENTRAR EM SALA (WI-FI)'), findsOneWidget);
+    expect(find.text('REGRAS E TODAS AS CARTAS (PT-BR)'), findsOneWidget);
+    await tester.tap(find.text('REGRAS E TODAS AS CARTAS (PT-BR)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Regras • Unstable Unicorns (PT-BR)'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(find.text('The Mind'), -250);
     await tester.ensureVisible(find.text('The Mind'));
     await tester.pumpAndSettle();
     expect(find.text('The Mind'), findsOneWidget);

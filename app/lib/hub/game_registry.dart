@@ -15,6 +15,8 @@ import '../games/the_mind/data/the_mind_catalog.dart';
 import '../games/the_mind/ui/screens/the_mind_home_screen.dart';
 import '../games/uno/data/uno_catalog.dart';
 import '../games/uno/ui/screens/uno_home_screen.dart';
+import '../games/unstable_unicorns/data/uu_catalog.dart';
+import '../games/unstable_unicorns/ui/screens/uu_home_screen.dart';
 
 /// Definição modular de um jogo na Biblioteca do Hub.
 class HubGameEntry {
@@ -134,6 +136,17 @@ class GameRegistry {
       iconQuarterTurns: 0,
       accentColor: const Color(0xFFFF7A18),
       screenBuilder: (_) => const TheMindHomeScreen(),
+    ),
+    HubGameEntry(
+      id: 'unstable_unicorns',
+      title: 'Unstable Unicorns',
+      subtitle:
+          'Monte seu Estábulo de Unicórnios, use Mágicas, Upgrades, Downgrades e Neigh!',
+      playersLabel: '2 a 8 jogadores • Wi-Fi',
+      iconAssetPath: UuCatalog.hubIconPath,
+      iconQuarterTurns: 0,
+      accentColor: const Color(0xFFE040FB),
+      screenBuilder: (_) => const UuHomeScreen(),
     ),
   ];
 }
