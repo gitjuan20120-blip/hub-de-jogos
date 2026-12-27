@@ -1,6 +1,6 @@
 # Hub de Jogos — Aplicativo Multiplayer Wi-Fi (Android & iOS)
 
-Aplicativo mobile nativo em **Flutter** para **Android** e **iOS**, estruturado como uma **Biblioteca / Hub extensível de 8 jogos de tabuleiro**, onde cada jogo possui sua própria pasta isolada de regras, modelos, motor, rede Wi-Fi e telas.
+Aplicativo mobile nativo em **Flutter** para **Android** e **iOS**, estruturado como uma **Biblioteca / Hub extensível de 7 jogos de tabuleiro**, onde cada jogo possui sua própria pasta isolada de regras, modelos, motor, rede Wi-Fi e telas.
 
 ## Download Direto (Última Versão)
 
@@ -35,18 +35,17 @@ Os botões abaixo apontam sempre para a compilação mais recente publicada auto
 │   ├── fishing/                       # Fishing
 │   ├── flip7/                         # Flip 7 + Livro de Regras PT-BR
 │   ├── scout/                         # Scout + Livro de Regras PT-BR
-│   ├── the_mind/                      # The Mind
-│   └── rats_relics/                   # Rats & Relics
+│   └── the_mind/                      # The Mind
 └── app/                               # Aplicativo Flutter (Android & iOS)
     ├── android/ & ios/                # Runners nativos Mobile com ícone oficial
-    ├── assets/                        # Assets otimizados dos 8 jogos e ícone do Hub
+    ├── assets/                        # Assets otimizados dos 7 jogos e ícone do Hub
     └── lib/
         ├── core/                      # Descoberta automática Wi-Fi, tema e chat de voz WebRTC
-        ├── hub/                       # Biblioteca visual extensível dos 8 jogos
-        └── games/                     # 8 módulos 100% isolados (models, data, engine, network, ui)
+        ├── hub/                       # Biblioteca visual extensível dos 7 jogos
+        └── games/                     # 7 módulos 100% isolados (models, data, engine, network, ui)
 ```
 
-## Jogos Disponíveis no Hub (8 Jogos)
+## Jogos Disponíveis no Hub (7 Jogos)
 
 ### 1. Deception (`games/detetive_forense`)
 - 4 a 12 jogadores (4–5 sem Cúmplice/Testemunha; 6–12 com Cúmplice e Testemunha).
@@ -70,11 +69,6 @@ Os botões abaixo apontam sempre para a compilação mais recente publicada auto
 
 ### 7. The Mind (`games/the_mind`)
 - 2 a 12 jogadores (**cooperativo em tempo real**), cartas `1–100`, 12 níveis, Vidas, Estrela Ninja (*Shuriken*) com votação unânime e Bots com relógio mental.
-
-### 8. Rats & Relics (`games/rats_relics`)
-- 2 a 3 jogadores, 30 cartas de **Ratos** (9 tipos: Eremita, Caçadora, Ladino, Mercador, Armadilheiro, Sacerdote, Bobo da Corte, Bruxa e Rei) + 30 cartas de **Relíquias** (Berloques `T`, Armas `W`, Arcanos `A`).
-- **Modo 3 jogadores oficial:** substitui automaticamente Coroas e Machados por **Cetros** (vitória com 6 ratos) e **Adagas** (mata 1 rato), com eliminação pelo Espelho sem disparar Armadilheiro.
-- **Motor completo de regras e cadeias:** condições de jogo sem autossatisfação, sacrifícios e descartes simultâneos, prioridade do jogador ativo, escolha da ordem de efeitos, vitória instantânea por Coroa/Cetro/Foice/Lanterna, baralhos empilhados com animação de compra, descartes abertos, Bots táticos e guia completo traduzido para PT-BR.
 
 ## Recursos Compartilhados pelo Hub
 - **Multiplayer 100% Wi-Fi:** descoberta automática de salas na rede Wi-Fi com portas isoladas por jogo e conexão direta por IP como alternativa.

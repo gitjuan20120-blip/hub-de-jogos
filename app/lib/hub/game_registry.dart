@@ -9,8 +9,6 @@ import '../games/fishing/data/fishing_catalog.dart';
 import '../games/fishing/ui/screens/fishing_home_screen.dart';
 import '../games/flip7/data/flip7_catalog.dart';
 import '../games/flip7/ui/screens/flip7_home_screen.dart';
-import '../games/rats_relics/data/rats_relics_catalog.dart';
-import '../games/rats_relics/ui/screens/rats_relics_home_screen.dart';
 import '../games/scout/data/scout_catalog.dart';
 import '../games/scout/ui/screens/scout_home_screen.dart';
 import '../games/the_mind/data/the_mind_catalog.dart';
@@ -136,17 +134,6 @@ class GameRegistry {
       iconQuarterTurns: 0,
       accentColor: const Color(0xFFFF7A18),
       screenBuilder: (_) => const TheMindHomeScreen(),
-    ),
-    HubGameEntry(
-      id: 'rats_relics',
-      title: 'Rats & Relics',
-      subtitle:
-          'Combine Ratos e Relíquias em combos táticos (Coroa, Cetro, Foice e Lanterna)',
-      playersLabel: '2 a 3 jogadores • Wi-Fi',
-      iconAssetPath: RatsRelicsCatalog.hubIconPath,
-      iconQuarterTurns: 0,
-      accentColor: const Color(0xFFD6A85B),
-      screenBuilder: (_) => const RatsRelicsHomeScreen(),
     ),
   ];
 }

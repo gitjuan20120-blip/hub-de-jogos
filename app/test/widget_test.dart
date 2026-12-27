@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   testWidgets(
-      'Hub de Jogos exibe Biblioteca com os 8 jogos (incluindo Rats & Relics) e abre todos',
+      'Hub de Jogos exibe Biblioteca com os 7 jogos (sem Rats & Relics) e abre todos',
       (WidgetTester tester) async {
     await tester.pumpWidget(const MesaHubApp());
     await tester.pump();
@@ -14,33 +14,16 @@ void main() {
     expect(find.text('BIBLIOTECA DE JOGOS'), findsOneWidget);
     expect(find.text('Deception'), findsOneWidget);
     expect(find.text('Detetive Forense'), findsNothing);
+    expect(find.text('Rats & Relics'), findsNothing);
     expect(find.text('Coup'), findsOneWidget);
     expect(find.textContaining('INTERNET'), findsNothing);
     expect(find.textContaining('LAN'), findsNothing);
 
-    await tester.scrollUntilVisible(find.text('Rats & Relics'), 250);
-    await tester.ensureVisible(find.text('Rats & Relics'));
-    await tester.pumpAndSettle();
-    expect(find.text('Rats & Relics'), findsOneWidget);
-
-    // Abre Rats & Relics e verifica o botão de Regras em Português
-    await tester.tap(find.text('Rats & Relics'));
-    await tester.pumpAndSettle();
-    expect(find.text('CRIAR SALA (WI-FI)'), findsOneWidget);
-    expect(find.text('ENTRAR EM SALA (WI-FI)'), findsOneWidget);
-    expect(find.text('VER REGRAS E TODAS AS CARTAS (PT-BR)'), findsOneWidget);
-    await tester.tap(find.text('VER REGRAS E TODAS AS CARTAS (PT-BR)'));
-    await tester.pumpAndSettle();
-    expect(find.text('Regras • Rats & Relics (PT-BR)'), findsOneWidget);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-
-    await tester.scrollUntilVisible(find.text('The Mind'), -250);
+    await tester.scrollUntilVisible(find.text('The Mind'), 250);
     await tester.ensureVisible(find.text('The Mind'));
     await tester.pumpAndSettle();
     expect(find.text('The Mind'), findsOneWidget);
+    expect(find.text('Rats & Relics'), findsNothing);
 
     // Abre The Mind e verifica o botão de Regras em Português
     await tester.tap(find.text('The Mind'));
