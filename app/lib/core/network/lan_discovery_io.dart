@@ -51,10 +51,10 @@ class _IoLanDiscoveryService implements LanDiscoveryService {
         InternetAddress.anyIPv4,
         LanDiscoveryService.discoveryPort,
         reuseAddress: true,
-        reusePort: Platform.isIOS || Platform.isMacOS,
+        reusePort: false,
       );
       _listenSocket!.broadcastEnabled = true;
-      _listenSocket!.listen(_onSocketEvent);
+      _listenSocket!.listen(_onSocketEvent, onError: (_) {});
     } catch (_) {
       try {
         _listenSocket = await RawDatagramSocket.bind(
@@ -63,7 +63,7 @@ class _IoLanDiscoveryService implements LanDiscoveryService {
           reuseAddress: true,
         );
         _listenSocket!.broadcastEnabled = true;
-        _listenSocket!.listen(_onSocketEvent);
+        _listenSocket!.listen(_onSocketEvent, onError: (_) {});
       } catch (_) {}
     }
 
@@ -74,7 +74,7 @@ class _IoLanDiscoveryService implements LanDiscoveryService {
         reuseAddress: true,
       );
       _probeSocket!.broadcastEnabled = true;
-      _probeSocket!.listen(_onSocketEvent);
+      _probeSocket!.listen(_onSocketEvent, onError: (_) {});
     } catch (_) {}
 
     await triggerProbe();
@@ -169,9 +169,13 @@ class _IoLanDiscoveryService implements LanDiscoveryService {
     _probeTimer = null;
     _pruneTimer?.cancel();
     _pruneTimer = null;
-    _listenSocket?.close();
+    try {
+      _listenSocket?.close();
+    } catch (_) {}
     _listenSocket = null;
-    _probeSocket?.close();
+    try {
+      _probeSocket?.close();
+    } catch (_) {}
     _probeSocket = null;
     _rooms.clear();
   }

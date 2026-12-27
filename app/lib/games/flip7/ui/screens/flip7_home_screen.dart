@@ -8,9 +8,7 @@ import 'flip7_join_room_screen.dart';
 import 'flip7_rules_screen.dart';
 
 class Flip7HomeScreen extends StatefulWidget {
-  final String? initialRoomCode;
-
-  const Flip7HomeScreen({super.key, this.initialRoomCode});
+  const Flip7HomeScreen({super.key});
 
   @override
   State<Flip7HomeScreen> createState() => _Flip7HomeScreenState();
@@ -18,25 +16,6 @@ class Flip7HomeScreen extends StatefulWidget {
 
 class _Flip7HomeScreenState extends State<Flip7HomeScreen> {
   final Flip7SessionController _controller = Flip7SessionController();
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.initialRoomCode != null &&
-        widget.initialRoomCode!.trim().isNotEmpty) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => Flip7JoinRoomScreen(
-              controller: _controller,
-              initialRoomCode: widget.initialRoomCode,
-            ),
-          ),
-        );
-      });
-    }
-  }
 
   @override
   void dispose() {

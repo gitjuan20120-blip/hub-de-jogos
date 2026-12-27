@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/network/online_server_config.dart';
 import '../../../../core/theme/noir_theme.dart';
-import '../../../../core/widgets/online_room_widgets.dart';
 import '../../network/rats_relics_session_controller.dart';
 import '../widgets/rats_relics_card_widget.dart';
 import 'rats_relics_lobby_screen.dart';
@@ -22,20 +20,7 @@ class _RatsRelicsCreateRoomScreenState
   final _nameCtrl = TextEditingController(text: 'Líder do Clã');
   final _roomCtrl = TextEditingController(text: 'Ruínas da Ordem');
   int _playerCount = 2;
-  bool _useOnline = OnlineServerConfig.instance.useOnlineMode;
   bool _creating = false;
-
-  @override
-  void initState() {
-    super.initState();
-    OnlineServerConfig.instance.initialize().then((_) {
-      if (mounted) {
-        setState(() {
-          _useOnline = OnlineServerConfig.instance.useOnlineMode;
-        });
-      }
-    });
-  }
 
   @override
   void dispose() {
@@ -54,7 +39,6 @@ class _RatsRelicsCreateRoomScreenState
           ? 'Ruínas da Ordem'
           : _roomCtrl.text.trim(),
       targetPlayerCount: _playerCount,
-      useOnline: _useOnline,
     );
     if (!mounted) return;
     setState(() => _creating = false);
@@ -87,12 +71,6 @@ class _RatsRelicsCreateRoomScreenState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                NetworkModeSelectorCard(
-                  useOnline: _useOnline,
-                  accentColor: rrGold,
-                  onChanged: (v) => setState(() => _useOnline = v),
-                ),
-                const SizedBox(height: 14),
                 TextField(
                   controller: _nameCtrl,
                   decoration: const InputDecoration(
@@ -186,15 +164,9 @@ class _RatsRelicsCreateRoomScreenState
                           child: CircularProgressIndicator(
                               strokeWidth: 2, color: Colors.black),
                         )
-                      : Icon(_useOnline
-                          ? Icons.public_rounded
-                          : Icons.wifi_tethering_rounded),
+                      : const Icon(Icons.wifi_tethering_rounded),
                   label: Text(
-                    _creating
-                        ? 'CRIANDO SALA...'
-                        : (_useOnline
-                            ? 'ABRIR SALA ONLINE'
-                            : 'ABRIR SALA WI-FI / BOTS'),
+                    _creating ? 'CRIANDO SALA...' : 'ABRIR SALA WI-FI',
                     style: const TextStyle(fontWeight: FontWeight.w900),
                   ),
                 ),

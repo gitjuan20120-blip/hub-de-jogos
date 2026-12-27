@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/voice/voice_widgets.dart';
-import '../../../../core/widgets/online_room_widgets.dart';
 import '../../engine/rats_relics_engine.dart';
 import '../../models/rats_relics_models.dart';
 import '../../network/rats_relics_session_controller.dart';
@@ -73,9 +72,6 @@ class _RatsRelicsLobbyScreenState extends State<RatsRelicsLobbyScreen> {
         final canStart = isHost &&
             state.players.length >= RatsRelicsEngine.minPlayers &&
             state.players.length <= RatsRelicsEngine.maxPlayers;
-        final isOnline =
-            state.connectionType == NetworkConnectionType.online ||
-                widget.controller.isOnlineSession;
 
         return PopScope(
           canPop: false,
@@ -115,73 +111,65 @@ class _RatsRelicsLobbyScreenState extends State<RatsRelicsLobbyScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                if (isOnline)
-                                  OnlineLobbyInviteCard(
-                                    gameId: 'rats_relics',
-                                    roomCode: state.roomCode,
-                                    accentColor: rrGold,
-                                  )
-                                else
-                                  Container(
-                                    margin: const EdgeInsets.only(bottom: 14),
-                                    padding: const EdgeInsets.all(14),
-                                    decoration: BoxDecoration(
-                                      color: NoirTheme.surface,
-                                      borderRadius: BorderRadius.circular(14),
-                                      border: Border.all(
-                                        color: rrGold.withValues(alpha: 0.5),
-                                      ),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        const Icon(Icons.castle_rounded,
-                                            color: rrGold, size: 28),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                'Código ${state.roomCode} • ${state.hostIp}:${state.hostPort}',
-                                                style: const TextStyle(
-                                                  fontWeight: FontWeight.w900,
-                                                  fontSize: 13.5,
-                                                ),
-                                              ),
-                                              const SizedBox(height: 2),
-                                              Text(
-                                                '${state.players.length}/${state.targetPlayerCount} clãs • ${state.targetPlayerCount == 3 ? "Modo 3P (Cetro & Adaga)" : "Modo 2P (Coroa & Machado)"}',
-                                                style: const TextStyle(
-                                                  fontSize: 12,
-                                                  color:
-                                                      NoirTheme.textSecondary,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        IconButton(
-                                          tooltip: 'Copiar IP',
-                                          icon: const Icon(Icons.copy_rounded,
-                                              size: 18),
-                                          onPressed: () {
-                                            Clipboard.setData(ClipboardData(
-                                              text:
-                                                  '${state.hostIp}:${state.hostPort}',
-                                            ));
-                                            ScaffoldMessenger.of(context)
-                                                .showSnackBar(
-                                              const SnackBar(
-                                                content: Text(
-                                                    'Endereço da sala copiado!'),
-                                              ),
-                                            );
-                                          },
-                                        ),
-                                      ],
+                                Container(
+                                  margin: const EdgeInsets.only(bottom: 14),
+                                  padding: const EdgeInsets.all(14),
+                                  decoration: BoxDecoration(
+                                    color: NoirTheme.surface,
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: rrGold.withValues(alpha: 0.5),
                                     ),
                                   ),
+                                  child: Row(
+                                    children: [
+                                      const Icon(Icons.wifi_rounded,
+                                          color: rrGold, size: 28),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              'Código ${state.roomCode} • ${state.hostIp}:${state.hostPort}',
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.w900,
+                                                fontSize: 13.5,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              '${state.players.length}/${state.targetPlayerCount} clãs • ${state.targetPlayerCount == 3 ? "Modo 3P (Cetro & Adaga)" : "Modo 2P (Coroa & Machado)"}',
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                color: NoirTheme.textSecondary,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      IconButton(
+                                        tooltip: 'Copiar IP',
+                                        icon: const Icon(Icons.copy_rounded,
+                                            size: 18),
+                                        onPressed: () {
+                                          Clipboard.setData(ClipboardData(
+                                            text:
+                                                '${state.hostIp}:${state.hostPort}',
+                                          ));
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(
+                                            const SnackBar(
+                                              content: Text(
+                                                  'IP da sala copiado!'),
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                    ],
+                                  ),
+                                ),
                                 if (isHost) ...[
                                   Row(
                                     children: [
@@ -229,9 +217,8 @@ class _RatsRelicsLobbyScreenState extends State<RatsRelicsLobbyScreen> {
                                     margin: const EdgeInsets.only(bottom: 8),
                                     child: ListTile(
                                       leading: CircleAvatar(
-                                        backgroundColor: p.isHost
-                                            ? rrGold
-                                            : rrEmerald,
+                                        backgroundColor:
+                                            p.isHost ? rrGold : rrEmerald,
                                         child: Icon(
                                           p.isBot
                                               ? Icons.smart_toy_rounded
@@ -250,9 +237,7 @@ class _RatsRelicsLobbyScreenState extends State<RatsRelicsLobbyScreen> {
                                             ? 'Anfitrião'
                                             : (p.isBot
                                                 ? 'Bot tático Rats & Relics'
-                                                : (isOnline
-                                                    ? 'Conectado Online'
-                                                    : 'Conectado no Wi-Fi')),
+                                                : 'Conectado no Wi-Fi'),
                                       ),
                                       trailing: isHost && !p.isHost
                                           ? IconButton(

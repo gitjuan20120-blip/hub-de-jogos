@@ -9,9 +9,7 @@ import 'rats_relics_join_room_screen.dart';
 import 'rats_relics_rules_screen.dart';
 
 class RatsRelicsHomeScreen extends StatefulWidget {
-  final String? initialRoomCode;
-
-  const RatsRelicsHomeScreen({super.key, this.initialRoomCode});
+  const RatsRelicsHomeScreen({super.key});
 
   @override
   State<RatsRelicsHomeScreen> createState() => _RatsRelicsHomeScreenState();
@@ -19,25 +17,6 @@ class RatsRelicsHomeScreen extends StatefulWidget {
 
 class _RatsRelicsHomeScreenState extends State<RatsRelicsHomeScreen> {
   final RatsRelicsSessionController _controller = RatsRelicsSessionController();
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.initialRoomCode != null &&
-        widget.initialRoomCode!.trim().isNotEmpty) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => RatsRelicsJoinRoomScreen(
-              controller: _controller,
-              initialRoomCode: widget.initialRoomCode,
-            ),
-          ),
-        );
-      });
-    }
-  }
 
   @override
   void dispose() {
@@ -117,7 +96,7 @@ class _RatsRelicsHomeScreenState extends State<RatsRelicsHomeScreen> {
                   ),
                   const SizedBox(height: 6),
                   const Text(
-                    'Combine Ratos e Relíquias em cadeias táticas para vencer pela Coroa, Cetro, Foice ou Lanterna!\n2 a 3 jogadores • Online pela Internet ou Wi-Fi.',
+                    'Combine Ratos e Relíquias em cadeias táticas para vencer pela Coroa, Cetro, Foice ou Lanterna!\n2 a 3 jogadores • Multiplayer Wi-Fi.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 13,
@@ -138,9 +117,9 @@ class _RatsRelicsHomeScreenState extends State<RatsRelicsHomeScreen> {
                             controller: _controller),
                       ),
                     ),
-                    icon: const Icon(Icons.add_circle_outline_rounded),
+                    icon: const Icon(Icons.wifi_tethering_rounded),
                     label: const Text(
-                      'CRIAR SALA',
+                      'CRIAR SALA (WI-FI)',
                       style: TextStyle(fontWeight: FontWeight.w900),
                     ),
                   ),
@@ -157,9 +136,9 @@ class _RatsRelicsHomeScreenState extends State<RatsRelicsHomeScreen> {
                             RatsRelicsJoinRoomScreen(controller: _controller),
                       ),
                     ),
-                    icon: const Icon(Icons.login_rounded),
+                    icon: const Icon(Icons.wifi_find_rounded),
                     label: const Text(
-                      'ENTRAR EM UMA SALA',
+                      'ENTRAR EM SALA (WI-FI)',
                       style: TextStyle(fontWeight: FontWeight.w900),
                     ),
                   ),

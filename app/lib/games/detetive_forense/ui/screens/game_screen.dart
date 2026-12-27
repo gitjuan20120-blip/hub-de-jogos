@@ -63,7 +63,7 @@ class _GameScreenState extends State<GameScreen> {
         backgroundColor: NoirTheme.surface,
         title: const Text('Sair da partida?'),
         content: const Text(
-            'Você será desconectado da sala Wi-Fi/LAN e do chat de voz.'),
+            'Você será desconectado da sala Wi-Fi e do chat de voz.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),

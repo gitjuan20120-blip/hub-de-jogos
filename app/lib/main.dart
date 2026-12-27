@@ -1,6 +1,5 @@
 import 'dart:ui';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -20,19 +19,13 @@ class _HubScrollBehavior extends MaterialScrollBehavior {
       };
 }
 
-bool get _isMobilePlatform =>
-    !kIsWeb &&
-    (defaultTargetPlatform == TargetPlatform.android ||
-        defaultTargetPlatform == TargetPlatform.iOS);
-
-Future<void> _enterImmersiveModeIfMobile() async {
-  if (!_isMobilePlatform) return;
+Future<void> _enterImmersiveMode() async {
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
 }
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  _enterImmersiveModeIfMobile();
+  _enterImmersiveMode();
   runApp(const MesaHubApp());
 }
 
@@ -48,13 +41,13 @@ class _MesaHubAppState extends State<MesaHubApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _enterImmersiveModeIfMobile();
+    _enterImmersiveMode();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _enterImmersiveModeIfMobile();
+      _enterImmersiveMode();
     }
   }
 

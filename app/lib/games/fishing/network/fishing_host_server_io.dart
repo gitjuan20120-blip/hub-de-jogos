@@ -69,7 +69,7 @@ class _IoFishingHostServer implements FishingHostServer {
       hostName: hostName,
     );
 
-    server.listen(_handleHttpRequest);
+    server.listen(_handleHttpRequest, onError: (_) {});
     await _startUdpBeacon();
 
     _botTimer = Timer.periodic(
@@ -103,7 +103,7 @@ class _IoFishingHostServer implements FishingHostServer {
             _sendBeaconTo(dg.address, dg.port);
           }
         } catch (_) {}
-      });
+      }, onError: (_) {});
     } catch (_) {
       try {
         _udpSocket = await RawDatagramSocket.bind(
@@ -166,27 +166,33 @@ class _IoFishingHostServer implements FishingHostServer {
   }
 
   Future<void> _handleHttpRequest(HttpRequest request) async {
-    request.response.headers
-      ..set('Access-Control-Allow-Origin', '*')
-      ..set('Access-Control-Allow-Methods', 'GET, OPTIONS');
+    try {
+      request.response.headers
+        ..set('Access-Control-Allow-Origin', '*')
+        ..set('Access-Control-Allow-Methods', 'GET, OPTIONS');
 
-    if (request.uri.path == '/info') {
-      request.response.headers.contentType = ContentType.json;
-      request.response.write(jsonEncode(_beaconMap()));
+      if (request.uri.path == '/info') {
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode(_beaconMap()));
+        await request.response.close();
+        return;
+      }
+
+      if (request.uri.path == '/ws' &&
+          WebSocketTransformer.isUpgradeRequest(request)) {
+        final socket = await WebSocketTransformer.upgrade(request);
+        _attachClientSocket(socket);
+        return;
+      }
+
+      request.response.statusCode = HttpStatus.ok;
+      request.response.write('Fishing Wi-Fi Host');
       await request.response.close();
-      return;
+    } catch (_) {
+      try {
+        await request.response.close();
+      } catch (_) {}
     }
-
-    if (request.uri.path == '/ws' &&
-        WebSocketTransformer.isUpgradeRequest(request)) {
-      final socket = await WebSocketTransformer.upgrade(request);
-      _attachClientSocket(socket);
-      return;
-    }
-
-    request.response.statusCode = HttpStatus.ok;
-    request.response.write('Fishing Wi-Fi Host');
-    await request.response.close();
   }
 
   void _attachClientSocket(WebSocket socket) {
@@ -479,7 +485,9 @@ class _IoFishingHostServer implements FishingHostServer {
     _botTimer = null;
     _beaconTimer?.cancel();
     _beaconTimer = null;
-    _udpSocket?.close();
+    try {
+      _udpSocket?.close();
+    } catch (_) {}
     _udpSocket = null;
     _voiceLevelsByPlayerId.clear();
     final sockets = _socketsByPlayerId.values.toList();
@@ -489,7 +497,9 @@ class _IoFishingHostServer implements FishingHostServer {
         await sock.close();
       } catch (_) {}
     }
-    await _httpServer?.close(force: true);
+    try {
+      await _httpServer?.close(force: true);
+    } catch (_) {}
     _httpServer = null;
     _state = null;
   }

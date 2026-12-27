@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/network/lan_discovery_service.dart';
 import '../../../../core/theme/noir_theme.dart';
-import '../../../../core/widgets/online_room_widgets.dart';
 import '../../models/game_models.dart';
 import '../../network/game_session_controller.dart';
 import '../../network/local_host_server.dart';
@@ -12,13 +11,8 @@ import 'lobby_screen.dart';
 
 class JoinRoomScreen extends StatefulWidget {
   final GameSessionController controller;
-  final String? initialRoomCode;
 
-  const JoinRoomScreen({
-    super.key,
-    required this.controller,
-    this.initialRoomCode,
-  });
+  const JoinRoomScreen({super.key, required this.controller});
 
   @override
   State<JoinRoomScreen> createState() => _JoinRoomScreenState();
@@ -52,37 +46,6 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
     _ipCtrl.dispose();
     _portCtrl.dispose();
     super.dispose();
-  }
-
-  Future<void> _joinOnline(String roomCode) async {
-    final name = _nameCtrl.text.trim();
-    if (name.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Digite seu nome antes de entrar.')),
-      );
-      return;
-    }
-
-    final ok = await widget.controller.joinOnlineRoom(
-      roomCode: roomCode,
-      playerName: name,
-    );
-    if (!mounted) return;
-    if (!ok) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            widget.controller.errorMessage ?? 'Não foi possível entrar online.',
-          ),
-        ),
-      );
-      return;
-    }
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(
-        builder: (_) => LobbyScreen(controller: widget.controller),
-      ),
-    );
   }
 
   Future<void> _join(String ip, int port) async {
@@ -123,12 +86,12 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Entrar em Sala (Wi-Fi / LAN)'),
+        title: const Text('Entrar em Sala • Deception (Wi-Fi)'),
         actions: [
           IconButton(
             onPressed: _discovery.triggerProbe,
             icon: const Icon(Icons.radar_rounded),
-            tooltip: 'Procurar salas na rede',
+            tooltip: 'Procurar salas no Wi-Fi',
           ),
         ],
       ),
@@ -147,26 +110,12 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
                     prefixIcon: Icon(Icons.person_outline),
                   ),
                 ),
-                const SizedBox(height: 16),
-                ListenableBuilder(
-                  listenable: widget.controller,
-                  builder: (_, __) => OnlineJoinSection(
-                    gameId: 'detetive_forense',
-                    gameTitle: 'Deception',
-                    accentColor: NoirTheme.crimsonGlow,
-                    initialRoomCode: widget.initialRoomCode,
-                    busy: widget.controller.isConnecting,
-                    onJoinRoomCode: _joinOnline,
-                  ),
-                ),
                 const SizedBox(height: 18),
-
-                // Lista automática de salas descobertas via Wi-Fi/LAN UDP
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     const Text(
-                      'Salas detectadas via Wi-Fi / LAN',
+                      'Salas de Deception no Wi-Fi',
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
@@ -180,27 +129,26 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
                   ],
                 ),
                 const SizedBox(height: 8),
-
                 if (_rooms.isEmpty)
-                  Card(
+                  const Card(
                     child: Padding(
-                      padding: const EdgeInsets.all(18),
+                      padding: EdgeInsets.all(18),
                       child: Column(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.wifi_find_rounded,
                             size: 36,
                             color: NoirTheme.weaponCyan,
                           ),
-                          const SizedBox(height: 8),
-                          const Text(
-                            'Procurando salas na sua rede Wi-Fi / LAN...',
+                          SizedBox(height: 8),
+                          Text(
+                            'Procurando salas na sua rede Wi-Fi...',
                             textAlign: TextAlign.center,
                             style: TextStyle(fontWeight: FontWeight.w700),
                           ),
-                          const SizedBox(height: 4),
-                          const Text(
-                            'Certifique-se de que todos os celulares estão conectados no mesmo Wi-Fi ou rede LAN, ou conecte diretamente pelo IP abaixo.',
+                          SizedBox(height: 4),
+                          Text(
+                            'Certifique-se de que todos os celulares estão conectados no mesmo Wi-Fi, ou conecte diretamente pelo IP abaixo.',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 12,
@@ -218,10 +166,8 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
                           leading: CircleAvatar(
                             backgroundColor:
                                 NoirTheme.locationGreen.withValues(alpha: 0.2),
-                            child: Icon(
-                              room.connectionType == NetworkConnectionType.wifi
-                                  ? Icons.wifi
-                                  : Icons.lan,
+                            child: const Icon(
+                              Icons.wifi,
                               color: NoirTheme.locationGreen,
                             ),
                           ),
@@ -246,13 +192,11 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
                           ),
                         ),
                       )),
-
                 const SizedBox(height: 22),
                 const Divider(color: NoirTheme.border),
                 const SizedBox(height: 14),
-
                 const Text(
-                  'Conexão direta por IP (Wi-Fi / LAN)',
+                  'Conexão direta por IP (Wi-Fi)',
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w800,

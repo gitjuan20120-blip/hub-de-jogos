@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/theme/noir_theme.dart';
-import '../../../../core/widgets/online_room_widgets.dart';
 import '../../../../core/voice/voice_widgets.dart';
 import '../../engine/fishing_engine.dart';
 import '../../models/fishing_models.dart';
@@ -128,13 +127,6 @@ class _FishingLobbyScreenState extends State<FishingLobbyScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                if (state.connectionType ==
-                                    NetworkConnectionType.online)
-                                  OnlineLobbyInviteCard(
-                                    gameId: 'fishing',
-                                    roomCode: state.roomCode,
-                                    accentColor: const Color(0xFF1995AD),
-                                  ),
                                 Card(
                                   child: Padding(
                                     padding: const EdgeInsets.all(14),

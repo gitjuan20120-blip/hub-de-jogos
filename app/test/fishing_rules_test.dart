@@ -39,9 +39,8 @@ FishingCard _card(String id) {
 
 void main() {
   group('Fishing • Integridade dos Assets, Ícone do APK e Baralho de 100 Cartas', () {
-    test('Ícone do aplicativo (Windows/macOS/Android/iOS/Hub) e todos os 115+ assets do Fishing existem no disco', () {
+    test('Ícone do aplicativo (Android/iOS/Hub) e todos os 115+ assets do Fishing existem no disco', () {
       expect(File('assets/hub/app_icon_hub.png').existsSync(), isTrue);
-      expect(File('windows/runner/resources/app_icon.ico').existsSync(), isTrue);
       expect(File('android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png').existsSync(), isTrue);
       expect(File('android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png').existsSync(), isTrue);
       expect(File('android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml').existsSync(), isTrue);

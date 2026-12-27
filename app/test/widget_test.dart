@@ -15,6 +15,8 @@ void main() {
     expect(find.text('Deception'), findsOneWidget);
     expect(find.text('Detetive Forense'), findsNothing);
     expect(find.text('Coup'), findsOneWidget);
+    expect(find.textContaining('INTERNET'), findsNothing);
+    expect(find.textContaining('LAN'), findsNothing);
 
     await tester.scrollUntilVisible(find.text('Rats & Relics'), 250);
     await tester.ensureVisible(find.text('Rats & Relics'));
@@ -24,7 +26,8 @@ void main() {
     // Abre Rats & Relics e verifica o botão de Regras em Português
     await tester.tap(find.text('Rats & Relics'));
     await tester.pumpAndSettle();
-    expect(find.text('CRIAR SALA'), findsOneWidget);
+    expect(find.text('CRIAR SALA (WI-FI)'), findsOneWidget);
+    expect(find.text('ENTRAR EM SALA (WI-FI)'), findsOneWidget);
     expect(find.text('VER REGRAS E TODAS AS CARTAS (PT-BR)'), findsOneWidget);
     await tester.tap(find.text('VER REGRAS E TODAS AS CARTAS (PT-BR)'));
     await tester.pumpAndSettle();
@@ -42,7 +45,8 @@ void main() {
     // Abre The Mind e verifica o botão de Regras em Português
     await tester.tap(find.text('The Mind'));
     await tester.pumpAndSettle();
-    expect(find.text('CRIAR SALA WI-FI'), findsOneWidget);
+    expect(find.text('CRIAR SALA (WI-FI)'), findsOneWidget);
+    expect(find.text('ENTRAR EM SALA (WI-FI)'), findsOneWidget);
     expect(find.text('REGRAS E RECOMPENSAS (PT-BR)'), findsOneWidget);
     await tester.tap(find.text('REGRAS E RECOMPENSAS (PT-BR)'));
     await tester.pumpAndSettle();
@@ -60,7 +64,8 @@ void main() {
     // Abre Scout e verifica o botão do Livro de Regras traduzido em Português
     await tester.tap(find.text('Scout'));
     await tester.pumpAndSettle();
-    expect(find.text('CRIAR SALA WI-FI'), findsOneWidget);
+    expect(find.text('CRIAR SALA (WI-FI)'), findsOneWidget);
+    expect(find.text('ENTRAR EM SALA (WI-FI)'), findsOneWidget);
     expect(find.text('LIVRO DE REGRAS EM PORTUGUÊS (PT-BR)'), findsOneWidget);
     await tester.tap(find.text('LIVRO DE REGRAS EM PORTUGUÊS (PT-BR)'));
     await tester.pumpAndSettle();
@@ -131,7 +136,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('DECEPTION'), findsOneWidget);
-    expect(find.text('CRIAR SALA (WI-FI / LAN)'), findsOneWidget);
+    expect(find.text('CRIAR SALA (WI-FI)'), findsOneWidget);
+    expect(find.text('ENTRAR EM SALA (WI-FI)'), findsOneWidget);
+    expect(find.textContaining('LAN'), findsNothing);
     expect(find.textContaining('TESTE'), findsNothing);
     expect(find.textContaining('2.1'), findsNothing);
   });

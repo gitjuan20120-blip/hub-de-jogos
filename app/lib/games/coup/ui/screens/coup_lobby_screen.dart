@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/theme/noir_theme.dart';
-import '../../../../core/widgets/online_room_widgets.dart';
 import '../../../../core/voice/voice_widgets.dart';
 import '../../engine/coup_engine.dart';
 import '../../models/coup_models.dart';
@@ -119,13 +118,6 @@ class _CoupLobbyScreenState extends State<CoupLobbyScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                if (state.connectionType ==
-                                    NetworkConnectionType.online)
-                                  OnlineLobbyInviteCard(
-                                    gameId: 'coup',
-                                    roomCode: state.roomCode,
-                                    accentColor: NoirTheme.badgeGold,
-                                  ),
                                 Card(
                                   child: Padding(
                                     padding: const EdgeInsets.all(14),

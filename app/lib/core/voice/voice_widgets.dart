@@ -191,21 +191,15 @@ class SharedVoiceBar extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Icon(
-                      session.activeConnectionType ==
-                              NetworkConnectionType.online
-                          ? Icons.public_rounded
-                          : (session.activeConnectionType ==
-                                  NetworkConnectionType.wifi
-                              ? Icons.wifi
-                              : Icons.lan),
+                    const Icon(
+                      Icons.wifi,
                       size: 13,
                       color: NoirTheme.weaponCyan,
                     ),
                     const SizedBox(width: 4),
                     Flexible(
                       child: Text(
-                        'Chat de Voz ${session.activeConnectionType.label} • ${voice.connectedPeersCount} conectados',
+                        'Chat de Voz Wi-Fi • ${voice.connectedPeersCount} conectados',
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 11.5,

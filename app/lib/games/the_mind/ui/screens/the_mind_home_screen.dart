@@ -9,9 +9,7 @@ import 'the_mind_join_room_screen.dart';
 import 'the_mind_rules_screen.dart';
 
 class TheMindHomeScreen extends StatefulWidget {
-  final String? initialRoomCode;
-
-  const TheMindHomeScreen({super.key, this.initialRoomCode});
+  const TheMindHomeScreen({super.key});
 
   @override
   State<TheMindHomeScreen> createState() => _TheMindHomeScreenState();
@@ -19,25 +17,6 @@ class TheMindHomeScreen extends StatefulWidget {
 
 class _TheMindHomeScreenState extends State<TheMindHomeScreen> {
   final TheMindSessionController _controller = TheMindSessionController();
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.initialRoomCode != null &&
-        widget.initialRoomCode!.trim().isNotEmpty) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => TheMindJoinRoomScreen(
-              controller: _controller,
-              initialRoomCode: widget.initialRoomCode,
-            ),
-          ),
-        );
-      });
-    }
-  }
 
   @override
   void dispose() {
@@ -142,7 +121,7 @@ class _TheMindHomeScreenState extends State<TheMindHomeScreen> {
                         );
                       },
                       icon: const Icon(Icons.add_circle_outline_rounded),
-                      label: const Text('CRIAR SALA WI-FI'),
+                      label: const Text('CRIAR SALA (WI-FI)'),
                     ),
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
@@ -161,7 +140,7 @@ class _TheMindHomeScreenState extends State<TheMindHomeScreen> {
                         );
                       },
                       icon: const Icon(Icons.wifi_find_rounded),
-                      label: const Text('ENTRAR EM UMA SALA'),
+                      label: const Text('ENTRAR EM SALA (WI-FI)'),
                     ),
                     const SizedBox(height: 12),
                     TextButton.icon(

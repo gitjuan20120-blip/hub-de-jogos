@@ -6,7 +6,6 @@ import 'package:flutter/foundation.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../../../core/network/network_info_service.dart';
-import '../../../core/network/online_server_config.dart';
 import '../../../core/voice/voice_chat_service.dart';
 import '../../../core/voice/voice_widgets.dart';
 import '../engine/rats_relics_engine.dart';
@@ -31,7 +30,6 @@ class RatsRelicsSessionController extends ChangeNotifier
   String? _errorMessage;
   bool _isConnecting = false;
   bool _isLocalFallback = false;
-  bool _isOnlineSession = false;
   bool _isDisposed = false;
   final Map<String, double> _remoteVoiceLevels = {};
 
@@ -50,16 +48,11 @@ class RatsRelicsSessionController extends ChangeNotifier
   String? get selfId => _selfId;
   String? get errorMessage => _errorMessage;
   bool get isConnecting => _isConnecting;
-  bool get isOnlineSession => _isOnlineSession;
   RatsRelicsPlayer? get selfPlayer => _state?.playerById(_selfId);
   bool get isHost => selfPlayer?.isHost ?? false;
 
   @override
-  NetworkConnectionType get activeConnectionType =>
-      _state?.connectionType ??
-      (_isOnlineSession
-          ? NetworkConnectionType.online
-          : NetworkConnectionType.wifi);
+  NetworkConnectionType get activeConnectionType => NetworkConnectionType.wifi;
 
   double voiceLevelForPlayer(String playerId) {
     final p = _state?.playerById(playerId);
@@ -112,7 +105,6 @@ class RatsRelicsSessionController extends ChangeNotifier
     required String hostName,
     required String roomName,
     required int targetPlayerCount,
-    bool? useOnline,
   }) async {
     await leaveSession();
     _isConnecting = true;
@@ -122,43 +114,7 @@ class RatsRelicsSessionController extends ChangeNotifier
     final playerId = _generatePlayerId();
     _selfId = playerId;
 
-    final onlineCfg = OnlineServerConfig.instance;
-    if (!onlineCfg.isInitialized) {
-      await onlineCfg.initialize();
-    }
-    final wantOnline =
-        useOnline ?? (onlineCfg.useOnlineMode && onlineCfg.webSocketUri != null);
-
-    // 1) Modo Online (Navegador / Internet Cross-Play)
-    if (wantOnline && onlineCfg.webSocketUri != null) {
-      final ok = await _connectWebSocketUri(
-        uri: onlineCfg.webSocketUri!,
-        initialHandshake: {
-          'type': 'create_room',
-          'gameId': 'rats_relics',
-          'roomName': roomName,
-          'playerId': playerId,
-          'name': hostName,
-          'targetPlayerCount': targetPlayerCount,
-        },
-        playerId: playerId,
-        isOnline: true,
-      );
-      if (ok) {
-        _isConnecting = false;
-        notifyListeners();
-        return true;
-      }
-      // Se falhar no navegador (ex.: GitHub Pages estático sem backend), cai com elegância para sala local com Bots!
-      if (!kIsWeb) {
-        _isConnecting = false;
-        notifyListeners();
-        return false;
-      }
-    }
-
-    // 2) Modo Wi-Fi Local embarcado (Android / iOS / Desktop)
-    if (!wantOnline && NetworkInfoService.supportsEmbeddedServer) {
+    if (NetworkInfoService.supportsEmbeddedServer) {
       try {
         final info = await _hostServer.start(
           roomName: roomName,
@@ -166,16 +122,11 @@ class RatsRelicsSessionController extends ChangeNotifier
           hostName: hostName,
           targetPlayerCount: targetPlayerCount,
         );
-        final ok = await _connectWebSocketUri(
-          uri: Uri.parse('ws://127.0.0.1:${info.port}/ws'),
-          initialHandshake: {
-            'type': 'join',
-            'gameId': 'rats_relics',
-            'playerId': playerId,
-            'name': hostName,
-          },
+        final ok = await _connectWebSocket(
+          hostIp: '127.0.0.1',
+          port: info.port,
           playerId: playerId,
-          isOnline: false,
+          playerName: hostName,
         );
         _isConnecting = false;
         notifyListeners();
@@ -189,16 +140,14 @@ class RatsRelicsSessionController extends ChangeNotifier
       }
     }
 
-    // 3) Fallback local com Bots (permite testar/jogar mesmo offline no navegador)
     _isLocalFallback = true;
-    _isOnlineSession = false;
     final primary = await NetworkInfoService.pickPrimaryAddress();
     _localAuthoritative = _localEngine.createLobby(
       roomCode: _generateRoomCode(),
       roomName: roomName,
       hostIp: primary.ip,
       hostPort: RatsRelicsHostServer.defaultPort,
-      connectionType: NetworkConnectionType.localDemo,
+      connectionType: NetworkConnectionType.wifi,
       targetPlayerCount: targetPlayerCount,
       hostId: playerId,
       hostName: hostName,
@@ -215,46 +164,6 @@ class RatsRelicsSessionController extends ChangeNotifier
     return true;
   }
 
-  Future<bool> joinOnlineRoom({
-    required String roomCode,
-    required String playerName,
-  }) async {
-    await leaveSession();
-    _isConnecting = true;
-    _errorMessage = null;
-    notifyListeners();
-
-    final cfg = OnlineServerConfig.instance;
-    if (!cfg.isInitialized) await cfg.initialize();
-    final wsUri = cfg.webSocketUri;
-    if (wsUri == null) {
-      _errorMessage =
-          'Nenhum servidor online configurado. Configure no botão Online do Hub.';
-      _isConnecting = false;
-      notifyListeners();
-      return false;
-    }
-
-    final playerId = _generatePlayerId();
-    _selfId = playerId;
-
-    final ok = await _connectWebSocketUri(
-      uri: wsUri,
-      initialHandshake: {
-        'type': 'join',
-        'gameId': 'rats_relics',
-        'roomCode': roomCode.trim().toUpperCase(),
-        'playerId': playerId,
-        'name': playerName.trim().isEmpty ? 'Clã' : playerName.trim(),
-      },
-      playerId: playerId,
-      isOnline: true,
-    );
-    _isConnecting = false;
-    notifyListeners();
-    return ok;
-  }
-
   Future<bool> joinRoom({
     required String hostIp,
     required int port,
@@ -268,33 +177,28 @@ class RatsRelicsSessionController extends ChangeNotifier
     final playerId = _generatePlayerId();
     _selfId = playerId;
 
-    final ok = await _connectWebSocketUri(
-      uri: Uri.parse('ws://${hostIp.trim()}:$port/ws'),
-      initialHandshake: {
-        'type': 'join',
-        'gameId': 'rats_relics',
-        'playerId': playerId,
-        'name': playerName.trim().isEmpty ? 'Clã' : playerName.trim(),
-      },
+    final ok = await _connectWebSocket(
+      hostIp: hostIp.trim(),
+      port: port,
       playerId: playerId,
-      isOnline: false,
+      playerName: playerName.trim().isEmpty ? 'Clã' : playerName.trim(),
     );
     _isConnecting = false;
     notifyListeners();
     return ok;
   }
 
-  Future<bool> _connectWebSocketUri({
-    required Uri uri,
-    required Map<String, dynamic> initialHandshake,
+  Future<bool> _connectWebSocket({
+    required String hostIp,
+    required int port,
     required String playerId,
-    required bool isOnline,
+    required String playerName,
   }) async {
     try {
+      final uri = Uri.parse('ws://$hostIp:$port/ws');
       final channel = WebSocketChannel.connect(uri);
       await channel.ready.timeout(const Duration(seconds: 6));
       _channel = channel;
-      _isOnlineSession = isOnline;
 
       final completer = Completer<bool>();
 
@@ -346,9 +250,7 @@ class RatsRelicsSessionController extends ChangeNotifier
           } catch (_) {}
         },
         onError: (_) {
-          _errorMessage = isOnline
-              ? 'Conexão perdida com o Servidor Online.'
-              : 'Conexão perdida com a sala Wi-Fi.';
+          _errorMessage = 'Conexão perdida com a sala Wi-Fi.';
           if (!completer.isCompleted) completer.complete(false);
           notifyListeners();
         },
@@ -357,14 +259,18 @@ class RatsRelicsSessionController extends ChangeNotifier
         },
       );
 
-      channel.sink.add(jsonEncode(initialHandshake));
+      channel.sink.add(jsonEncode({
+        'type': 'join',
+        'gameId': 'rats_relics',
+        'playerId': playerId,
+        'name': playerName,
+      }));
 
       final ok = await completer.future
           .timeout(const Duration(seconds: 6), onTimeout: () => false);
       if (!ok) {
-        _errorMessage ??= isOnline
-            ? 'Não foi possível conectar à sala online. Verifique o código ou o servidor.'
-            : 'Não foi possível entrar em ${uri.host}:${uri.port}.';
+        _errorMessage ??=
+            'Não foi possível entrar em $hostIp:$port. Verifique se estão no mesmo Wi-Fi.';
         await leaveSession();
         return false;
       }
@@ -380,9 +286,8 @@ class RatsRelicsSessionController extends ChangeNotifier
       );
       return true;
     } catch (_) {
-      _errorMessage = isOnline
-          ? 'Servidor online inacessível (${uri.host}).'
-          : 'Falha ao conectar em ${uri.host}:${uri.port}.';
+      _errorMessage =
+          'Falha ao conectar em $hostIp:$port. Verifique o IP e o Wi-Fi.';
       await leaveSession();
       return false;
     }
@@ -602,7 +507,6 @@ class RatsRelicsSessionController extends ChangeNotifier
     _localAuthoritative = null;
     _selfId = null;
     _isLocalFallback = false;
-    _isOnlineSession = false;
     if (notify && !_isDisposed) notifyListeners();
   }
 

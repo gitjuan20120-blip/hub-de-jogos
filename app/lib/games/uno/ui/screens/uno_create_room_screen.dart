@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/network/network_info_service.dart';
-import '../../../../core/network/online_server_config.dart';
 import '../../../../core/theme/noir_theme.dart';
-import '../../../../core/widgets/online_room_widgets.dart';
 import '../../engine/uno_engine.dart';
 import '../../models/uno_models.dart';
 import '../../network/uno_session_controller.dart';
@@ -23,7 +21,6 @@ class _UnoCreateRoomScreenState extends State<UnoCreateRoomScreen> {
   final _roomCtrl = TextEditingController(text: 'Mesa UNO');
 
   int _playerCount = 4;
-  bool _useOnline = OnlineServerConfig.instance.useOnlineMode;
   bool _allowStacking = false;
   LocalNetworkAddress? _wifiAddr;
   bool _loadingNet = true;
@@ -66,7 +63,6 @@ class _UnoCreateRoomScreenState extends State<UnoCreateRoomScreen> {
       roomName: _roomCtrl.text.trim(),
       targetPlayerCount: _playerCount,
       allowStacking: _allowStacking,
-      useOnline: _useOnline,
     );
 
     if (!mounted) return;
@@ -100,12 +96,6 @@ class _UnoCreateRoomScreenState extends State<UnoCreateRoomScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                NetworkModeSelectorCard(
-                  useOnline: _useOnline,
-                  accentColor: const Color(0xFFE53935),
-                  onChanged: (v) => setState(() => _useOnline = v),
-                ),
-                const SizedBox(height: 14),
                 TextField(
                   controller: _nameCtrl,
                   decoration: const InputDecoration(

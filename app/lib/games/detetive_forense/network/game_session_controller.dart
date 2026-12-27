@@ -6,7 +6,6 @@ import 'package:flutter/foundation.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../../../core/network/network_info_service.dart';
-import '../../../core/network/online_server_config.dart';
 import '../../../core/voice/voice_chat_service.dart';
 import '../../../core/voice/voice_widgets.dart';
 import '../engine/game_engine.dart';
@@ -124,8 +123,7 @@ class GameSessionController extends ChangeNotifier implements VoiceSessionView {
     required String hostName,
     required String roomName,
     required int targetPlayerCount,
-    required NetworkConnectionType preferredConnection,
-    bool? useOnline,
+    NetworkConnectionType preferredConnection = NetworkConnectionType.wifi,
   }) async {
     await leaveSession();
     _isConnecting = true;
@@ -135,34 +133,7 @@ class GameSessionController extends ChangeNotifier implements VoiceSessionView {
     final playerId = _generatePlayerId();
     _selfId = playerId;
 
-    final onlineCfg = OnlineServerConfig.instance;
-    if (!onlineCfg.isInitialized) await onlineCfg.initialize();
-    final wantOnline =
-        useOnline ?? (onlineCfg.useOnlineMode && onlineCfg.webSocketUri != null);
-
-    if (wantOnline && onlineCfg.webSocketUri != null) {
-      final ok = await _connectWebSocketUri(
-        uri: onlineCfg.webSocketUri!,
-        handshake: {
-          'type': 'create_room',
-          'gameId': 'detetive_forense',
-          'roomName': roomName,
-          'playerId': playerId,
-          'name': hostName,
-          'targetPlayerCount': targetPlayerCount,
-        },
-        playerId: playerId,
-        isOnline: true,
-      );
-      if (ok || !kIsWeb) {
-        _isConnecting = false;
-        notifyListeners();
-        return ok;
-      }
-    }
-
-    // Se plataforma suporta servidor embarcado (Android/iOS/Desktop)
-    if (!wantOnline && NetworkInfoService.supportsEmbeddedServer) {
+    if (NetworkInfoService.supportsEmbeddedServer) {
       try {
         final info = await _hostServer.start(
           roomName: roomName,
@@ -181,14 +152,13 @@ class GameSessionController extends ChangeNotifier implements VoiceSessionView {
         notifyListeners();
         return ok;
       } catch (e) {
-        _errorMessage = 'Não foi possível iniciar o servidor Wi-Fi/LAN: $e';
+        _errorMessage = 'Não foi possível iniciar a sala Wi-Fi: $e';
         _isConnecting = false;
         notifyListeners();
         return false;
       }
     }
 
-    // Fallback Web (funciona 100% no navegador com Bots opcionais no lobby)
     _isLocalDemoMode = true;
     final primary = await NetworkInfoService.pickPrimaryAddress(
       preferred: preferredConnection,
@@ -198,7 +168,7 @@ class GameSessionController extends ChangeNotifier implements VoiceSessionView {
       roomName: roomName,
       hostIp: primary.ip,
       hostPort: LocalHostServer.defaultPort,
-      connectionType: NetworkConnectionType.localDemo,
+      connectionType: NetworkConnectionType.wifi,
       targetPlayerCount: targetPlayerCount,
       hostId: playerId,
       hostName: hostName,
@@ -220,47 +190,7 @@ class GameSessionController extends ChangeNotifier implements VoiceSessionView {
     return true;
   }
 
-  /// Entra em uma sala Online pelo código de 4 letras.
-  Future<bool> joinOnlineRoom({
-    required String roomCode,
-    required String playerName,
-  }) async {
-    await leaveSession();
-    _isConnecting = true;
-    _errorMessage = null;
-    notifyListeners();
-
-    final cfg = OnlineServerConfig.instance;
-    if (!cfg.isInitialized) await cfg.initialize();
-    final wsUri = cfg.webSocketUri;
-    if (wsUri == null) {
-      _errorMessage = 'Nenhum servidor online configurado no Hub.';
-      _isConnecting = false;
-      notifyListeners();
-      return false;
-    }
-
-    final playerId = _generatePlayerId();
-    _selfId = playerId;
-
-    final ok = await _connectWebSocketUri(
-      uri: wsUri,
-      handshake: {
-        'type': 'join',
-        'gameId': 'detetive_forense',
-        'roomCode': roomCode.trim().toUpperCase(),
-        'playerId': playerId,
-        'name': playerName.trim().isEmpty ? 'Detetive' : playerName.trim(),
-      },
-      playerId: playerId,
-      isOnline: true,
-    );
-    _isConnecting = false;
-    notifyListeners();
-    return ok;
-  }
-
-  /// Entra em uma sala existente via Wi-Fi ou LAN (IP descoberto automaticamente ou digitado).
+  /// Entra em uma sala existente via Wi-Fi (descoberta automática ou IP digitado).
   Future<bool> joinRoom({
     required String hostIp,
     required int port,
@@ -291,26 +221,9 @@ class GameSessionController extends ChangeNotifier implements VoiceSessionView {
     required int port,
     required String playerId,
     required String playerName,
-  }) =>
-      _connectWebSocketUri(
-        uri: Uri.parse('ws://$hostIp:$port/ws'),
-        handshake: {
-          'type': 'join',
-          'gameId': 'detetive_forense',
-          'playerId': playerId,
-          'name': playerName,
-        },
-        playerId: playerId,
-        isOnline: false,
-      );
-
-  Future<bool> _connectWebSocketUri({
-    required Uri uri,
-    required Map<String, dynamic> handshake,
-    required String playerId,
-    required bool isOnline,
   }) async {
     try {
+      final uri = Uri.parse('ws://$hostIp:$port/ws');
       final channel = WebSocketChannel.connect(uri);
       await channel.ready.timeout(const Duration(seconds: 6));
       _channel = channel;
@@ -376,9 +289,7 @@ class GameSessionController extends ChangeNotifier implements VoiceSessionView {
           } catch (_) {}
         },
         onError: (err) {
-          _errorMessage = isOnline
-              ? 'Conexão perdida com o Servidor Online.'
-              : 'Conexão perdida com a sala Wi-Fi/LAN.';
+          _errorMessage = 'Conexão perdida com a sala Wi-Fi.';
           if (!firstStateCompleter.isCompleted) {
             firstStateCompleter.complete(false);
           }
@@ -391,20 +302,23 @@ class GameSessionController extends ChangeNotifier implements VoiceSessionView {
         },
       );
 
-      channel.sink.add(jsonEncode(handshake));
+      channel.sink.add(jsonEncode({
+        'type': 'join',
+        'gameId': 'detetive_forense',
+        'playerId': playerId,
+        'name': playerName,
+      }));
 
       final connected = await firstStateCompleter.future
           .timeout(const Duration(seconds: 6), onTimeout: () => false);
 
       if (!connected) {
-        _errorMessage ??= isOnline
-            ? 'Não foi possível entrar na sala online. Verifique o código.'
-            : 'Não foi possível entrar na sala em ${uri.host}:${uri.port}. Verifique se ambos estão na mesma rede Wi-Fi ou LAN.';
+        _errorMessage ??=
+            'Não foi possível entrar na sala em $hostIp:$port. Verifique se ambos estão no mesmo Wi-Fi.';
         await leaveSession();
         return false;
       }
 
-      // Inicializa Chat de Voz WebRTC P2P sobre a mesma conexão
       await voice.initialize(
         selfId: playerId,
         signalSender: (signal) => _sendRaw(signal),
@@ -417,9 +331,8 @@ class GameSessionController extends ChangeNotifier implements VoiceSessionView {
 
       return true;
     } catch (e) {
-      _errorMessage = isOnline
-          ? 'Falha ao conectar no servidor online (${uri.host}).'
-          : 'Falha ao conectar em ${uri.host}:${uri.port}. Verifique o IP e a rede Wi-Fi/LAN.';
+      _errorMessage =
+          'Falha ao conectar em $hostIp:$port. Verifique o IP e se estão no mesmo Wi-Fi.';
       await leaveSession();
       return false;
     }

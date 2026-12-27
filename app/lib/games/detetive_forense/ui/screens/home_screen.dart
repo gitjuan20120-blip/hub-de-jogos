@@ -125,7 +125,7 @@ class HomeScreen extends StatelessWidget {
                           size: 22),
                       label: const Padding(
                         padding: EdgeInsets.symmetric(vertical: 4),
-                        child: Text('CRIAR SALA (WI-FI / LAN)'),
+                        child: Text('CRIAR SALA (WI-FI)'),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -148,7 +148,7 @@ class HomeScreen extends StatelessWidget {
                       },
                       icon: const Icon(Icons.wifi_find_rounded, size: 22),
                       label: const Text(
-                        'ENTRAR EM SALA (WI-FI / LAN)',
+                        'ENTRAR EM SALA (WI-FI)',
                         style: TextStyle(
                             fontWeight: FontWeight.w800, letterSpacing: 0.4),
                       ),
@@ -187,7 +187,7 @@ class HomeScreen extends StatelessWidget {
                             icon: Icons.wifi_rounded,
                             color: NoirTheme.locationGreen,
                             text:
-                                'Conexão primária via Wi-Fi com suporte completo a LAN local.',
+                                'Conexão rápida via Wi-Fi na mesma rede local.',
                           ),
                           SizedBox(height: 8),
                           _FeatureRow(

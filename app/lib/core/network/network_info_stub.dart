@@ -7,7 +7,7 @@ Future<List<LocalNetworkAddress>> listLocalAddressesImpl() async {
   return const [
     LocalNetworkAddress(
       ip: '127.0.0.1',
-      interfaceName: 'navegador',
+      interfaceName: 'wi-fi',
       type: NetworkConnectionType.wifi,
     ),
   ];

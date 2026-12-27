@@ -1,4 +1,4 @@
-name: Build Desktop (Windows & macOS) & Mobile (Android & iOS)
+name: Build Mobile (Android APK & iOS IPA)
 
 on:
   push:
@@ -38,73 +38,6 @@ jobs:
           name: HubDeJogos-Android-APK
           path: app/build/app/outputs/flutter-apk/HubDeJogos-Android.apk
 
-  windows_desktop_build:
-    name: Build Computador (Windows x64)
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-      - name: Instalar dependências
-        working-directory: app
-        run: |
-          flutter config --enable-windows-desktop
-          flutter pub get
-      - name: Compilar aplicativo Windows Release (.exe)
-        working-directory: app
-        run: flutter build windows --release
-      - name: Compilar servidor online dedicado (Windows) e empacotar ZIP
-        working-directory: app
-        shell: pwsh
-        run: |
-          $stage = Join-Path $env:RUNNER_TEMP "online_srv_stage"
-          New-Item -ItemType Directory -Force -Path "$stage\bin", "$stage\lib\core", "$stage\lib\online", "$stage\lib\games" | Out-Null
-          Set-Content -Path "$stage\pubspec.yaml" -Value "name: detetive_forense`nenvironment:`n  sdk: '>=3.5.0 <4.0.0'`n" -Encoding ASCII
-          Copy-Item "bin\online_server.dart" "$stage\bin\"
-          Copy-Item -Recurse "lib\core\models" "$stage\lib\core\"
-          Copy-Item -Recurse "lib\online\*" "$stage\lib\online\"
-          Copy-Item -Recurse "lib\games\*" "$stage\lib\games\"
-          Push-Location $stage
-          dart pub get
-          dart compile exe bin/online_server.dart -o "$PWD\HubDeJogos-ServidorOnline.exe"
-          Pop-Location
-          Copy-Item "$stage\HubDeJogos-ServidorOnline.exe" "build\windows\x64\runner\Release\HubDeJogos-ServidorOnline.exe"
-          Compress-Archive -Path "build\windows\x64\runner\Release\*" -DestinationPath "build\windows\HubDeJogos-Windows-x64.zip" -Force
-      - name: Publicar artefato Windows
-        uses: actions/upload-artifact@v4
-        with:
-          name: HubDeJogos-Windows-x64
-          path: app/build/windows/HubDeJogos-Windows-x64.zip
-
-  macos_desktop_build:
-    name: Build Computador (macOS)
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-      - name: Instalar dependências
-        working-directory: app
-        run: |
-          flutter config --enable-macos-desktop
-          flutter pub get
-      - name: Compilar aplicativo macOS Release
-        working-directory: app
-        run: flutter build macos --release
-      - name: Empacotar aplicativo macOS (.zip)
-        working-directory: app/build/macos/Build/Products/Release
-        run: |
-          zip -r -y HubDeJogos-macOS.zip "Hub de Jogos.app"
-      - name: Publicar artefato macOS
-        uses: actions/upload-artifact@v4
-        with:
-          name: HubDeJogos-macOS
-          path: app/build/macos/Build/Products/Release/HubDeJogos-macOS.zip
-
   ios_build:
     name: Build iOS (macOS / Xcode)
     runs-on: macos-latest
@@ -133,23 +66,13 @@ jobs:
           path: app/build/ios/iphoneos/HubDeJogos-iOS-unsigned.ipa
 
   publish_release:
-    name: Publicar Release (Windows, macOS, Android & iOS)
-    needs: [test_and_android_apk, windows_desktop_build, macos_desktop_build, ios_build]
+    name: Publicar Release (Android & iOS)
+    needs: [test_and_android_apk, ios_build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - name: Baixar artefato Windows x64
-        uses: actions/download-artifact@v4
-        with:
-          name: HubDeJogos-Windows-x64
-          path: release_assets
-      - name: Baixar artefato macOS
-        uses: actions/download-artifact@v4
-        with:
-          name: HubDeJogos-macOS
-          path: release_assets
       - name: Baixar artefato Android APK
         uses: actions/download-artifact@v4
         with:
@@ -160,17 +83,15 @@ jobs:
         with:
           name: HubDeJogos-iOS-IPA
           path: release_assets
-      - name: Atualizar GitHub Release (latest) com Windows, macOS, Android e iOS
+      - name: Atualizar GitHub Release (latest) somente com Android APK e iOS IPA
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION=$(grep '^version:' app/pubspec.yaml | awk '{print $2}' | tr -d '\r')
-          TITLE="Hub de Jogos v${VERSION} — Windows, macOS, Android & iOS"
+          TITLE="Hub de Jogos v${VERSION} — Android & iOS (Wi-Fi)"
           cat <<EOF > release_notes.md
-          Download direto da versão mais recente do **Hub de Jogos** (Deception, Coup, UNO, Fishing, Flip 7, Scout, The Mind e Rats & Relics — Online pela Internet & Wi-Fi), compilada automaticamente pelo GitHub Actions no commit \`${GITHUB_SHA::7}\`.
+          Download direto da versão mais recente do **Hub de Jogos** (Deception, Coup, UNO, Fishing, Flip 7, Scout, The Mind e Rats & Relics — Multiplayer local via Wi-Fi), compilada automaticamente pelo GitHub Actions no commit \`${GITHUB_SHA::7}\`.
 
-          - **Windows (PC):** \`HubDeJogos-Windows-x64.zip\` — extraia e abra \`hub_de_jogos.exe\` (inclui também o executável \`HubDeJogos-ServidorOnline.exe\`)
-          - **macOS:** \`HubDeJogos-macOS.zip\` — extraia e abra \`Hub de Jogos.app\`
           - **Android:** \`HubDeJogos-Android.apk\` (instale direto no celular habilitando fontes desconhecidas)
           - **iOS:** \`HubDeJogos-iOS-unsigned.ipa\` (instale via AltStore, Sideloadly ou TrollStore)
           EOF
@@ -183,9 +104,9 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git tag -f latest "${GITHUB_SHA}"
             git push origin refs/tags/latest --force
+            gh release delete-asset latest HubDeJogos-Windows-x64.zip -y || true
+            gh release delete-asset latest HubDeJogos-macOS.zip -y || true
             gh release upload latest \
-              release_assets/HubDeJogos-Windows-x64.zip \
-              release_assets/HubDeJogos-macOS.zip \
               release_assets/HubDeJogos-Android.apk \
               release_assets/HubDeJogos-iOS-unsigned.ipa \
               --clobber
@@ -195,8 +116,6 @@ jobs:
               --latest
           else
             gh release create latest \
-              release_assets/HubDeJogos-Windows-x64.zip \
-              release_assets/HubDeJogos-macOS.zip \
               release_assets/HubDeJogos-Android.apk \
               release_assets/HubDeJogos-iOS-unsigned.ipa \
               --target "${GITHUB_SHA}" \

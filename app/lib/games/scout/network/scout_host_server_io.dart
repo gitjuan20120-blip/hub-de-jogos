@@ -70,7 +70,7 @@ class _IoScoutHostServer implements ScoutHostServer {
       hostName: hostName,
     );
 
-    server.listen(_handleHttpRequest);
+    server.listen(_handleHttpRequest, onError: (_) {});
     await _startUdpBeacon();
 
     _botTimer = Timer.periodic(
@@ -104,7 +104,7 @@ class _IoScoutHostServer implements ScoutHostServer {
             _sendBeaconTo(dg.address, dg.port);
           }
         }
-      });
+      }, onError: (_) {});
     } catch (_) {
       try {
         _udpSocket = await RawDatagramSocket.bind(
@@ -178,20 +178,26 @@ class _IoScoutHostServer implements ScoutHostServer {
   }
 
   Future<void> _handleHttpRequest(HttpRequest req) async {
-    if (req.uri.path == '/ws' && WebSocketTransformer.isUpgradeRequest(req)) {
-      final ws = await WebSocketTransformer.upgrade(req);
-      _attachClientSocket(ws);
-      return;
-    }
-    if (req.uri.path == '/info') {
-      final json = _beaconJson();
-      req.response.headers.contentType = ContentType.json;
-      req.response.write(jsonEncode(json ?? {}));
+    try {
+      if (req.uri.path == '/ws' && WebSocketTransformer.isUpgradeRequest(req)) {
+        final ws = await WebSocketTransformer.upgrade(req);
+        _attachClientSocket(ws);
+        return;
+      }
+      if (req.uri.path == '/info') {
+        final json = _beaconJson();
+        req.response.headers.contentType = ContentType.json;
+        req.response.write(jsonEncode(json ?? {}));
+        await req.response.close();
+        return;
+      }
+      req.response.statusCode = HttpStatus.notFound;
       await req.response.close();
-      return;
+    } catch (_) {
+      try {
+        await req.response.close();
+      } catch (_) {}
     }
-    req.response.statusCode = HttpStatus.notFound;
-    await req.response.close();
   }
 
   void _attachClientSocket(WebSocket socket) {
@@ -505,7 +511,9 @@ class _IoScoutHostServer implements ScoutHostServer {
     _beaconTimer = null;
     _botTimer?.cancel();
     _botTimer = null;
-    _udpSocket?.close();
+    try {
+      _udpSocket?.close();
+    } catch (_) {}
     _udpSocket = null;
     final sockets = _socketsByPlayerId.values.toList();
     _socketsByPlayerId.clear();
@@ -516,7 +524,9 @@ class _IoScoutHostServer implements ScoutHostServer {
         await s.close();
       } catch (_) {}
     }
-    await _httpServer?.close(force: true);
+    try {
+      await _httpServer?.close(force: true);
+    } catch (_) {}
     _httpServer = null;
     _state = null;
   }

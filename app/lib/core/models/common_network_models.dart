@@ -1,7 +1,6 @@
 enum NetworkConnectionType {
   wifi,
   lan,
-  online,
   localDemo,
 }
 
@@ -9,13 +8,11 @@ extension NetworkConnectionTypeX on NetworkConnectionType {
   String get label {
     switch (this) {
       case NetworkConnectionType.wifi:
-        return 'Wi-Fi (Primário)';
+        return 'Wi-Fi';
       case NetworkConnectionType.lan:
-        return 'LAN';
-      case NetworkConnectionType.online:
-        return 'Online (Internet)';
+        return 'Wi-Fi';
       case NetworkConnectionType.localDemo:
-        return 'Modo Local';
+        return 'Wi-Fi Local';
     }
   }
 }

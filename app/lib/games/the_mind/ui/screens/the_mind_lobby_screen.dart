@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/voice/voice_widgets.dart';
-import '../../../../core/widgets/online_room_widgets.dart';
 import '../../engine/the_mind_engine.dart';
 import '../../models/the_mind_models.dart';
 import '../../network/the_mind_session_controller.dart';
@@ -113,13 +112,6 @@ class _TheMindLobbyScreenState extends State<TheMindLobbyScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                if (state.connectionType ==
-                                    NetworkConnectionType.online)
-                                  OnlineLobbyInviteCard(
-                                    gameId: 'the_mind',
-                                    roomCode: state.roomCode,
-                                    accentColor: mindAccent,
-                                  ),
                                 Container(
                                   padding: const EdgeInsets.all(14),
                                   decoration: BoxDecoration(

@@ -8,9 +8,7 @@ import 'coup_join_room_screen.dart';
 import 'coup_rules_screen.dart';
 
 class CoupHomeScreen extends StatefulWidget {
-  final String? initialRoomCode;
-
-  const CoupHomeScreen({super.key, this.initialRoomCode});
+  const CoupHomeScreen({super.key});
 
   @override
   State<CoupHomeScreen> createState() => _CoupHomeScreenState();
@@ -18,25 +16,6 @@ class CoupHomeScreen extends StatefulWidget {
 
 class _CoupHomeScreenState extends State<CoupHomeScreen> {
   final CoupSessionController _controller = CoupSessionController();
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.initialRoomCode != null &&
-        widget.initialRoomCode!.trim().isNotEmpty) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => CoupJoinRoomScreen(
-              controller: _controller,
-              initialRoomCode: widget.initialRoomCode,
-            ),
-          ),
-        );
-      });
-    }
-  }
 
   @override
   void dispose() {

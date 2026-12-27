@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/theme/noir_theme.dart';
-import '../../../../core/widgets/online_room_widgets.dart';
 import '../../../../core/voice/voice_widgets.dart';
 import '../../engine/uno_engine.dart';
 import '../../models/uno_models.dart';
@@ -119,13 +118,6 @@ class _UnoLobbyScreenState extends State<UnoLobbyScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                if (state.connectionType ==
-                                    NetworkConnectionType.online)
-                                  OnlineLobbyInviteCard(
-                                    gameId: 'uno',
-                                    roomCode: state.roomCode,
-                                    accentColor: const Color(0xFFE53935),
-                                  ),
                                 Card(
                                   child: Padding(
                                     padding: const EdgeInsets.all(14),

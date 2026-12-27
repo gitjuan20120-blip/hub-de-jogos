@@ -1,7 +1,7 @@
 name: detetive_forense
-description: Hub de jogos de tabuleiro multiplayer para Computador (Windows, macOS, Linux), Android e iOS via Internet (Online) e Wi-Fi/LAN com chat de voz integrado sem retorno.
+description: Hub de jogos de tabuleiro multiplayer via Wi-Fi para Android e iOS (Deception, Coup, UNO, Fishing, Flip 7, Scout, The Mind e Rats & Relics) com chat de voz integrado sem retorno e zoom nas cartas.
 publish_to: 'none'
-version: 3.0.0+13
+version: 3.1.0+14
 
 environment:
   sdk: ^3.10.0

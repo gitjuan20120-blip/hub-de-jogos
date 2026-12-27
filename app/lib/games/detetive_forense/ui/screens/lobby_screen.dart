@@ -6,7 +6,6 @@ import '../../models/card_models.dart';
 import '../../models/game_models.dart';
 import '../../network/game_session_controller.dart';
 import '../../../../core/theme/noir_theme.dart';
-import '../../../../core/widgets/online_room_widgets.dart';
 import '../../../../core/voice/voice_widgets.dart';
 import 'game_screen.dart';
 
@@ -121,33 +120,23 @@ class _LobbyScreenState extends State<LobbyScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            if (state.connectionType ==
-                                NetworkConnectionType.online)
-                              OnlineLobbyInviteCard(
-                                gameId: 'detetive_forense',
-                                roomCode: state.roomCode,
-                                accentColor: NoirTheme.crimsonGlow,
-                              ),
-                            // Cartão de conexão Wi-Fi / LAN
+                            // Cartão de conexão Wi-Fi
                             Card(
                               child: Padding(
                                 padding: const EdgeInsets.all(14),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Row(
+                                    const Row(
                                       children: [
                                         Icon(
-                                          state.connectionType ==
-                                                  NetworkConnectionType.wifi
-                                              ? Icons.wifi
-                                              : Icons.lan,
+                                          Icons.wifi,
                                           color: NoirTheme.locationGreen,
                                         ),
-                                        const SizedBox(width: 8),
+                                        SizedBox(width: 8),
                                         Text(
-                                          'Conexão: ${state.connectionType.label}',
-                                          style: const TextStyle(
+                                          'Conexão: Wi-Fi',
+                                          style: TextStyle(
                                             fontWeight: FontWeight.w800,
                                             fontSize: 14,
                                           ),
@@ -187,7 +176,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
                                       ],
                                     ),
                                     const Text(
-                                      'Outros jogadores na mesma rede Wi-Fi/LAN verão esta sala automaticamente em "Entrar em Sala".',
+                                      'Outros jogadores na mesma rede Wi-Fi verão esta sala automaticamente em "Entrar em Sala (Wi-Fi)".',
                                       style: TextStyle(
                                         fontSize: 11.5,
                                         color: NoirTheme.textSecondary,

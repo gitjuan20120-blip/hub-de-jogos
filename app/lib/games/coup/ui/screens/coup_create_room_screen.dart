@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/network/network_info_service.dart';
-import '../../../../core/network/online_server_config.dart';
 import '../../../../core/theme/noir_theme.dart';
-import '../../../../core/widgets/online_room_widgets.dart';
 import '../../data/coup_catalog.dart';
 import '../../engine/coup_engine.dart';
 import '../../models/coup_models.dart';
@@ -24,7 +22,6 @@ class _CoupCreateRoomScreenState extends State<CoupCreateRoomScreen> {
   final _roomCtrl = TextEditingController(text: 'Corte Real');
 
   int _playerCount = 6;
-  bool _useOnline = OnlineServerConfig.instance.useOnlineMode;
   CoupDeckMode _deckMode = CoupDeckMode.allSix;
   LocalNetworkAddress? _wifiAddr;
   bool _loadingNet = true;
@@ -67,7 +64,6 @@ class _CoupCreateRoomScreenState extends State<CoupCreateRoomScreen> {
       roomName: _roomCtrl.text.trim(),
       targetPlayerCount: _playerCount,
       deckMode: _deckMode,
-      useOnline: _useOnline,
     );
 
     if (!mounted) return;
@@ -104,12 +100,6 @@ class _CoupCreateRoomScreenState extends State<CoupCreateRoomScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                NetworkModeSelectorCard(
-                  useOnline: _useOnline,
-                  accentColor: NoirTheme.badgeGold,
-                  onChanged: (v) => setState(() => _useOnline = v),
-                ),
-                const SizedBox(height: 14),
                 TextField(
                   controller: _nameCtrl,
                   decoration: const InputDecoration(

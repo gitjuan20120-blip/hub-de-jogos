@@ -9,9 +9,7 @@ import 'scout_join_room_screen.dart';
 import 'scout_rules_screen.dart';
 
 class ScoutHomeScreen extends StatefulWidget {
-  final String? initialRoomCode;
-
-  const ScoutHomeScreen({super.key, this.initialRoomCode});
+  const ScoutHomeScreen({super.key});
 
   @override
   State<ScoutHomeScreen> createState() => _ScoutHomeScreenState();
@@ -19,25 +17,6 @@ class ScoutHomeScreen extends StatefulWidget {
 
 class _ScoutHomeScreenState extends State<ScoutHomeScreen> {
   final ScoutSessionController _controller = ScoutSessionController();
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.initialRoomCode != null &&
-        widget.initialRoomCode!.trim().isNotEmpty) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => ScoutJoinRoomScreen(
-              controller: _controller,
-              initialRoomCode: widget.initialRoomCode,
-            ),
-          ),
-        );
-      });
-    }
-  }
 
   @override
   void dispose() {
@@ -142,7 +121,7 @@ class _ScoutHomeScreenState extends State<ScoutHomeScreen> {
                         );
                       },
                       icon: const Icon(Icons.add_circle_outline_rounded),
-                      label: const Text('CRIAR SALA WI-FI'),
+                      label: const Text('CRIAR SALA (WI-FI)'),
                     ),
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
@@ -161,7 +140,7 @@ class _ScoutHomeScreenState extends State<ScoutHomeScreen> {
                         );
                       },
                       icon: const Icon(Icons.wifi_find_rounded),
-                      label: const Text('ENTRAR EM UMA SALA'),
+                      label: const Text('ENTRAR EM SALA (WI-FI)'),
                     ),
                     const SizedBox(height: 12),
                     TextButton.icon(

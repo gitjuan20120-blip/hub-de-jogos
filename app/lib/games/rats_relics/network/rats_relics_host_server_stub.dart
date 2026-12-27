@@ -20,7 +20,7 @@ class _StubRatsRelicsHostServer implements RatsRelicsHostServer {
     int port = RatsRelicsHostServer.defaultPort,
   }) async {
     throw UnsupportedError(
-      'Servidor Wi-Fi embarcado indisponível no navegador. Use o modo Online ou Bots locais.',
+      'Sala Wi-Fi suportada em Android e iOS.',
     );
   }
 

@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/network/network_info_service.dart';
-import '../../../../core/network/online_server_config.dart';
 import '../../../../core/theme/noir_theme.dart';
-import '../../../../core/widgets/online_room_widgets.dart';
 import '../../engine/game_engine.dart';
 import '../../models/card_models.dart';
 import '../../models/game_models.dart';
@@ -24,9 +22,7 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
   final _roomCtrl = TextEditingController(text: 'Caso Hong Kong');
 
   int _playerCount = 6;
-  bool _useOnline = OnlineServerConfig.instance.useOnlineMode;
-  NetworkConnectionType _connectionType = NetworkConnectionType.wifi;
-  List<LocalNetworkAddress> _addresses = const [];
+  LocalNetworkAddress? _wifiAddress;
   bool _loadingNet = true;
 
   @override
@@ -36,10 +32,12 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
   }
 
   Future<void> _loadAddresses() async {
-    final list = await NetworkInfoService.listLocalAddresses();
+    final addr = await NetworkInfoService.pickPrimaryAddress(
+      preferred: NetworkConnectionType.wifi,
+    );
     if (!mounted) return;
     setState(() {
-      _addresses = list;
+      _wifiAddress = addr;
       _loadingNet = false;
     });
   }
@@ -49,14 +47,6 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
     _nameCtrl.dispose();
     _roomCtrl.dispose();
     super.dispose();
-  }
-
-  LocalNetworkAddress? get _selectedAddress {
-    if (_addresses.isEmpty) return null;
-    for (final a in _addresses) {
-      if (a.type == _connectionType) return a;
-    }
-    return _addresses.first;
   }
 
   Future<void> _submit() async {
@@ -72,8 +62,7 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
       hostName: name,
       roomName: _roomCtrl.text.trim(),
       targetPlayerCount: _playerCount,
-      preferredConnection: _connectionType,
-      useOnline: _useOnline,
+      preferredConnection: NetworkConnectionType.wifi,
     );
 
     if (!mounted) return;
@@ -109,12 +98,6 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                NetworkModeSelectorCard(
-                  useOnline: _useOnline,
-                  accentColor: NoirTheme.crimsonGlow,
-                  onChanged: (v) => setState(() => _useOnline = v),
-                ),
-                const SizedBox(height: 14),
                 TextField(
                   controller: _nameCtrl,
                   decoration: const InputDecoration(
@@ -223,7 +206,7 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                // Seleção de conexão: Wi-Fi (Primário) ou LAN
+                // Cartão de conexão Wi-Fi
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
@@ -231,7 +214,7 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text(
-                          'Modo de Conexão Local',
+                          'Conexão via Wi-Fi',
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w800,
@@ -239,30 +222,11 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
                         ),
                         const SizedBox(height: 4),
                         const Text(
-                          'Wi-Fi é utilizado como fonte primária; LAN também é suportada na mesma rede local.',
+                          'Todos os jogadores devem estar conectados na mesma rede Wi-Fi.',
                           style: TextStyle(
                             fontSize: 12,
                             color: NoirTheme.textSecondary,
                           ),
-                        ),
-                        const SizedBox(height: 12),
-                        SegmentedButton<NetworkConnectionType>(
-                          segments: const [
-                            ButtonSegment(
-                              value: NetworkConnectionType.wifi,
-                              icon: Icon(Icons.wifi),
-                              label: Text('Wi-Fi (Primário)'),
-                            ),
-                            ButtonSegment(
-                              value: NetworkConnectionType.lan,
-                              icon: Icon(Icons.lan),
-                              label: Text('LAN'),
-                            ),
-                          ],
-                          selected: {_connectionType},
-                          onSelectionChanged: (set) {
-                            setState(() => _connectionType = set.first);
-                          },
                         ),
                         const SizedBox(height: 12),
                         if (_loadingNet)
@@ -277,19 +241,17 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
                             ),
                             child: Row(
                               children: [
-                                Icon(
-                                  _connectionType == NetworkConnectionType.wifi
-                                      ? Icons.wifi_tethering
-                                      : Icons.settings_ethernet,
+                                const Icon(
+                                  Icons.wifi_tethering,
                                   color: NoirTheme.locationGreen,
                                   size: 20,
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Text(
-                                    _selectedAddress != null
-                                        ? 'IP detectado (${_selectedAddress!.interfaceName}): ${_selectedAddress!.ip}'
-                                        : 'Rede local pronta (127.0.0.1)',
+                                    _wifiAddress != null
+                                        ? 'IP Wi-Fi: ${_wifiAddress!.ip}'
+                                        : 'Wi-Fi pronto (127.0.0.1)',
                                     style: const TextStyle(
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.w600,
