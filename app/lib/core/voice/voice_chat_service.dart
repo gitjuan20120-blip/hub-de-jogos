@@ -50,6 +50,7 @@ class VoiceChatService extends ChangeNotifier {
   VoiceSignalSender? _signalSender;
   LocalVoiceActivityCallback? _onLocalActivity;
   String? _selfId;
+  List<Map<String, dynamic>> _iceServers = const [];
 
   bool _isInitialized = false;
   bool _isMuted = false;
@@ -99,6 +100,7 @@ class VoiceChatService extends ChangeNotifier {
     required String selfId,
     required VoiceSignalSender signalSender,
     LocalVoiceActivityCallback? onLocalActivity,
+    List<Map<String, dynamic>> iceServers = const [],
   }) async {
     await disposeVoice(notify: false, clearBuffers: false);
     if (_isDisposed) return;
@@ -106,6 +108,7 @@ class VoiceChatService extends ChangeNotifier {
     _selfId = selfId;
     _signalSender = signalSender;
     _onLocalActivity = onLocalActivity;
+    _iceServers = List<Map<String, dynamic>>.from(iceServers);
     _isInitialized = false;
     _status = VoiceStatus.initializing;
     _statusMessage = 'Ativando microfone e áudio da sala...';
@@ -415,7 +418,7 @@ class VoiceChatService extends ChangeNotifier {
 
     try {
       final config = <String, dynamic>{
-        'iceServers': <Map<String, dynamic>>[],
+        'iceServers': _iceServers,
         'sdpSemantics': 'unified-plan',
         'iceCandidatePoolSize': 2,
       };

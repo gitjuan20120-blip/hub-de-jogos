@@ -5,6 +5,7 @@ import '../../data/uno_catalog.dart';
 import '../../network/uno_session_controller.dart';
 import 'uno_create_room_screen.dart';
 import 'uno_join_room_screen.dart';
+import 'uno_online_p2p_screen.dart';
 import 'uno_rules_screen.dart';
 
 class UnoHomeScreen extends StatefulWidget {
@@ -143,6 +144,31 @@ class _UnoHomeScreenState extends State<UnoHomeScreen> {
                       icon: const Icon(Icons.wifi_find_rounded, size: 22),
                       label: const Text(
                         'ENTRAR EM SALA (WI-FI)',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w800, letterSpacing: 0.4),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(
+                            color: Color(0xFF26C6DA), width: 1.5),
+                        foregroundColor: const Color(0xFF26C6DA),
+                        backgroundColor:
+                            const Color(0xFF26C6DA).withValues(alpha: 0.08),
+                        padding: const EdgeInsets.symmetric(vertical: 15),
+                      ),
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                UnoOnlineP2pScreen(controller: _controller),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.hub_rounded, size: 22),
+                      label: const Text(
+                        'ONLINE P2P (TESTE WEBRTC)',
                         style: TextStyle(
                             fontWeight: FontWeight.w800, letterSpacing: 0.4),
                       ),
