@@ -538,19 +538,6 @@ class _GameScreenState extends State<GameScreen> {
               ),
             ],
           ),
-          if (replacedTile != null && _replacedTileHold.caption != null) ...[
-            const SizedBox(height: 8),
-            Center(
-              child: CardClearHoldPill(
-                identity: GameVisualIdentity.deception,
-                caption: _replacedTileHold.caption!,
-                duration: _replacedTileHold.duration,
-                holdSeq: _replacedTileHold.holdSeq,
-                accentColor: const Color(0xFFE0A44C),
-                onDismiss: _replacedTileHold.clearNow,
-              ),
-            ),
-          ],
           const SizedBox(height: 8),
           SizedBox(
             height: 274,

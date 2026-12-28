@@ -167,7 +167,7 @@ class _PcDesktopShellState extends State<PcDesktopShell> {
                       ),
                       SizedBox(height: 2),
                       Text(
-                        'EDIÇÃO PC • v1.2.0',
+                        'EDIÇÃO PC • v1.3.0',
                         style: TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w800,

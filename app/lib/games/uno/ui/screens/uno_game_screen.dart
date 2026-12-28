@@ -35,17 +35,40 @@ class _UnoGameScreenState extends State<UnoGameScreen> {
   final GlobalKey _monteKey = GlobalKey();
   final GlobalKey _discardKey = GlobalKey();
   final GlobalKey _handKey = GlobalKey();
+  final Map<String, GlobalKey> _seatKeys = {};
+  final Map<String, int> _lastOpponentCardCounts = {};
   int? _lastSelfHandCount;
   String? _lastTopDiscardId;
   String? _lastPlayedActorName;
   UnoPhase? _lastPhase;
 
+  GlobalKey _seatKeyFor(String playerId) {
+    if (playerId == widget.controller.selfId) return _handKey;
+    return _seatKeys.putIfAbsent(playerId, () => GlobalKey());
+  }
+
+  String? _resolvePlayerIdByName(UnoState state, String? name) {
+    if (name == null) return null;
+    for (final p in state.players) {
+      if (p.name == name) return p.id;
+    }
+    return null;
+  }
+
   @override
   void initState() {
     super.initState();
+    final s = widget.controller.state;
     _lastSelfHandCount = widget.controller.selfPlayer?.hand.length;
-    _lastTopDiscardId = widget.controller.state?.topDiscardCard?.id;
-    _lastPhase = widget.controller.state?.phase;
+    _lastTopDiscardId = s?.topDiscardCard?.id;
+    _lastPhase = s?.phase;
+    if (s != null) {
+      for (final p in s.players) {
+        if (p.id != widget.controller.selfId) {
+          _lastOpponentCardCounts[p.id] = p.cardCount;
+        }
+      }
+    }
     widget.controller.addListener(_onChanged);
   }
 
@@ -105,10 +128,12 @@ class _UnoGameScreenState extends State<UnoGameScreen> {
       );
     }
 
-    // Dispara animação de carta voando para o MONTE CENTRAL quando qualquer jogador joga uma carta!
+    // Dispara animação de carta saindo EXATAMENTE do jogador que jogou até o MONTE CENTRAL!
     final topCard = state?.topDiscardCard;
     if (state != null &&
-        state.phase == UnoPhase.playing &&
+        (state.phase == UnoPhase.playing ||
+            (prevPhase == UnoPhase.playing &&
+                state.phase == UnoPhase.gameOver)) &&
         topCard != null &&
         topCard.id != _lastTopDiscardId) {
       final wasInit = _lastTopDiscardId != null;
@@ -116,12 +141,17 @@ class _UnoGameScreenState extends State<UnoGameScreen> {
       if (wasInit) {
         final selfName = widget.controller.selfPlayer?.name;
         final actorName = _extractLastUnoActor(state);
+        final actorId = _resolvePlayerIdByName(state, actorName);
         _lastPlayedActorName = actorName;
-        final playedBySelf = actorName != null && actorName == selfName;
+        final playedBySelf =
+            actorId == widget.controller.selfId || (actorName != null && actorName == selfName);
+        final originKey = actorId != null
+            ? _seatKeyFor(actorId)
+            : (playedBySelf ? _handKey : null);
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           _drawAnim.triggerFlight(
-            fromKey: playedBySelf ? _handKey : null,
+            fromKey: originKey,
             toKey: _discardKey,
             stackKey: _stackKey,
             cardBackAsset: topCard.assetPath,
@@ -134,9 +164,37 @@ class _UnoGameScreenState extends State<UnoGameScreen> {
           );
         });
       }
-    } else if (state?.phase != UnoPhase.playing) {
+    } else if (state?.phase != UnoPhase.playing &&
+        state?.phase != UnoPhase.gameOver) {
       _lastTopDiscardId = null;
       _lastPlayedActorName = null;
+    }
+
+    // Dispara animação de cartas voando do Monte direto para o assento do oponente quando ele compra!
+    if (state != null && state.phase == UnoPhase.playing) {
+      for (final p in state.players) {
+        if (p.id == widget.controller.selfId) continue;
+        final prevCnt = _lastOpponentCardCounts[p.id];
+        _lastOpponentCardCounts[p.id] = p.cardCount;
+        if (prevCnt != null && p.cardCount > prevCnt) {
+          final delta = (p.cardCount - prevCnt).clamp(1, 4);
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            _drawAnim.triggerFlight(
+              fromKey: _monteKey,
+              toKey: _seatKeyFor(p.id),
+              stackKey: _stackKey,
+              cardBackAsset: UnoCatalog.cardBackPath,
+              accentColor: const Color(0xFF4ADE80),
+              count: delta,
+              fallbackStartFraction: const Offset(0.38, 0.45),
+              fallbackEndFraction: const Offset(0.5, 0.16),
+            );
+          });
+        }
+      }
+    } else {
+      _lastOpponentCardCounts.clear();
     }
 
     // Dispara animação de carta voando sempre que o jogador recebe cartas compradas (clique no Monte, +2, +4 ou sem UNO)
@@ -419,21 +477,7 @@ class _UnoGameScreenState extends State<UnoGameScreen> {
                                 if (state.phase == UnoPhase.gameOver &&
                                     !_finalCardHold.isHolding)
                                   _buildGameOverCard(state)
-                                else ...[
-                                  if (_finalCardHold.isHolding &&
-                                      _finalCardHold.caption != null)
-                                    Padding(
-                                      padding:
-                                          const EdgeInsets.only(bottom: 10),
-                                      child: CardClearHoldPill(
-                                        identity: GameVisualIdentity.uno,
-                                        caption: _finalCardHold.caption!,
-                                        duration: _finalCardHold.duration,
-                                        holdSeq: _finalCardHold.holdSeq,
-                                        accentColor: NoirTheme.badgeGold,
-                                        onDismiss: _finalCardHold.clearNow,
-                                      ),
-                                    ),
+                                else
                                   _buildCenterTable(
                                     context,
                                     state,
@@ -441,7 +485,6 @@ class _UnoGameScreenState extends State<UnoGameScreen> {
                                         !_finalCardHold.isHolding,
                                     activeUiColor: activeUiColor,
                                   ),
-                                ],
 
                                 const SizedBox(height: 12),
 
@@ -889,6 +932,7 @@ class _UnoGameScreenState extends State<UnoGameScreen> {
     final seatAccent = isTurn ? activeUiColor : const Color(0xFF7B4F2C);
 
     return AnimatedContainer(
+      key: _seatKeyFor(player.id),
       duration: const Duration(milliseconds: 220),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(

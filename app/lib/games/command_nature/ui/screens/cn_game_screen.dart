@@ -302,23 +302,6 @@ class _CnGameScreenState extends State<CnGameScreen>
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
-                                    if (_gameOverHold.isHolding &&
-                                        _gameOverHold.caption != null)
-                                      Center(
-                                        child: Padding(
-                                          padding:
-                                              const EdgeInsets.only(bottom: 8),
-                                          child: CardClearHoldPill(
-                                            identity: GameVisualIdentity
-                                                .commandNature,
-                                            caption: _gameOverHold.caption!,
-                                            duration: _gameOverHold.duration,
-                                            holdSeq: _gameOverHold.holdSeq,
-                                            accentColor: cnGold,
-                                            onDismiss: _gameOverHold.clearNow,
-                                          ),
-                                        ),
-                                      ),
                                     // Formação Inimiga (invertida: F3 -> F2 -> F1)
                                     KeyedSubtree(
                                       key: _enemyFormKey,
@@ -929,70 +912,45 @@ class _CnGameScreenState extends State<CnGameScreen>
     bool isHeldFromPrevTurn = false,
   }) {
     final plays = (overridePlays ?? state.turnCardPlays).reversed.toList();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        if (isHeldFromPrevTurn && _prevTurnPlaysHold.caption != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 5),
-            child: CardClearHoldPill(
-              identity: GameVisualIdentity.commandNature,
-              caption: _prevTurnPlaysHold.caption!,
-              duration: _prevTurnPlaysHold.duration,
-              holdSeq: _prevTurnPlaysHold.holdSeq,
-              accentColor: const Color(0xFFF97316),
-              onDismiss: _prevTurnPlaysHold.clearNow,
-            ),
-          )
-        else
-          const Padding(
-            padding: EdgeInsets.only(bottom: 4),
-            child: TabletopFloatingLabel(
-              text: 'CARTAS UTILIZADAS NESTE TURNO',
-              color: Color(0xFFFDBA74),
-            ),
-          ),
-        SizedBox(
-          height: 36,
-          child: ScrollConfiguration(
-            behavior: const _InvisibleDragScrollBehavior(),
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: plays.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 6),
-              itemBuilder: (context, i) {
-                final p = plays[i];
-                final color = p.destination == 'attack'
-                    ? const Color(0xFFF97316)
-                    : (p.destination == 'instant'
-                        ? const Color(0xFFA855F7)
-                        : (p.destination == 'formation' ? cnPrimary : cnGold));
-                return CardPlayActorPill(
-                  actorName: p.playerName,
-                  actionVerb: p.verbLabel,
-                  cardName: p.cardName,
-                  cardAssetPath: p.cardAssetPath,
-                  accentColor: color,
-                  onTap: () => showSwipeableCardZoom(
-                    context,
-                    initialIndex: i,
-                    items: [
-                      for (final x in plays)
-                        SwipeableZoomCardItem(
-                          title: x.cardName,
-                          assetPath: x.cardAssetPath,
-                          subtitle:
-                              '${x.playerName} ${x.verbLabel} ${x.cardName} neste turno.',
-                          accentColor: color,
-                        ),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ),
+    return SizedBox(
+      height: 36,
+      child: ScrollConfiguration(
+        behavior: const _InvisibleDragScrollBehavior(),
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: plays.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 6),
+          itemBuilder: (context, i) {
+            final p = plays[i];
+            final color = p.destination == 'attack'
+                ? const Color(0xFFF97316)
+                : (p.destination == 'instant'
+                    ? const Color(0xFFA855F7)
+                    : (p.destination == 'formation' ? cnPrimary : cnGold));
+            return CardPlayActorPill(
+              actorName: p.playerName,
+              actionVerb: p.verbLabel,
+              cardName: p.cardName,
+              cardAssetPath: p.cardAssetPath,
+              accentColor: color,
+              onTap: () => showSwipeableCardZoom(
+                context,
+                initialIndex: i,
+                items: [
+                  for (final x in plays)
+                    SwipeableZoomCardItem(
+                      title: x.cardName,
+                      assetPath: x.cardAssetPath,
+                      subtitle:
+                          '${x.playerName} ${x.verbLabel} ${x.cardName} neste turno.',
+                      accentColor: color,
+                    ),
+                ],
+              ),
+            );
+          },
         ),
-      ],
+      ),
     );
   }
 
@@ -1365,6 +1323,7 @@ class _CnGameScreenState extends State<CnGameScreen>
     );
   }
 
+  /// Linha natural e limpa de Ações Restantes integrada à faixa central (sem caixa aninhada!)
   Widget _buildRemainingActionsBar(
     CnState state,
     bool isMyTurn,
@@ -1376,61 +1335,54 @@ class _CnGameScreenState extends State<CnGameScreen>
         ? (isMyTurn ? cnGold : const Color(0xFFF97316))
         : NoirTheme.crimsonGlow;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: accent.withValues(alpha: 0.78), width: 1.3),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.bolt_rounded, size: 17, color: accent),
-          const SizedBox(width: 5),
-          Expanded(
-            child: Text(
-              'AÇÕES RESTANTES ($activeTeamNames): $rem / $total',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w900,
-                color: accent,
-              ),
+    return Row(
+      children: [
+        Icon(Icons.bolt_rounded, size: 16, color: accent),
+        const SizedBox(width: 4),
+        Expanded(
+          child: Text(
+            'AÇÕES RESTANTES ($activeTeamNames): $rem / $total',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w900,
+              color: accent,
+              shadows: const [Shadow(color: Colors.black, blurRadius: 5)],
             ),
           ),
-          const SizedBox(width: 6),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (int i = 0; i < total; i++)
-                Container(
-                  width: 11,
-                  height: 11,
-                  margin: const EdgeInsets.only(left: 3),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: i < rem ? accent : Colors.transparent,
-                    border: Border.all(
-                      color: i < rem
-                          ? accent
-                          : Colors.white.withValues(alpha: 0.3),
-                      width: 1.4,
-                    ),
-                    boxShadow: i < rem
-                        ? [
-                            BoxShadow(
-                              color: accent.withValues(alpha: 0.55),
-                              blurRadius: 5,
-                            ),
-                          ]
-                        : null,
+        ),
+        const SizedBox(width: 6),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (int i = 0; i < total; i++)
+              Container(
+                width: 10,
+                height: 10,
+                margin: const EdgeInsets.only(left: 4),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: i < rem ? accent : Colors.transparent,
+                  border: Border.all(
+                    color: i < rem
+                        ? accent
+                        : Colors.white.withValues(alpha: 0.35),
+                    width: 1.4,
                   ),
+                  boxShadow: i < rem
+                      ? [
+                          BoxShadow(
+                            color: accent.withValues(alpha: 0.6),
+                            blurRadius: 6,
+                          ),
+                        ]
+                      : null,
                 ),
-            ],
-          ),
-        ],
-      ),
+              ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -2330,6 +2282,7 @@ class _CnGameScreenState extends State<CnGameScreen>
   }
 }
 
+/// Faixa central orgânica e translúcida integrada à clareira da floresta (sem caixa retangular pesada!)
 class _PanelBox extends StatelessWidget {
   final Color borderColor;
   final Widget child;
@@ -2339,11 +2292,25 @@ class _PanelBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: NoirTheme.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: borderColor, width: 1.4),
+        gradient: LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [
+            Colors.transparent,
+            const Color(0xFF0E1D17).withValues(alpha: 0.76),
+            const Color(0xFF0E1D17).withValues(alpha: 0.76),
+            Colors.transparent,
+          ],
+          stops: const [0.0, 0.08, 0.92, 1.0],
+        ),
+        border: Border.symmetric(
+          horizontal: BorderSide(
+            color: borderColor.withValues(alpha: 0.45),
+            width: 1.0,
+          ),
+        ),
       ),
       child: child,
     );

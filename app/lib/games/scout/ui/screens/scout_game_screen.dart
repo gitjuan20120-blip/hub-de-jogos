@@ -27,7 +27,13 @@ class _ScoutGameScreenState extends State<ScoutGameScreen> {
   final GlobalKey _stackKey = GlobalKey();
   final GlobalKey _tableKey = GlobalKey();
   final GlobalKey _handKey = GlobalKey();
+  final Map<String, GlobalKey> _seatKeys = {};
   final ScrollController _opponentsScrollCtrl = ScrollController();
+
+  GlobalKey _seatKeyFor(String playerId) {
+    if (playerId == widget.controller.selfId) return _handKey;
+    return _seatKeys.putIfAbsent(playerId, () => GlobalKey());
+  }
   final ScrollController _handScrollCtrl = ScrollController();
 
   final Set<int> _selectedHandIndices = {};
@@ -120,12 +126,13 @@ class _ScoutGameScreenState extends State<ScoutGameScreen> {
       }
       if (hadPrev && state.activeSet.isNotEmpty) {
         final owner = state.playerById(state.activeSetOwnerId);
-        final isSelf = state.activeSetOwnerId == widget.controller.selfId;
+        final ownerId = state.activeSetOwnerId;
+        final isSelf = ownerId == widget.controller.selfId;
         final lead = state.activeSet.first;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           _flightCtrl.triggerFlight(
-            fromKey: isSelf ? _handKey : null,
+            fromKey: ownerId != null ? _seatKeyFor(ownerId) : null,
             toKey: _tableKey,
             stackKey: _stackKey,
             cardBackAsset: lead.assetPath,
@@ -535,6 +542,7 @@ class _ScoutGameScreenState extends State<ScoutGameScreen> {
     final isTableOwner = state.activeSetOwnerId == p.id;
 
     return Container(
+      key: _seatKeyFor(p.id),
       width: 158,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
@@ -741,25 +749,13 @@ class _ScoutGameScreenState extends State<ScoutGameScreen> {
     final turnName = state.currentPlayer?.name ?? '...';
     final isMyTurn = state.currentPlayer?.id == self.id;
 
-    // Cartas do Show diretamente sobre o picadeiro (sem caixa retangular pesada)
+    // Cartas do Show diretamente sobre o picadeiro (sem caixa retangular pesada e sem barra de tempo!)
     return Padding(
       key: _tableKey,
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
       child: Column(
         children: [
-          if (holdCaption != null &&
-              holdDuration != null &&
-              holdSeq != null) ...[
-            CardClearHoldPill(
-              identity: GameVisualIdentity.scout,
-              caption: holdCaption,
-              duration: holdDuration,
-              holdSeq: holdSeq,
-              accentColor: scoutGold,
-              onDismiss: onDismissHold,
-            ),
-            const SizedBox(height: 10),
-          ] else
+          if (holdCaption == null)
             Wrap(
               spacing: 8,
               runSpacing: 6,
@@ -895,24 +891,17 @@ class _ScoutGameScreenState extends State<ScoutGameScreen> {
             if (_capturedSetHold.isHolding &&
                 _capturedSetHold.heldValue != null &&
                 overrideCards == null) ...[
-              const SizedBox(height: 12),
-              CardClearHoldPill(
-                identity: GameVisualIdentity.scout,
-                caption: _capturedSetHold.caption ?? 'Show anterior capturado!',
-                duration: _capturedSetHold.duration,
-                holdSeq: _capturedSetHold.holdSeq,
-                accentColor: scoutAccent,
-                onDismiss: _capturedSetHold.clearNow,
-              ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 10),
               Opacity(
-                opacity: 0.78,
+                opacity: 0.72,
                 child: Wrap(
                   spacing: 6,
                   runSpacing: 6,
                   alignment: WrapAlignment.center,
                   children: _capturedSetHold.heldValue!
-                      .map((c) => ScoutCardWidget(card: c, width: 52))
+                      .map((c) => TabletopCardShadow(
+                            child: ScoutCardWidget(card: c, width: 52),
+                          ))
                       .toList(),
                 ),
               ),

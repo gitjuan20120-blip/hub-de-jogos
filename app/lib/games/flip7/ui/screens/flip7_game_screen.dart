@@ -32,23 +32,42 @@ class _Flip7GameScreenState extends State<Flip7GameScreen> {
   final GlobalKey _stackKey = GlobalKey();
   final GlobalKey _deckKey = GlobalKey();
   final GlobalKey _selfRowKey = GlobalKey();
+  final Map<String, GlobalKey> _seatKeys = {};
+  final Map<String, int> _lastPlayerCardCounts = {};
+  final ScrollController _opponentsScrollCtrl = ScrollController();
   int _lastLogCount = 0;
   Flip7Phase? _lastPhase;
-  String? _lastActionBannerText;
-  String? _lastActionAssetPath;
-  String? _lastActionActor;
+
+  GlobalKey _seatKeyFor(String playerId) {
+    if (playerId == widget.controller.selfId) return _selfRowKey;
+    return _seatKeys.putIfAbsent(playerId, () => GlobalKey());
+  }
 
   @override
   void initState() {
     super.initState();
-    _lastLogCount = widget.controller.state?.logs.length ?? 0;
-    _lastPhase = widget.controller.state?.phase;
+    final s = widget.controller.state;
+    _lastLogCount = s?.logs.length ?? 0;
+    _lastPhase = s?.phase;
+    if (s != null) {
+      for (final p in s.players) {
+        _lastPlayerCardCounts[p.id] = _totalCardsOf(p);
+      }
+    }
     widget.controller.addListener(_onChanged);
   }
+
+  int _totalCardsOf(Flip7Player p) =>
+      p.numberCards.length +
+      p.modifierCards.length +
+      p.actionCards.length +
+      (p.secondChanceCard != null ? 1 : 0) +
+      (p.bustedCard != null ? 1 : 0);
 
   @override
   void dispose() {
     widget.controller.removeListener(_onChanged);
+    _opponentsScrollCtrl.dispose();
     _drawAnim.dispose();
     _roundEndHold.dispose();
     super.dispose();
@@ -88,48 +107,52 @@ class _Flip7GameScreenState extends State<Flip7GameScreen> {
       );
     }
 
-    // Dispara animação direcional quando uma carta de Ação ou Número é virada/aplicada!
+    // Dispara voo direcional do Baralho Flip 7 direto para o assento do jogador que comprou a carta!
+    if (state != null) {
+      for (final p in state.players) {
+        final curCount = _totalCardsOf(p);
+        final prevCount = _lastPlayerCardCounts[p.id] ?? curCount;
+        _lastPlayerCardCounts[p.id] = curCount;
+        if (curCount > prevCount && p.id != widget.controller.selfId) {
+          final latestCard = p.bustedCard ??
+              (p.numberCards.isNotEmpty
+                  ? p.numberCards.last
+                  : (p.modifierCards.isNotEmpty
+                      ? p.modifierCards.last
+                      : (p.actionCards.isNotEmpty ? p.actionCards.last : null)));
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            _drawAnim.triggerFlight(
+              fromKey: _deckKey,
+              toKey: _seatKeyFor(p.id),
+              stackKey: _stackKey,
+              cardBackAsset: latestCard?.assetPath ?? Flip7Catalog.cardBackPath,
+              accentColor: const Color(0xFFF5B700),
+              fallbackStartFraction: const Offset(0.5, 0.45),
+              fallbackEndFraction: const Offset(0.5, 0.18),
+            );
+          });
+        }
+      }
+    }
+
     if (state != null && state.logs.length > _lastLogCount) {
-      final latestLog = state.logs.last.text;
       _lastLogCount = state.logs.length;
       final pending = state.activePendingAction;
       if (pending != null) {
-        final ownerName =
-            state.playerById(pending.ownerPlayerId)?.name ?? 'Jogador';
-        _lastActionActor = ownerName;
-        _lastActionBannerText = pending.card.displayName;
-        _lastActionAssetPath = pending.card.assetPath;
+        final ownerId = pending.ownerPlayerId;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           _drawAnim.triggerFlight(
             fromKey: _deckKey,
-            toKey: pending.ownerPlayerId == widget.controller.selfId
-                ? _selfRowKey
-                : null,
+            toKey: _seatKeyFor(ownerId),
             stackKey: _stackKey,
             cardBackAsset: pending.card.assetPath,
             accentColor: const Color(0xFF38BDF8),
-            actorLabel: '$ownerName tirou ${pending.card.displayName}!',
-            fallbackEndFraction: const Offset(0.5, 0.55),
-          );
-        });
-      } else if (latestLog.contains('Freeze') ||
-          latestLog.contains('Flip Three') ||
-          latestLog.contains('Second Chance') ||
-          latestLog.contains('2ª Chance')) {
-        _lastActionActor = latestLog.split(' ').first;
-        _lastActionBannerText = latestLog;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          _drawAnim.triggerFlight(
-            fromKey: _deckKey,
-            stackKey: _stackKey,
-            cardBackAsset: _lastActionAssetPath ?? Flip7Catalog.cardBackPath,
-            accentColor: const Color(0xFFF5B700),
-            actorLabel: latestLog.length > 28
-                ? '${latestLog.substring(0, 28)}...'
-                : latestLog,
-            fallbackEndFraction: const Offset(0.5, 0.62),
+            fallbackStartFraction: const Offset(0.5, 0.45),
+            fallbackEndFraction: ownerId == widget.controller.selfId
+                ? const Offset(0.5, 0.85)
+                : const Offset(0.5, 0.18),
           );
         });
       }
@@ -206,36 +229,35 @@ class _Flip7GameScreenState extends State<Flip7GameScreen> {
                 icon: const Icon(Icons.exit_to_app_rounded),
                 onPressed: _confirmLeave,
               ),
-              title: Row(
-                children: [
-                  const Text('FLIP 7'),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF5B700).withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFFF5B700)),
-                        ),
-                        child: Text(
-                          'RODADA ${state.round} • META ${state.targetScore}',
-                          maxLines: 1,
-                          softWrap: false,
-                          style: const TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w900,
-                            color: Color(0xFFF5B700),
-                          ),
+              title: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text('FLIP 7'),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF5B700).withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: const Color(0xFFF5B700)),
+                      ),
+                      child: Text(
+                        'RODADA ${state.round} • META ${state.targetScore}',
+                        maxLines: 1,
+                        softWrap: false,
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFFF5B700),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               actions: [
                 IconButton(
@@ -268,94 +290,50 @@ class _Flip7GameScreenState extends State<Flip7GameScreen> {
             ),
             body: GameEnvironmentBackdrop(
               identity: GameVisualIdentity.flip7,
-              scrimOverride: 0.36,
+              scrimOverride: 0.28,
               child: Stack(
                 key: _stackKey,
                 children: [
                   Column(
                     children: [
                       SharedVoiceBar(session: widget.controller),
+
+                      // Demais jogadores sentados ao redor da mesa Art Déco (cartas direto sobre a mesa, sem caixas!)
+                      _buildSeatedFlip7Opponents(context, state, others),
+
+                      // Centro da mesa: apenas o Baralho Flip 7 chamativo no centro (sem banners de notificação!)
                       Expanded(
-                        child: ListView(
-                          padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
-                          children: [
-                            if (state.lastAnnouncement != null)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 10),
-                                child: ThemedAtmosphereBox(
-                                  identity: GameVisualIdentity.flip7,
-                                  tag: 'SALÃO FLIP 7 • RODADA ${state.round}',
-                                  text: state.lastAnnouncement!,
-                                ),
-                              ),
-
-                          // Aviso pulsante quando o jogador precisa clicar no Baralho!
-                          if (mustClickDeck)
-                            DrawCardPromptBanner(
-                              title: _drawBannerTitle(state, self),
-                              subtitle: _drawBannerSubtitle(state, self),
-                              accentColor:
-                                  state.phase == Flip7Phase.flipThreeDraw
-                                      ? const Color(0xFFF5B700)
-                                      : const Color(0xFF4ADE80),
-                            ),
-
-                          // Painel da fase atual + Baralho Flip 7 empilhado sempre ao lado!
-                          _buildPhaseWithSideDeck(
-                            context,
-                            state,
-                            self,
-                            mustClickDeck: mustClickDeck,
-                            isMyTurn: isMyTurn,
-                            isMyAction: isMyAction,
-                          ),
-                          const SizedBox(height: 12),
-
-                          // Sua fileira de cartas na mesa
-                          KeyedSubtree(
-                            key: _selfRowKey,
-                            child: _buildPlayerTableCard(
-                              context,
-                              state,
-                              self,
-                              isSelf: true,
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-
-                          // Demais jogadores
-                          const Row(
-                            children: [
-                              Icon(Icons.groups_rounded,
-                                  size: 16, color: NoirTheme.textSecondary),
-                              SizedBox(width: 6),
-                              Text(
-                                'DEMAIS JOGADORES NA MESA',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 0.7,
-                                  color: NoirTheme.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          ...others.map((p) => _buildPlayerTableCard(
+                        child: Center(
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 660),
+                              child: _buildCenterArtDecoTable(
                                 context,
                                 state,
-                                p,
-                                isSelf: false,
-                              )),
-                        ],
+                                self,
+                                mustClickDeck: mustClickDeck,
+                                isMyTurn: isMyTurn,
+                                isMyAction: isMyAction,
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-                SharedDiscordVoiceOverlay(session: widget.controller),
-                CardDrawFlightOverlay(controller: _drawAnim),
-              ],
-            ),
+
+                      // Sua bandeja Art Déco personalizada na parte inferior da mesa
+                      if (state.phase != Flip7Phase.gameOver ||
+                          _roundEndHold.isHolding)
+                        KeyedSubtree(
+                          key: _selfRowKey,
+                          child: _buildSelfArtDecoTray(context, state, self),
+                        ),
+                    ],
+                  ),
+                  SharedDiscordVoiceOverlay(session: widget.controller),
+                  CardDrawFlightOverlay(controller: _drawAnim),
+                ],
+              ),
             ),
           ),
         ),
@@ -364,29 +342,201 @@ class _Flip7GameScreenState extends State<Flip7GameScreen> {
     );
   }
 
-  String _drawBannerTitle(Flip7State state, Flip7Player self) {
-    if (state.phase == Flip7Phase.initialDeal) {
-      return 'DISTRIBUIÇÃO INICIAL • VIRE SUA 1ª CARTA!';
-    }
-    if (state.phase == Flip7Phase.flipThreeDraw) {
-      return 'FLIP THREE! FALTAM ${self.flipThreeRemaining} CARTA(S)!';
-    }
-    return 'SUA VEZ! CLIQUE NO BARALHO PARA VIRAR (HIT)!';
+  /// Jogadores sentados ao redor da mesa Art Déco (cartas direto na mesa, sem caixas!)
+  Widget _buildSeatedFlip7Opponents(
+    BuildContext context,
+    Flip7State state,
+    List<Flip7Player> others,
+  ) {
+    if (others.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 6, 10, 2),
+      child: LayoutBuilder(
+        builder: (ctx, constraints) {
+          final fitInArc = others.length <= 4 && constraints.maxWidth >= 540;
+          if (fitInArc) {
+            return Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (int i = 0; i < others.length; i++)
+                  Flexible(
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        left: 4,
+                        right: 4,
+                        top: _seatArcDrop(i, others.length),
+                      ),
+                      child: _buildOpponentSeatOnTable(ctx, state, others[i]),
+                    ),
+                  ),
+              ],
+            );
+          }
+          return SizedBox(
+            height: 112,
+            child: ScrollConfiguration(
+              behavior: ScrollConfiguration.of(ctx).copyWith(
+                scrollbars: false,
+                dragDevices: const {
+                  PointerDeviceKind.touch,
+                  PointerDeviceKind.mouse,
+                  PointerDeviceKind.stylus,
+                  PointerDeviceKind.invertedStylus,
+                  PointerDeviceKind.trackpad,
+                },
+              ),
+              child: ListView.separated(
+                controller: _opponentsScrollCtrl,
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(
+                  parent: AlwaysScrollableScrollPhysics(),
+                ),
+                itemCount: others.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 12),
+                itemBuilder: (_, i) => SizedBox(
+                  width: 170,
+                  child: _buildOpponentSeatOnTable(ctx, state, others[i]),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
-  String _drawBannerSubtitle(Flip7State state, Flip7Player self) {
-    if (state.phase == Flip7Phase.initialDeal) {
-      return 'Clique no Baralho Flip 7 ao lado para comprar sua carta inicial da Rodada ${state.round}.';
-    }
-    if (state.phase == Flip7Phase.flipThreeDraw) {
-      return 'Clique no Baralho Flip 7 ao lado para virar a próxima carta do Flip Three (uma por vez).';
-    }
-    return self.hasAnyTableCard
-        ? 'Clique no Baralho ao lado para arriscar mais 1 carta, ou toque em PARAR (Stay) para garantir ${self.computeRoundScore()} pts.'
-        : 'Você ainda não tem cartas na mesa: clique no Baralho ao lado para virar uma carta!';
+  double _seatArcDrop(int index, int count) {
+    if (count <= 1) return 0;
+    final mid = (count - 1) / 2.0;
+    return ((index - mid).abs() * 9.0).clamp(0.0, 14.0);
   }
 
-  Widget _buildPhaseWithSideDeck(
+  Widget _buildOpponentSeatOnTable(
+      BuildContext context, Flip7State state, Flip7Player player) {
+    final isTurn = state.expectedDrawerPlayerId == player.id;
+    final statusColor = _statusColor(player.status);
+    final isDealer = state.dealerPlayer?.id == player.id;
+    final allCards = [
+      ...player.numberCards,
+      if (player.bustedCard != null) player.bustedCard!,
+      ...player.modifierCards,
+      if (player.secondChanceCard != null) player.secondChanceCard!,
+      ...player.actionCards,
+    ];
+
+    return Column(
+      key: _seatKeyFor(player.id),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: isTurn
+                ? const Color(0xFF4ADE80).withValues(alpha: 0.22)
+                : Colors.black.withValues(alpha: 0.50),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: isTurn
+                  ? const Color(0xFF4ADE80)
+                  : statusColor.withValues(alpha: 0.72),
+              width: isTurn ? 1.6 : 1.0,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnimatedMicIcon(
+                isMuted: player.isMuted,
+                audioLevel: widget.controller.voiceLevelForPlayer(player.id),
+                size: 13,
+              ),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  player.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 11,
+                    color: isTurn ? const Color(0xFF4ADE80) : Colors.white,
+                  ),
+                ),
+              ),
+              if (isDealer) ...[
+                const SizedBox(width: 4),
+                const Text(
+                  '★',
+                  style: TextStyle(
+                      fontSize: 10,
+                      color: Color(0xFF2DD4BF),
+                      fontWeight: FontWeight.w900),
+                ),
+              ],
+              const SizedBox(width: 5),
+              Text(
+                '${player.totalScore}p',
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w900,
+                  color: Color(0xFFF5B700),
+                ),
+              ),
+              if (player.status != Flip7PlayerStatus.active) ...[
+                const SizedBox(width: 4),
+                Text(
+                  player.status.label.toUpperCase(),
+                  style: TextStyle(
+                    fontSize: 8.5,
+                    fontWeight: FontWeight.w900,
+                    color: statusColor,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        if (allCards.isEmpty)
+          const SizedBox(height: 58)
+        else
+          SizedBox(
+            height: 70,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (int i = 0; i < allCards.length; i++)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: TabletopCardShadow(
+                        child: SizedBox(
+                          width: 46,
+                          child: Flip7CardWidget(
+                            card: allCards[i],
+                            busted: player.bustedCard != null &&
+                                allCards[i].id == player.bustedCard!.id,
+                            onTap: () => Flip7ZoomModal.showSwipeable(
+                              context,
+                              cards: allCards,
+                              initialIndex: i,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// Centro da mesa Art Déco: apenas o Baralho Flip 7 chamativo + botão PARAR (quando for sua vez)
+  Widget _buildCenterArtDecoTable(
     BuildContext context,
     Flip7State state,
     Flip7Player self, {
@@ -394,251 +544,75 @@ class _Flip7GameScreenState extends State<Flip7GameScreen> {
     required bool isMyTurn,
     required bool isMyAction,
   }) {
-    // Baralho Flip 7 apoiado diretamente sobre a mesa Art Déco (sem caixa retangular pesada)
-    final deckPanel = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TabletopCardShadow(
-            glowColor: mustClickDeck ? const Color(0xFFF5B700) : null,
-            child: StackedDrawDeckWidget(
-              key: _deckKey,
-              title: 'Baralho Flip 7',
-              cardCount: state.deckCount,
-              cardBackAsset: Flip7Catalog.cardBackPath,
-              accentColor: const Color(0xFFF5B700),
-              canDraw: mustClickDeck,
-              actionLabel: state.phase == Flip7Phase.flipThreeDraw
-                  ? 'VIRAR (${self.flipThreeRemaining})'
-                  : 'CLIQUE P/ VIRAR',
-              width: 84,
-              aspectRatio: 0.66,
-              onTap: mustClickDeck ? _onClickDeck : null,
-            ),
-          ),
-          if (state.discardCount > 0) ...[
-            const SizedBox(height: 6),
-            TabletopFloatingLabel(
-              text: 'Descarte: ${state.discardCount}',
-              color: const Color(0xFFB8C9CE),
-            ),
-          ],
-        ],
-      ),
-    );
-
-    if (_roundEndHold.isHolding) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: CardClearHoldPill(
-            identity: GameVisualIdentity.flip7,
-            caption: _roundEndHold.caption ?? 'Conferindo cartas finais...',
-            duration: _roundEndHold.duration,
-            holdSeq: _roundEndHold.holdSeq,
-            accentColor: const Color(0xFFF5B700),
-            onDismiss: _roundEndHold.clearNow,
-          ),
-        ),
-      );
+    if (state.phase == Flip7Phase.gameOver && !_roundEndHold.isHolding) {
+      return _buildGameOverCard(state);
+    }
+    if (state.phase == Flip7Phase.roundSummary && !_roundEndHold.isHolding) {
+      return _buildRoundSummaryCard(state);
     }
 
-    final mainPanel = _buildPhasePanel(
-      context,
-      state,
-      self,
-      isMyTurn: isMyTurn,
-      isMyAction: isMyAction,
-    );
+    final currentPts = self.computeRoundScore();
 
-    if (state.phase == Flip7Phase.gameOver ||
-        state.phase == Flip7Phase.roundSummary) {
-      return mainPanel;
-    }
-
-    return LayoutBuilder(
-      builder: (ctx, constraints) {
-        if (constraints.maxWidth >= 430) {
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: mainPanel),
-              const SizedBox(width: 10),
-              SizedBox(width: 122, child: deckPanel),
-            ],
-          );
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (state.phase == Flip7Phase.resolveAction && !_roundEndHold.isHolding)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: _buildResolveActionPanel(context, state, self, isMyAction),
+          ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Center(child: SizedBox(width: 132, child: deckPanel)),
-            const SizedBox(height: 10),
-            mainPanel,
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _buildPhasePanel(
-    BuildContext context,
-    Flip7State state,
-    Flip7Player self, {
-    required bool isMyTurn,
-    required bool isMyAction,
-  }) {
-    switch (state.phase) {
-      case Flip7Phase.initialDeal:
-        final who = state.playerById(state.expectedDrawerPlayerId);
-        return Card(
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'DISTRIBUIÇÃO INICIAL • RODADA ${state.round}',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w900,
-                    fontSize: 13,
-                    color: Color(0xFFF5B700),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  who?.id == self.id
-                      ? 'Clique no Baralho Flip 7 ao lado para virar sua carta inicial!'
-                      : 'Aguardando ${who?.name ?? "..."} virar a carta inicial...',
-                  style: const TextStyle(fontSize: 13),
-                ),
-              ],
-            ),
-          ),
-        );
-
-      case Flip7Phase.flipThreeDraw:
-        final target = state.playerById(state.flipThreeTargetId);
-        return Card(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-            side: const BorderSide(color: Color(0xFFF5B700), width: 2.0),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text(
-                  'FLIP THREE EM ANDAMENTO!',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w900,
-                    fontSize: 14,
-                    color: Color(0xFFF5B700),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  target?.id == self.id
-                      ? 'Você precisa virar mais ${self.flipThreeRemaining} carta(s)! Clique no Baralho ao lado uma vez por carta.'
-                      : '${target?.name ?? "..."} está virando as cartas do Flip Three (faltam ${target?.flipThreeRemaining ?? 0})...',
-                  style: const TextStyle(fontSize: 13),
-                ),
-              ],
-            ),
-          ),
-        );
-
-      case Flip7Phase.resolveAction:
-        return _buildResolveActionPanel(context, state, self, isMyAction);
-
-      case Flip7Phase.playerTurn:
-        if (!isMyTurn) {
-          return Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                children: [
-                  const Icon(Icons.hourglass_top_rounded,
-                      color: Color(0xFF2DD4BF)),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'Vez de ${state.currentPlayer?.name ?? "..."} escolher entre Hit (virar carta) ou Stay (parar)...',
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ],
+            TabletopCardShadow(
+              glowColor: mustClickDeck ? const Color(0xFFF5B700) : null,
+              child: StackedDrawDeckWidget(
+                key: _deckKey,
+                title: 'Baralho Flip 7',
+                cardCount: state.deckCount,
+                cardBackAsset: Flip7Catalog.cardBackPath,
+                accentColor: const Color(0xFFF5B700),
+                canDraw: mustClickDeck && !_roundEndHold.isHolding,
+                actionLabel: state.phase == Flip7Phase.flipThreeDraw
+                    ? 'VIRAR (${self.flipThreeRemaining})'
+                    : 'VIRAR CARTA',
+                width: 96,
+                aspectRatio: 0.66,
+                onTap: (mustClickDeck && !_roundEndHold.isHolding)
+                    ? _onClickDeck
+                    : null,
               ),
             ),
-          );
-        }
-
-        final currentPts = self.computeRoundScore();
-        return Card(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-            side: const BorderSide(color: Color(0xFF4ADE80), width: 1.8),
+            if (isMyTurn && self.hasAnyTableCard && !_roundEndHold.isHolding) ...[
+              const SizedBox(width: 20),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: Colors.black.withValues(alpha: 0.48),
+                  side: const BorderSide(color: Color(0xFFF5B700), width: 1.8),
+                  foregroundColor: const Color(0xFFF5B700),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                ),
+                onPressed: widget.controller.stay,
+                icon: const Icon(Icons.lock_rounded, size: 18),
+                label: Text(
+                  'PARAR (+$currentPts pts)',
+                  style: const TextStyle(fontWeight: FontWeight.w900),
+                ),
+              ),
+            ],
+          ],
+        ),
+        if (state.discardCount > 0) ...[
+          const SizedBox(height: 6),
+          TabletopFloatingLabel(
+            text: 'Descarte: ${state.discardCount}',
+            color: const Color(0xFFB8C9CE),
           ),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'SUA VEZ • ${self.numberCards.length}/7 NÚMEROS ($currentPts pts na rodada)',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w900,
-                    fontSize: 13,
-                    color: Color(0xFF4ADE80),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF18A999),
-                    foregroundColor: Colors.white,
-                  ),
-                  onPressed: _onClickDeck,
-                  icon: const Icon(Icons.style_rounded),
-                  label: const Text('PEDIR CARTA (HIT) — OU CLIQUE NO BARALHO'),
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    side: BorderSide(
-                      color: self.hasAnyTableCard
-                          ? const Color(0xFFF5B700)
-                          : Colors.white24,
-                      width: 1.5,
-                    ),
-                    foregroundColor: const Color(0xFFF5B700),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
-                  onPressed:
-                      self.hasAnyTableCard ? widget.controller.stay : null,
-                  icon: const Icon(Icons.lock_rounded, size: 18),
-                  label: Text(
-                    self.hasAnyTableCard
-                        ? 'PARAR (STAY) E GARANTIR +$currentPts PTS'
-                        : 'PARAR (precisa de ao menos 1 carta)',
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-
-      case Flip7Phase.roundSummary:
-        return _buildRoundSummaryCard(state);
-
-      case Flip7Phase.gameOver:
-        return _buildGameOverCard(state);
-
-      case Flip7Phase.lobby:
-        return const SizedBox.shrink();
-    }
+        ],
+      ],
+    );
   }
 
   Widget _buildResolveActionPanel(
@@ -655,17 +629,17 @@ class _Flip7GameScreenState extends State<Flip7GameScreen> {
     return Card(
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: Color(0xFF38BDF8), width: 2.0),
+        side: const BorderSide(color: Color(0xFF38BDF8), width: 1.8),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
                 SizedBox(
-                  width: 52,
+                  width: 50,
                   child: Flip7CardWidget(card: action.card, highlighted: true),
                 ),
                 const SizedBox(width: 12),
@@ -677,17 +651,17 @@ class _Flip7GameScreenState extends State<Flip7GameScreen> {
                         action.actionKind.displayName.toUpperCase(),
                         style: const TextStyle(
                           fontWeight: FontWeight.w900,
-                          fontSize: 14,
+                          fontSize: 13.5,
                           color: Color(0xFF38BDF8),
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 3),
                       Text(
                         isMyAction
                             ? action.actionKind.shortDescription
                             : 'Aguardando ${owner?.name ?? "..."} escolher o alvo...',
                         style: const TextStyle(
-                          fontSize: 12,
+                          fontSize: 11.8,
                           color: NoirTheme.textSecondary,
                         ),
                       ),
@@ -696,30 +670,8 @@ class _Flip7GameScreenState extends State<Flip7GameScreen> {
                 ),
               ],
             ),
-            if (_lastActionActor != null &&
-                _lastActionBannerText != null &&
-                state.phase != Flip7Phase.roundSummary &&
-                state.phase != Flip7Phase.gameOver) ...[
-              const SizedBox(height: 6),
-              CardPlayActorPill(
-                actorName: _lastActionActor!,
-                actionVerb: '•',
-                cardName: _lastActionBannerText!,
-                cardAssetPath: _lastActionAssetPath,
-                accentColor: const Color(0xFF38BDF8),
-              ),
-            ],
             if (isMyAction) ...[
-              const SizedBox(height: 12),
-              const Text(
-                'ESCOLHA O ALVO:',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w900,
-                  color: Color(0xFFF5B700),
-                ),
-              ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -745,150 +697,111 @@ class _Flip7GameScreenState extends State<Flip7GameScreen> {
     );
   }
 
-  Widget _buildPlayerTableCard(
+  Widget _buildSelfArtDecoTray(
     BuildContext context,
     Flip7State state,
-    Flip7Player player, {
-    required bool isSelf,
-  }) {
+    Flip7Player player,
+  ) {
     final isTurn = state.expectedDrawerPlayerId == player.id;
     final statusColor = _statusColor(player.status);
     final roundPts = player.computeRoundScore();
     final isDealer = state.dealerPlayer?.id == player.id;
 
-    final cardContent = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-              children: [
-                AnimatedMicIcon(
-                  isMuted: player.isMuted,
-                  audioLevel: widget.controller.voiceLevelForPlayer(player.id),
-                  size: 16,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          '${player.name}${isSelf ? " (Você)" : ""}',
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontWeight: FontWeight.w900,
-                            fontSize: isSelf ? 14 : 13,
-                            color: isSelf
-                                ? const Color(0xFFF5B700)
-                                : NoirTheme.textPrimary,
-                          ),
-                        ),
+    return ThemedPlayerHandTray(
+      identity: GameVisualIdentity.flip7,
+      isActiveTurn: isTurn,
+      highlightColor: const Color(0xFF4ADE80),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              AnimatedMicIcon(
+                isMuted: player.isMuted,
+                audioLevel: widget.controller.voiceLevelForPlayer(player.id),
+                size: 16,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      '${player.name} (Você)',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 13,
+                        color: Color(0xFFF5B700),
                       ),
-                      if (isDealer) ...[
-                        const SizedBox(width: 6),
-                        _pill('DEALER', const Color(0xFF2DD4BF)),
-                      ],
-                      const SizedBox(width: 6),
-                      _pill(player.status.label.toUpperCase(), statusColor),
-                    ],
-                  ),
+                    ),
+                    if (isDealer) _pill('DEALER', const Color(0xFF2DD4BF)),
+                    _pill(player.status.label.toUpperCase(), statusColor),
+                    Text(
+                      '• +$roundPts pts (${player.numberCards.length}/7)',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFFB8C9CE),
+                      ),
+                    ),
+                    if (player.hasSecondChance)
+                      _pill('🛡 2ª CHANCE', const Color(0xFFFB7185)),
+                  ],
                 ),
-                Text(
-                  '${player.totalScore}/${state.targetScore} pts',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w900,
-                    fontSize: 12.5,
-                    color: NoirTheme.badgeGold,
-                  ),
+              ),
+              Text(
+                '${player.totalScore}/${state.targetScore} pts',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 12.5,
+                  color: NoirTheme.badgeGold,
                 ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                Text(
-                  'Rodada: +$roundPts pts • ${player.numberCards.length}/7 números',
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    color: NoirTheme.textSecondary,
-                  ),
-                ),
-                if (player.hasSecondChance)
-                  _pill('🛡 2ª CHANCE ATIVA', const Color(0xFFFB7185)),
-                if (player.flipThreeRemaining > 0)
-                  _pill('FLIP 3: ${player.flipThreeRemaining}',
-                      const Color(0xFFF5B700)),
-              ],
-            ),
-            if (player.modifierCards.isNotEmpty ||
-                player.hasSecondChance ||
-                player.actionCards.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              _invisibleHorizontalStrip(
-                context,
-                height: isSelf ? 74 : 64,
-                cards: [
-                  ...player.modifierCards,
-                  if (player.secondChanceCard != null) player.secondChanceCard!,
-                  ...player.actionCards,
-                ],
-                cardWidth: isSelf ? 48 : 42,
               ),
             ],
-            const SizedBox(height: 8),
-            if (player.numberCards.isEmpty && player.bustedCard == null)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 6),
-                child: Text(
-                  'Nenhuma carta de número ainda.',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: NoirTheme.textSecondary,
-                  ),
-                ),
-              )
-            else
-              _invisibleHorizontalStrip(
-                context,
-                height: isSelf ? 114 : 90,
-                cards: [
-                  ...player.numberCards,
-                  if (player.bustedCard != null) player.bustedCard!,
-                ],
-                bustedCardId: player.bustedCard?.id,
-                cardWidth: isSelf ? 72 : 58,
-              ),
+          ),
+          if (player.modifierCards.isNotEmpty ||
+              player.hasSecondChance ||
+              player.actionCards.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            _invisibleHorizontalStrip(
+              context,
+              height: 66,
+              cards: [
+                ...player.modifierCards,
+                if (player.secondChanceCard != null) player.secondChanceCard!,
+                ...player.actionCards,
+              ],
+              cardWidth: 46,
+            ),
           ],
-        );
-
-    if (isSelf) {
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: ThemedPlayerHandTray(
-          identity: GameVisualIdentity.flip7,
-          isActiveTurn: isTurn,
-          highlightColor: const Color(0xFF4ADE80),
-          roundedCard: true,
-          padding: const EdgeInsets.all(12),
-          child: cardContent,
-        ),
-      );
-    }
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: isTurn ? const Color(0xFF4ADE80) : const Color(0xFF8F742C),
-          width: isTurn ? 2.0 : 1.1,
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(11),
-        child: cardContent,
+          const SizedBox(height: 6),
+          if (player.numberCards.isEmpty && player.bustedCard == null)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                'Clique no Baralho Flip 7 no centro para virar sua carta.',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: Color(0xFFB8C9CE),
+                ),
+              ),
+            )
+          else
+            _invisibleHorizontalStrip(
+              context,
+              height: 108,
+              cards: [
+                ...player.numberCards,
+                if (player.bustedCard != null) player.bustedCard!,
+              ],
+              bustedCardId: player.bustedCard?.id,
+              cardWidth: 70,
+            ),
+        ],
       ),
     );
   }

@@ -27,7 +27,13 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
   final GlobalKey _deckKey = GlobalKey();
   final GlobalKey _tableKey = GlobalKey();
   final GlobalKey _handKey = GlobalKey();
+  final Map<String, GlobalKey> _seatKeys = {};
   final ScrollController _teamScrollCtrl = ScrollController();
+
+  GlobalKey _seatKeyFor(String playerId) {
+    if (playerId == widget.controller.selfId) return _handKey;
+    return _seatKeys.putIfAbsent(playerId, () => GlobalKey());
+  }
   final ScrollController _handScrollCtrl = ScrollController();
   final CardDrawAnimationController _flightCtrl = CardDrawAnimationController();
   final CardClearHoldController<List<TheMindPlayedCard>> _tableClearHold =
@@ -124,10 +130,12 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
           ? TheMindCatalog.numberCardPath(topPlay.cardNumber)
           : TheMindCatalog.cardBackPath;
       final playedBySelf = topPlay?.playerId == widget.controller.selfId;
+      final originKey =
+          topPlay != null ? _seatKeyFor(topPlay.playerId) : null;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         _flightCtrl.triggerFlight(
-          fromKey: playedBySelf ? _handKey : null,
+          fromKey: originKey,
           toKey: _tableKey,
           stackKey: _stackKey,
           cardBackAsset: topAsset,
@@ -150,7 +158,7 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         _flightCtrl.triggerFlight(
-          fromKey: isSelf ? _handKey : null,
+          fromKey: _seatKeyFor(latestDisc.playerId),
           stackKey: _stackKey,
           cardBackAsset: TheMindCatalog.numberCardPath(latestDisc.cardNumber),
           accentColor: NoirTheme.crimsonGlow,
@@ -364,29 +372,15 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
                               ),
                             ),
 
-                          if (_tableClearHold.isHolding) ...[
-                            Center(
-                              child: Padding(
-                                padding: const EdgeInsets.only(bottom: 10),
-                                child: CardClearHoldPill(
-                                  identity: GameVisualIdentity.theMind,
-                                  caption: _tableClearHold.caption ??
-                                      'Última carta jogada na mesa',
-                                  duration: _tableClearHold.duration,
-                                  holdSeq: _tableClearHold.holdSeq,
-                                  accentColor: mindAccent,
-                                  onDismiss: _tableClearHold.clearNow,
-                                ),
-                              ),
-                            ),
+                          if (_tableClearHold.isHolding)
                             _buildCenterTable(
                               context,
                               state,
                               deckRemaining: deckRemaining,
                               isRealtime: false,
                               overrideTablePile: _tableClearHold.heldValue,
-                            ),
-                          ] else if (isEnded)
+                            )
+                          else if (isEnded)
                             _buildEndGamePanel(state)
                           else if (state.phase == TheMindPhase.levelClear)
                             _buildLevelClearPanel(state)
@@ -436,15 +430,15 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
     );
   }
 
+  /// Faixa natural e etérea de recursos (Vidas, Estrelas e Equipe sem caixas retangulares)
   Widget _buildResourcesAndTeamStrip(TheMindState state, TheMindPlayer self) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
-      color: const Color(0xFF0A0F24).withValues(alpha: 0.72),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 8, 14, 4),
       child: Column(
         children: [
           Row(
             children: [
-              // Reserva de Vidas (Coelho)
+              // Vidas (sem caixa ao redor)
               _resourceCounter(
                 assetPath: TheMindCatalog.lifeCardPath,
                 label: 'Vidas',
@@ -452,8 +446,8 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
                 max: TheMindState.maxLivesCap,
                 accent: const Color(0xFFFB7185),
               ),
-              const SizedBox(width: 8),
-              // Reserva de Estrelas Ninjas
+              const SizedBox(width: 18),
+              // Estrelas Ninjas (sem caixa ao redor)
               _resourceCounter(
                 assetPath: TheMindCatalog.shurikenCardPath,
                 label: 'Estrelas',
@@ -462,28 +456,22 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
                 accent: mindAccent,
               ),
               const Spacer(),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: NoirTheme.surface,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: mindGlow.withValues(alpha: 0.55)),
-                ),
-                child: Text(
-                  'Restam ${state.totalRemainingCards} carta(s)',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: mindGlow,
-                  ),
+              Text(
+                'Restam ${state.totalRemainingCards} carta(s)',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: mindGlow.withValues(alpha: 0.92),
+                  shadows: const [
+                    Shadow(color: Colors.black87, blurRadius: 6),
+                  ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           SizedBox(
-            height: 44,
+            height: 36,
             child: ScrollConfiguration(
               behavior: ScrollConfiguration.of(context).copyWith(
                 scrollbars: false,
@@ -499,17 +487,15 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
                 controller: _teamScrollCtrl,
                 scrollDirection: Axis.horizontal,
                 itemCount: state.players.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                separatorBuilder: (_, __) => const SizedBox(width: 12),
                 itemBuilder: (_, i) {
                   final p = state.players[i];
                   final isSelf = p.id == self.id;
-                  Color border = NoirTheme.border;
                   IconData? statusIcon;
                   Color? iconColor;
 
                   if (state.phase == TheMindPhase.syncCheck) {
                     if (p.visibleHandCount == 0 || p.isReady) {
-                      border = NoirTheme.locationGreen;
                       statusIcon = Icons.check_circle_rounded;
                       iconColor = NoirTheme.locationGreen;
                     } else {
@@ -518,26 +504,23 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
                     }
                   } else if (state.phase == TheMindPhase.shurikenVote) {
                     if (p.shurikenVote == true) {
-                      border = NoirTheme.locationGreen;
                       statusIcon = Icons.thumb_up_alt_rounded;
                       iconColor = NoirTheme.locationGreen;
                     } else {
                       statusIcon = Icons.how_to_vote_rounded;
                       iconColor = mindAccent;
                     }
-                  } else if (p.visibleHandCount == 0) {
-                    border = NoirTheme.locationGreen.withValues(alpha: 0.7);
                   }
 
                   return Container(
+                    key: isSelf ? null : _seatKeyFor(p.id),
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
                       color: isSelf
                           ? mindAccent.withValues(alpha: 0.16)
-                          : NoirTheme.surface,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: border),
+                          : Colors.black.withValues(alpha: 0.28),
+                      borderRadius: BorderRadius.circular(999),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -548,9 +531,13 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
                         ],
                         Text(
                           isSelf ? '${p.name} (Você)' : p.name,
-                          style: const TextStyle(
-                            fontSize: 11.5,
+                          style: TextStyle(
+                            fontSize: 12,
                             fontWeight: FontWeight.w800,
+                            color: isSelf ? mindAccent : Colors.white,
+                            shadows: const [
+                              Shadow(color: Colors.black87, blurRadius: 4),
+                            ],
                           ),
                         ),
                         const SizedBox(width: 6),
@@ -558,7 +545,7 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
                           '🃏${p.visibleHandCount}',
                           style: const TextStyle(
                             fontSize: 11,
-                            color: NoirTheme.textSecondary,
+                            color: Color(0xFFB4C0E0),
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -581,37 +568,50 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
     required int max,
     required Color accent,
   }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: accent.withValues(alpha: 0.65)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ClipRRect(
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        TabletopCardShadow(
+          glowColor: accent,
+          child: ClipRRect(
             borderRadius: BorderRadius.circular(4),
             child: Image.asset(
               assetPath,
-              width: 18,
-              height: 26,
+              width: 20,
+              height: 28,
               cacheWidth: 64,
               fit: BoxFit.cover,
             ),
           ),
-          const SizedBox(width: 6),
-          Text(
-            '$label: $count/$max',
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w900,
-              color: accent,
+        ),
+        const SizedBox(width: 7),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '$count/$max',
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w900,
+                color: accent,
+                height: 1.0,
+                shadows: const [
+                  Shadow(color: Colors.black, blurRadius: 6),
+                ],
+              ),
             ),
-          ),
-        ],
-      ),
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 9.5,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFFB4C0E0),
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -621,46 +621,48 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
         .where((p) => p.visibleHandCount > 0 && !p.isReady)
         .length;
 
+    // Diálogo etéreo e orgânico integrado diretamente ao santuário cósmico (sem caixa retangular pesada!)
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
+        gradient: RadialGradient(
+          center: Alignment.center,
+          radius: 1.3,
           colors: [
-            const Color(0xFF0C2340),
-            NoirTheme.surface,
+            const Color(0xFF0E2A4D).withValues(alpha: 0.56),
+            Colors.transparent,
           ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: mindGlow, width: 1.5),
       ),
       child: Column(
         children: [
           const Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.self_improvement_rounded, color: mindGlow, size: 24),
+              Icon(Icons.self_improvement_rounded, color: mindGlow, size: 22),
               SizedBox(width: 8),
               Text(
-                'FASE DE CONCENTRAÇÃO MENTAL',
+                'CONCENTRAÇÃO MENTAL',
                 style: TextStyle(
                   fontWeight: FontWeight.w900,
                   fontSize: 14,
+                  letterSpacing: 1.1,
                   color: mindGlow,
+                  shadows: [Shadow(color: Colors.black, blurRadius: 8)],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 5),
           const Text(
-            'Olhe suas cartas em silêncio absoluto. Quando estiver concentrado, toque em "Pronto / Concentrar" para liberar a mesa em tempo real.',
+            'Olhe suas cartas em silêncio absoluto e toque em "Pronto / Concentrar" para liberar a mesa.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 12,
-              color: NoirTheme.textSecondary,
+              color: Color(0xFFD5DEF5),
               height: 1.35,
+              shadows: [Shadow(color: Colors.black87, blurRadius: 6)],
             ),
           ),
           const SizedBox(height: 12),
@@ -669,8 +671,11 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: mindGlow,
                 foregroundColor: const Color(0xFF06101E),
+                elevation: 8,
+                shadowColor: mindGlow.withValues(alpha: 0.6),
+                shape: const StadiumBorder(),
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                    const EdgeInsets.symmetric(horizontal: 26, vertical: 12),
               ),
               onPressed: () => widget.controller.setReady(true),
               icon: const Icon(Icons.back_hand_rounded),
@@ -680,20 +685,13 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
               ),
             )
           else
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                color: NoirTheme.locationGreen.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: NoirTheme.locationGreen),
-              ),
-              child: Text(
-                'Você está sincronizado! Aguardando $waiting colega(s)...',
-                style: const TextStyle(
-                  fontWeight: FontWeight.w800,
-                  color: NoirTheme.locationGreen,
-                  fontSize: 12,
-                ),
+            Text(
+              'Você está sincronizado! Aguardando $waiting colega(s)...',
+              style: const TextStyle(
+                fontWeight: FontWeight.w800,
+                color: NoirTheme.locationGreen,
+                fontSize: 12.5,
+                shadows: [Shadow(color: Colors.black, blurRadius: 6)],
               ),
             ),
         ],
@@ -707,12 +705,17 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
     final alreadyVoted = self.shurikenVote != null;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFF231308),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: mindAccent, width: 1.8),
+        gradient: RadialGradient(
+          center: Alignment.center,
+          radius: 1.3,
+          colors: [
+            const Color(0xFF3A1D0A).withValues(alpha: 0.65),
+            Colors.transparent,
+          ],
+        ),
       ),
       child: Column(
         children: [
@@ -730,13 +733,14 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
                 ),
               ),
               const SizedBox(width: 10),
-              Expanded(
+              Flexible(
                 child: Text(
-                  '$requester pediu ESTRELA NINJA! (Votação Unânime)',
+                  '$requester pediu ESTRELA NINJA! (Unânime)',
                   style: const TextStyle(
                     fontWeight: FontWeight.w900,
                     fontSize: 13.5,
                     color: mindAccent,
+                    shadows: [Shadow(color: Colors.black, blurRadius: 6)],
                   ),
                 ),
               ),
@@ -744,35 +748,36 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
           ),
           const SizedBox(height: 6),
           const Text(
-            'Se TODOS concordarem, gasta-se 1 Estrela Ninja e cada jogador descarta sua menor carta virada para cima. Se 1 recusar, a estrela é preservada.',
-            style: TextStyle(fontSize: 12, color: NoirTheme.textSecondary),
+            'Se TODOS concordarem, cada jogador descarta sua menor carta virada para cima.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12, color: Color(0xFFD5DEF5)),
           ),
           const SizedBox(height: 10),
           if (!alreadyVoted)
-            Row(
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              alignment: WrapAlignment.center,
               children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: NoirTheme.crimsonGlow,
-                      side: const BorderSide(color: NoirTheme.crimsonGlow),
-                    ),
-                    onPressed: () => widget.controller.voteShuriken(false),
-                    icon: const Icon(Icons.close_rounded),
-                    label: const Text('RECUSAR'),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: NoirTheme.crimsonGlow,
+                    side: const BorderSide(color: NoirTheme.crimsonGlow),
+                    shape: const StadiumBorder(),
                   ),
+                  onPressed: () => widget.controller.voteShuriken(false),
+                  icon: const Icon(Icons.close_rounded),
+                  label: const Text('RECUSAR'),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: mindAccent,
-                      foregroundColor: Colors.white,
-                    ),
-                    onPressed: () => widget.controller.voteShuriken(true),
-                    icon: const Icon(Icons.check_rounded),
-                    label: const Text('CONCORDAR'),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: mindAccent,
+                    foregroundColor: Colors.white,
+                    shape: const StadiumBorder(),
                   ),
+                  onPressed: () => widget.controller.voteShuriken(true),
+                  icon: const Icon(Icons.check_rounded),
+                  label: const Text('CONCORDAR'),
                 ),
               ],
             )

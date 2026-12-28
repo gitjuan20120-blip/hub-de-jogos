@@ -24,10 +24,13 @@ class CardClearHoldController<T> extends ChangeNotifier {
   bool get isHolding => _heldValue != null;
 
   /// Mantém [value] visível na mesa durante [duration] (padrão 2,3 s).
+  /// Opcionalmente chama [onExpire] exatamente quando o delay termina (ex.: para
+  /// animar as cartas voando da mesa até o vencedor no Fishing).
   void hold(
     T value, {
     required String caption,
     Duration? duration,
+    VoidCallback? onExpire,
   }) {
     if (_disposed) return;
     _timer?.cancel();
@@ -41,6 +44,7 @@ class CardClearHoldController<T> extends ChangeNotifier {
       _heldValue = null;
       _caption = null;
       notifyListeners();
+      onExpire?.call();
     });
   }
 

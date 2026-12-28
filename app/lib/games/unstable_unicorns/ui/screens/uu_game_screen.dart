@@ -33,6 +33,12 @@ class _UuGameScreenState extends State<UuGameScreen>
   final GlobalKey _ownStableKey = GlobalKey();
   final GlobalKey _opponentsKey = GlobalKey();
   final GlobalKey _handKey = GlobalKey();
+  final Map<String, GlobalKey> _seatKeys = {};
+
+  GlobalKey _seatKeyFor(String playerId) {
+    if (playerId == widget.controller.selfId) return _handKey;
+    return _seatKeys.putIfAbsent(playerId, () => GlobalKey());
+  }
   late final AnimationController _drawAnimCtrl;
   int _lastSeenDrawSeq = 0;
   int _lastDiscardCount = 0;
@@ -92,14 +98,18 @@ class _UuGameScreenState extends State<UuGameScreen>
             ns.pendingPlay.targetPlayerId == widget.controller.selfId;
         final toKey = card.type == UuCardType.magic
             ? _discardKey
-            : (targetIsSelf ? _ownStableKey : _opponentsKey);
+            : (targetIsSelf
+                ? _ownStableKey
+                : (ns.pendingPlay.targetPlayerId != null
+                    ? _seatKeyFor(ns.pendingPlay.targetPlayerId!)
+                    : _opponentsKey));
         _lastPlayedActor = caster?.name ?? 'Jogador';
         _lastPlayedVerb = 'jogou';
         _lastPlayedCard = card;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           _flightCtrl.triggerFlight(
-            fromKey: isSelf ? _handKey : _opponentsKey,
+            fromKey: _seatKeyFor(ns.pendingPlay.playerId),
             toKey: toKey,
             stackKey: _stackKey,
             cardBackAsset: card.assetPath,
@@ -122,7 +132,7 @@ class _UuGameScreenState extends State<UuGameScreen>
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           _flightCtrl.triggerFlight(
-            fromKey: isSelf ? _handKey : _opponentsKey,
+            fromKey: _seatKeyFor(neighEntry.playerId),
             toKey: _discardKey,
             stackKey: _stackKey,
             cardBackAsset: neighCard.assetPath,
@@ -160,13 +170,14 @@ class _UuGameScreenState extends State<UuGameScreen>
       if (_lastPlayedCard?.id != topDisc.id) {
         final actorName = s.activePlayer?.name ?? 'Jogador';
         final isSelf = s.activePlayer?.id == widget.controller.selfId;
+        final activeId = s.activePlayer?.id;
         _lastPlayedActor = actorName;
         _lastPlayedVerb = 'descartou';
         _lastPlayedCard = topDisc;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           _flightCtrl.triggerFlight(
-            fromKey: isSelf ? _handKey : _opponentsKey,
+            fromKey: activeId != null ? _seatKeyFor(activeId) : _opponentsKey,
             toKey: _discardKey,
             stackKey: _stackKey,
             cardBackAsset: topDisc.assetPath,
@@ -647,40 +658,25 @@ class _UuGameScreenState extends State<UuGameScreen>
                               ),
                             ),
 
-                            // Delay de 2,2s para visualizar a pilha de cartas resolvida/cancelada antes de desaparecer
+                            // Delay silencioso de 2,2s para visualizar as cartas resolvidas/canceladas direto na mesa (sem linha/barra de tempo!)
                             if (_resolvedPlayHold.isHolding &&
                                 _resolvedPlayHold.heldValue != null &&
                                 state.phase != UuPhase.neighWindow) ...[
                               Center(
-                                child: Column(
-                                  children: [
-                                    CardClearHoldPill(
-                                      identity:
-                                          GameVisualIdentity.unstableUnicorns,
-                                      caption: _resolvedPlayHold.caption ??
-                                          'Jogada resolvida',
-                                      duration: _resolvedPlayHold.duration,
-                                      holdSeq: _resolvedPlayHold.holdSeq,
-                                      accentColor: uuGold,
-                                      onDismiss: _resolvedPlayHold.clearNow,
-                                    ),
-                                    const SizedBox(height: 6),
-                                    Wrap(
-                                      spacing: 8,
-                                      alignment: WrapAlignment.center,
-                                      children: _resolvedPlayHold.heldValue!
-                                          .map((c) => TabletopCardShadow(
-                                                child: UuCardWidget(
-                                                  card: c,
-                                                  width: 66,
-                                                  height: 92,
-                                                  onTap: () => showUuCardZoom(
-                                                      context, c),
-                                                ),
-                                              ))
-                                          .toList(),
-                                    ),
-                                  ],
+                                child: Wrap(
+                                  spacing: 8,
+                                  alignment: WrapAlignment.center,
+                                  children: _resolvedPlayHold.heldValue!
+                                      .map((c) => TabletopCardShadow(
+                                            child: UuCardWidget(
+                                              card: c,
+                                              width: 66,
+                                              height: 92,
+                                              onTap: () =>
+                                                  showUuCardZoom(context, c),
+                                            ),
+                                          ))
+                                      .toList(),
                                 ),
                               ),
                               const SizedBox(height: 8),
@@ -856,6 +852,7 @@ class _UuGameScreenState extends State<UuGameScreen>
   }) {
     final allCards = opp.allStableCards;
     return Container(
+      key: _seatKeyFor(opp.id),
       width: 240,
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(

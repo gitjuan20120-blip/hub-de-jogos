@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/game_atmosphere.dart';
@@ -30,11 +31,18 @@ class _CoupGameScreenState extends State<CoupGameScreen> {
   final GlobalKey _stackKey = GlobalKey();
   final GlobalKey _courtDeckKey = GlobalKey();
   final GlobalKey _selfHandKey = GlobalKey();
+  final Map<String, GlobalKey> _seatKeys = {};
+  final ScrollController _opponentsScrollCtrl = ScrollController();
   String? _lastPendingActionKey;
   CoupCharacter? _lastClaimedChar;
   String? _lastClaimedActor;
   CoupPhase? _lastPhase;
   int _lastLogCount = 0;
+
+  GlobalKey _seatKeyFor(String playerId) {
+    if (playerId == widget.controller.selfId) return _selfHandKey;
+    return _seatKeys.putIfAbsent(playerId, () => GlobalKey());
+  }
 
   @override
   void initState() {
@@ -48,6 +56,7 @@ class _CoupGameScreenState extends State<CoupGameScreen> {
   @override
   void dispose() {
     widget.controller.removeListener(_onChanged);
+    _opponentsScrollCtrl.dispose();
     _drawAnim.dispose();
     _revealedCardHold.dispose();
     super.dispose();
@@ -102,18 +111,20 @@ class _CoupGameScreenState extends State<CoupGameScreen> {
         _lastClaimedActor = actorName;
         final isSelf = actorId == widget.controller.selfId;
         final verb = pa.blockerCharacter != null ? 'bloqueou com' : 'usou';
+        final originKey =
+            actorId != null ? _seatKeyFor(actorId) : (isSelf ? _selfHandKey : null);
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           _drawAnim.triggerFlight(
-            fromKey: isSelf ? _selfHandKey : null,
+            fromKey: originKey,
             toKey: _courtDeckKey,
             stackKey: _stackKey,
             cardBackAsset: claimed.assetPath,
             accentColor: NoirTheme.badgeGold,
             actorLabel: '$actorName $verb ${claimed.displayName}!',
             fallbackStartFraction:
-                isSelf ? const Offset(0.5, 0.55) : const Offset(0.5, 0.78),
-            fallbackEndFraction: const Offset(0.75, 0.28),
+                isSelf ? const Offset(0.5, 0.85) : const Offset(0.5, 0.22),
+            fallbackEndFraction: const Offset(0.5, 0.48),
           );
         });
       }
@@ -207,28 +218,33 @@ class _CoupGameScreenState extends State<CoupGameScreen> {
                 icon: const Icon(Icons.exit_to_app_rounded),
                 onPressed: _confirmLeave,
               ),
-              title: Row(
-                children: [
-                  const Text('COUP'),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: NoirTheme.surfaceElevated,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: NoirTheme.border),
-                    ),
-                    child: Text(
-                      'Corte: ${state.deckRemainingCount}',
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
-                        color: NoirTheme.badgeGold,
+              title: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text('COUP'),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: NoirTheme.surfaceElevated,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: NoirTheme.border),
+                      ),
+                      child: Text(
+                        'Corte: ${state.deckRemainingCount}',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: NoirTheme.badgeGold,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               actions: [
                 IconButton(
@@ -247,116 +263,61 @@ class _CoupGameScreenState extends State<CoupGameScreen> {
             ),
             body: GameEnvironmentBackdrop(
               identity: GameVisualIdentity.coup,
-              scrimOverride: 0.38,
+              scrimOverride: 0.30,
               child: Stack(
                 key: _stackKey,
                 children: [
                   Column(
                     children: [
                       SharedVoiceBar(session: widget.controller),
+
+                      // Jogadores sentados ao redor da mesa real (cartas apoiadas direto no veludo, sem caixas)
+                      _buildSeatedCourtOpponents(
+                          context, state, othersClockwise),
+
+                      // Centro da Mesa Real: Baralho da Corte centralizado + ações
                       Expanded(
-                        child: ListView(
-                          padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
-                          children: [
-                            if (state.lastAnnouncement != null)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 10),
-                                child: ThemedAtmosphereBox(
-                                  identity: GameVisualIdentity.coup,
-                                  tag: 'DECRETO DA CORTE REAL',
-                                  text: state.lastAnnouncement!,
-                                  icon: Icons.workspace_premium_rounded,
-                                ),
-                              ),
-
-                          // Aviso destacado quando você precisa clicar no Baralho da Corte para comprar carta(s)
-                          if (state.phase == CoupPhase.awaitingCourtDraw &&
-                              state.pendingAction?.drawPlayerId == self.id)
-                            DrawCardPromptBanner(
-                              title:
-                                  'VOCÊ PRECISA COMPRAR ${state.pendingAction!.drawCount} CARTA(S)!',
-                              subtitle: _courtDrawPromptSubtitle(
-                                  state.pendingAction!),
-                              accentColor: NoirTheme.badgeGold,
-                            ),
-
-                          // Carta revelada/contestada retida visivelmente sobre a mesa por 2,4s antes de sumir
-                          if (_revealedCardHold.isHolding &&
-                              _revealedCardHold.heldValue != null) ...[
-                            Center(
-                              child: Column(
-                                children: [
-                                  CardClearHoldPill(
-                                    identity: GameVisualIdentity.coup,
-                                    caption: _revealedCardHold.caption ??
-                                        'Carta revelada na Corte',
-                                    duration: _revealedCardHold.duration,
-                                    holdSeq: _revealedCardHold.holdSeq,
-                                    accentColor: NoirTheme.badgeGold,
-                                    onDismiss: _revealedCardHold.clearNow,
-                                  ),
-                                  const SizedBox(height: 8),
-                                  TabletopCardShadow(
-                                    glowColor: NoirTheme.badgeGold,
-                                    child: SizedBox(
-                                      width: 92,
-                                      child: CoupCardWidget(
-                                        card: CoupInfluenceCard(
-                                          id: 'held_preview',
-                                          character:
-                                              _revealedCardHold.heldValue,
-                                          isRevealed: false,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                          ],
-
-                          // Painel interativo da fase atual + Baralho da Corte apoiado direto na mesa
-                          _buildPhaseAndCourtDeckRow(context, state, self),
-                          const SizedBox(height: 12),
-
-                          // Suas cartas e moedas
-                          KeyedSubtree(
-                            key: _selfHandKey,
-                            child: _buildSelfHandCard(context, state, self),
-                          ),
-                          const SizedBox(height: 14),
-
-                          // Demais jogadores na ordem horária
-                          const Row(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+                          child: Column(
                             children: [
-                              Icon(Icons.rotate_right_rounded,
-                                  size: 15, color: NoirTheme.textSecondary),
-                              SizedBox(width: 6),
-                              Text(
-                                'JOGADORES NA CORTE (SENTIDO HORÁRIO)',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 0.7,
-                                  color: NoirTheme.textSecondary,
+                              if (state.lastAnnouncement != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 10),
+                                  child: TabletopFloatingLabel(
+                                    icon: Icons.workspace_premium_rounded,
+                                    text: state.lastAnnouncement!,
+                                    color: NoirTheme.badgeGold,
+                                  ),
                                 ),
+
+                              // Centro da mesa: Baralho da Corte + última carta revelada (delay silencioso 2,4s)
+                              _buildCenterCourtDeckArea(state, self),
+                              const SizedBox(height: 12),
+
+                              // Painel contextual da fase atual (ações, resposta, troca ou fim de jogo)
+                              ConstrainedBox(
+                                constraints:
+                                    const BoxConstraints(maxWidth: 680),
+                                child: _buildPhasePanel(context, state, self),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 8),
-                          ...othersClockwise.map(
-                            (p) => _buildOpponentCard(context, state, p),
-                          ),
-                        ],
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-                SharedDiscordVoiceOverlay(session: widget.controller),
-                CardDrawFlightOverlay(controller: _drawAnim),
-              ],
-            ),
+
+                      // Seu assento na parte inferior da mesa (bandeja real personalizada)
+                      if (state.phase != CoupPhase.gameOver)
+                        KeyedSubtree(
+                          key: _selfHandKey,
+                          child: _buildSelfHandCard(context, state, self),
+                        ),
+                    ],
+                  ),
+                  SharedDiscordVoiceOverlay(session: widget.controller),
+                  CardDrawFlightOverlay(controller: _drawAnim),
+                ],
+              ),
             ),
           ),
         ),
@@ -375,187 +336,157 @@ class _CoupGameScreenState extends State<CoupGameScreen> {
     return list;
   }
 
-  Widget _buildSelfHandCard(
-      BuildContext context, CoupState state, CoupPlayer self) {
-    final isMyTurn = state.phase == CoupPhase.awaitingAction &&
-        state.currentTurnPlayer?.id == self.id;
-    return ThemedPlayerHandTray(
-      identity: GameVisualIdentity.coup,
-      isActiveTurn: isMyTurn,
-      highlightColor: NoirTheme.badgeGold,
-      roundedCard: true,
-      padding: const EdgeInsets.all(14),
-      child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+  Widget _buildSeatedCourtOpponents(
+    BuildContext context,
+    CoupState state,
+    List<CoupPlayer> others,
+  ) {
+    if (others.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 6, 10, 2),
+      child: LayoutBuilder(
+        builder: (ctx, constraints) {
+          final fitInArc = others.length <= 4 && constraints.maxWidth >= 430;
+          if (fitInArc) {
+            return Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                AnimatedMicIcon(
-                  isMuted: self.isMuted,
-                  audioLevel: widget.controller.voiceLevelForPlayer(self.id),
-                  size: 17,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    'SUAS INFLUÊNCIAS (${self.name})',
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w900,
-                      color: NoirTheme.badgeGold,
+                for (int i = 0; i < others.length; i++)
+                  Flexible(
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        left: 4,
+                        right: 4,
+                        top: _seatArcDrop(i, others.length),
+                      ),
+                      child: _buildOpponentSeatOnTable(ctx, state, others[i]),
                     ),
                   ),
+              ],
+            );
+          }
+          return SizedBox(
+            height: 128,
+            child: ScrollConfiguration(
+              behavior: ScrollConfiguration.of(ctx).copyWith(
+                scrollbars: false,
+                dragDevices: const {
+                  PointerDeviceKind.touch,
+                  PointerDeviceKind.mouse,
+                  PointerDeviceKind.stylus,
+                  PointerDeviceKind.invertedStylus,
+                  PointerDeviceKind.trackpad,
+                },
+              ),
+              child: ListView.separated(
+                controller: _opponentsScrollCtrl,
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(
+                  parent: AlwaysScrollableScrollPhysics(),
                 ),
-                CoupCoinsBadge(coins: self.coins),
-              ],
+                itemCount: others.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 12),
+                itemBuilder: (_, i) => SizedBox(
+                  width: 136,
+                  child: _buildOpponentSeatOnTable(ctx, state, others[i]),
+                ),
+              ),
             ),
-            const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                for (int cIdx = 0; cIdx < self.cards.length; cIdx++)
-                  Builder(builder: (_) {
-                    final card = self.cards[cIdx];
-                    final ch = card.character;
-                    final visibleChars = self.cards
-                        .map((c) => c.character)
-                        .whereType<CoupCharacter>()
-                        .toList();
-                    final vIdx = ch == null ? 0 : visibleChars.indexOf(ch);
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: SizedBox(
-                        width: 112,
-                        child: Column(
-                          children: [
-                            CoupCardWidget(
-                              card: card,
-                              onZoomTap: ch == null
-                                  ? null
-                                  : () => CoupZoomModal.showSwipeableCharacters(
-                                        context,
-                                        characters: visibleChars,
-                                        initialIndex: vIdx < 0 ? 0 : vIdx,
-                                      ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              ch?.displayName ?? 'Oculta',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w800,
-                                color: card.isRevealed
-                                    ? NoirTheme.crimsonGlow
-                                    : NoirTheme.textPrimary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  }),
-              ],
-            ),
-          ],
-        ),
-      );
+          );
+        },
+      ),
+    );
   }
 
-  Widget _buildOpponentCard(
+  double _seatArcDrop(int index, int count) {
+    if (count <= 1) return 0;
+    final mid = (count - 1) / 2.0;
+    return ((index - mid).abs() * 10.0).clamp(0.0, 16.0);
+  }
+
+  /// Assento de oponente diretamente ao redor da mesa real (sem caixa em volta das cartas!)
+  Widget _buildOpponentSeatOnTable(
       BuildContext context, CoupState state, CoupPlayer player) {
     final isTurn = state.currentTurnPlayer?.id == player.id &&
         state.phase != CoupPhase.gameOver;
     return Opacity(
-      opacity: player.isAlive ? 1.0 : 0.55,
-      child: Card(
-        margin: const EdgeInsets.only(bottom: 10),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(
-            color: isTurn ? NoirTheme.weaponCyan : NoirTheme.border,
-            width: isTurn ? 1.9 : 1.0,
-          ),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        AnimatedMicIcon(
-                          isMuted: player.isMuted,
-                          audioLevel:
-                              widget.controller.voiceLevelForPlayer(player.id),
-                          size: 16,
-                        ),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            player.name,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 14,
-                            ),
-                          ),
-                        ),
-                        if (isTurn) ...[
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color:
-                                  NoirTheme.weaponCyan.withValues(alpha: 0.2),
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: NoirTheme.weaponCyan),
-                            ),
-                            child: const Text(
-                              'TURNO',
-                              style: TextStyle(
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w900,
-                                color: NoirTheme.weaponCyan,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
+      opacity: player.isAlive ? 1.0 : 0.45,
+      child: Column(
+        key: _seatKeyFor(player.id),
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Plaquinha discreta do jogador + moedas (sem caixa nas cartas)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: isTurn
+                  ? NoirTheme.badgeGold.withValues(alpha: 0.24)
+                  : Colors.black.withValues(alpha: 0.52),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: isTurn
+                    ? NoirTheme.badgeGold
+                    : const Color(0xFF8C6B32).withValues(alpha: 0.65),
+                width: isTurn ? 1.6 : 1.0,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedMicIcon(
+                  isMuted: player.isMuted,
+                  audioLevel:
+                      widget.controller.voiceLevelForPlayer(player.id),
+                  size: 13,
+                ),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(
+                    player.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 11,
+                      color: isTurn ? NoirTheme.badgeGold : Colors.white,
                     ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        CoupCoinsBadge(coins: player.coins),
-                        const SizedBox(width: 8),
-                        Text(
-                          player.isAlive
-                              ? '${player.aliveInfluenceCount} influência(s)'
-                              : 'Eliminado',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: player.isAlive
-                                ? NoirTheme.textSecondary
-                                : NoirTheme.crimsonGlow,
-                          ),
-                        ),
-                      ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.monetization_on_rounded,
+                        size: 12, color: NoirTheme.badgeGold),
+                    const SizedBox(width: 2),
+                    Text(
+                      '${player.coins}',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w900,
+                        color: NoirTheme.badgeGold,
+                      ),
                     ),
                   ],
                 ),
-              ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: player.cards.map((card) {
-                  final ch = card.character;
-                  return Padding(
-                    padding: const EdgeInsets.only(left: 6),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
+          // Cartas de influência apoiadas DIRETAMENTE sobre a mesa real com sombra
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: player.cards.map((card) {
+                final ch = card.character;
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: TabletopCardShadow(
+                    glowColor: isTurn ? NoirTheme.badgeGold : null,
                     child: SizedBox(
-                      width: 58,
+                      width: 54,
                       child: CoupCardWidget(
                         card: card,
                         onZoomTap: ch == null
@@ -570,84 +501,163 @@ class _CoupGameScreenState extends State<CoupGameScreen> {
                                 ),
                       ),
                     ),
-                  );
-                }).toList(),
-              ),
-            ],
+                  ),
+                );
+              }).toList(),
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
 
-  String _courtDrawPromptSubtitle(CoupPendingAction pending) {
-    switch (pending.drawPurpose) {
-      case CoupDrawPurpose.exchangeAmbassador:
-        return 'Ação do Embaixador aprovada! Clique no Baralho da Corte ao lado para comprar 2 cartas.';
-      case CoupDrawPurpose.exchangeInquisitor:
-        return 'Ação do Inquisidor aprovada! Clique no Baralho da Corte ao lado para comprar 1 carta.';
-      case CoupDrawPurpose.inquisitorForcedSwap:
-        return 'O Inquisidor forçou a troca da sua carta! Clique no Baralho da Corte ao lado para comprar 1 nova carta.';
-      case CoupDrawPurpose.challengeReplacement:
-        return 'Você venceu a contestação! Clique no Baralho da Corte ao lado para comprar 1 nova carta.';
-      case null:
-        return 'Clique no Baralho da Corte ao lado para comprar.';
-    }
-  }
-
-  Widget _buildPhaseAndCourtDeckRow(
-    BuildContext context,
-    CoupState state,
-    CoupPlayer self,
-  ) {
+  /// Centro da mesa real: Baralho da Corte + carta revelada (delay silencioso 2,4s)
+  Widget _buildCenterCourtDeckArea(CoupState state, CoupPlayer self) {
     final pending = state.pendingAction;
     final canDrawNow = state.phase == CoupPhase.awaitingCourtDraw &&
         pending != null &&
         pending.drawPlayerId == self.id;
     final drawQty = pending?.drawCount ?? 1;
 
-    // Baralho da Corte apoiado diretamente sobre o veludo real da mesa (sem caixa retangular)
-    final deckCard = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-      child: TabletopCardShadow(
-        glowColor: canDrawNow ? NoirTheme.badgeGold : null,
-        child: StackedDrawDeckWidget(
-          key: _courtDeckKey,
-          title: 'Baralho da Corte',
-          cardCount: state.deckRemainingCount,
-          accentColor: NoirTheme.badgeGold,
-          canDraw: canDrawNow,
-          actionLabel: 'COMPRAR +$drawQty',
-          width: 82,
-          aspectRatio: 0.66,
-          onTap: canDrawNow ? () => _onClickCourtDeck(drawQty) : null,
-        ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          TabletopCardShadow(
+            glowColor: canDrawNow ? NoirTheme.badgeGold : null,
+            child: StackedDrawDeckWidget(
+              key: _courtDeckKey,
+              title: 'Baralho da Corte',
+              cardCount: state.deckRemainingCount,
+              accentColor: NoirTheme.badgeGold,
+              canDraw: canDrawNow,
+              actionLabel: 'COMPRAR +$drawQty',
+              width: 86,
+              aspectRatio: 0.66,
+              onTap: canDrawNow ? () => _onClickCourtDeck(drawQty) : null,
+            ),
+          ),
+          if (_revealedCardHold.isHolding &&
+              _revealedCardHold.heldValue != null) ...[
+            const SizedBox(width: 22),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TabletopCardShadow(
+                  glowColor: NoirTheme.badgeGold,
+                  child: SizedBox(
+                    width: 82,
+                    child: CoupCardWidget(
+                      card: CoupInfluenceCard(
+                        id: 'held_preview',
+                        character: _revealedCardHold.heldValue,
+                        isRevealed: false,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                TabletopFloatingLabel(
+                  text: _revealedCardHold.heldValue!.displayName,
+                  color: NoirTheme.badgeGold,
+                ),
+              ],
+            ),
+          ],
+        ],
       ),
     );
+  }
 
-    final phasePanel = _buildPhasePanel(context, state, self);
-
-    return LayoutBuilder(
-      builder: (ctx, constraints) {
-        if (constraints.maxWidth >= 420) {
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _buildSelfHandCard(
+      BuildContext context, CoupState state, CoupPlayer self) {
+    final isMyTurn = state.phase == CoupPhase.awaitingAction &&
+        state.currentTurnPlayer?.id == self.id;
+    return ThemedPlayerHandTray(
+      identity: GameVisualIdentity.coup,
+      isActiveTurn: isMyTurn,
+      highlightColor: NoirTheme.badgeGold,
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
             children: [
-              Expanded(child: phasePanel),
-              const SizedBox(width: 10),
-              SizedBox(width: 118, child: deckCard),
+              AnimatedMicIcon(
+                isMuted: self.isMuted,
+                audioLevel: widget.controller.voiceLevelForPlayer(self.id),
+                size: 16,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'SUAS INFLUÊNCIAS (${self.name})',
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w900,
+                    color: NoirTheme.badgeGold,
+                  ),
+                ),
+              ),
+              CoupCoinsBadge(coins: self.coins),
             ],
-          );
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(child: SizedBox(width: 130, child: deckCard)),
-            const SizedBox(height: 10),
-            phasePanel,
-          ],
-        );
-      },
+          ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (int cIdx = 0; cIdx < self.cards.length; cIdx++)
+                Builder(builder: (_) {
+                  final card = self.cards[cIdx];
+                  final ch = card.character;
+                  final visibleChars = self.cards
+                      .map((c) => c.character)
+                      .whereType<CoupCharacter>()
+                      .toList();
+                  final vIdx = ch == null ? 0 : visibleChars.indexOf(ch);
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: SizedBox(
+                      width: 84,
+                      child: Column(
+                        children: [
+                          TabletopCardShadow(
+                            child: CoupCardWidget(
+                              card: card,
+                              onZoomTap: ch == null
+                                  ? null
+                                  : () => CoupZoomModal.showSwipeableCharacters(
+                                        context,
+                                        characters: visibleChars,
+                                        initialIndex: vIdx < 0 ? 0 : vIdx,
+                                      ),
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            ch?.displayName ?? 'Oculta',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: card.isRevealed
+                                  ? NoirTheme.crimsonGlow
+                                  : NoirTheme.textPrimary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -722,22 +732,11 @@ class _CoupGameScreenState extends State<CoupGameScreen> {
       BuildContext context, CoupState state, CoupPlayer self) {
     final actor = state.currentTurnPlayer;
     if (actor == null || actor.id != self.id || !self.isAlive) {
-      return Card(
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            children: [
-              const Icon(Icons.hourglass_top_rounded,
-                  color: NoirTheme.weaponCyan),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'Aguardando ${actor?.name ?? "..."} escolher a ação do turno...',
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ),
-            ],
-          ),
+      return Center(
+        child: TabletopFloatingLabel(
+          icon: Icons.hourglass_top_rounded,
+          text: 'Aguardando ${actor?.name ?? "..."} agir na Corte...',
+          color: const Color(0xFFD4BEA0),
         ),
       );
     }
