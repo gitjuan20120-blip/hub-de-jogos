@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/widgets/p2p_online_widgets.dart';
 import '../../data/uno_catalog.dart';
@@ -27,20 +28,13 @@ class _UnoHomeScreenState extends State<UnoHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFF220A0A),
-              NoirTheme.bgDark,
-              Color(0xFF0A101E),
-            ],
-          ),
-        ),
-        child: SafeArea(
+    return GameThemeScope(
+      identity: GameVisualIdentity.uno,
+      child: Scaffold(
+        body: GameEnvironmentBackdrop(
+          identity: GameVisualIdentity.uno,
+          scrimOverride: 0.34,
+          child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
@@ -183,6 +177,7 @@ class _UnoHomeScreenState extends State<UnoHomeScreen> {
           ),
         ),
       ),
+    ),
     );
   }
 }

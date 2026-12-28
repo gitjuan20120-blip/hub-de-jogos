@@ -4,6 +4,7 @@ import '../../data/card_catalog.dart';
 import '../../models/card_models.dart';
 import '../../models/game_models.dart';
 import '../../network/game_session_controller.dart';
+import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/voice/voice_widgets.dart';
 import '../widgets/card_zoom_modal.dart';
@@ -105,237 +106,243 @@ class _GameScreenState extends State<GameScreen> {
             .where((p) => p.id != state.scientistId)
             .toList();
 
-        return PopScope(
-          canPop: false,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) _confirmLeave();
-          },
-          child: Scaffold(
-            appBar: AppBar(
-              leading: IconButton(
-                icon: const Icon(Icons.exit_to_app_rounded),
-                tooltip: 'Sair da partida',
-                onPressed: _confirmLeave,
-              ),
-              title: Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      state.round > 0
-                          ? 'Rodada ${state.round}/${state.maxRounds}'
-                          : 'Preparação',
-                      overflow: TextOverflow.ellipsis,
+        return GameThemeScope(
+          identity: GameVisualIdentity.deception,
+          child: PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) _confirmLeave();
+            },
+            child: Scaffold(
+              appBar: AppBar(
+                leading: IconButton(
+                  icon: const Icon(Icons.exit_to_app_rounded),
+                  tooltip: 'Sair da partida',
+                  onPressed: _confirmLeave,
+                ),
+                title: Row(
+                  children: [
+                    const Icon(Icons.local_police_outlined,
+                        size: 18, color: Color(0xFFE0A44C)),
+                    const SizedBox(width: 7),
+                    Flexible(
+                      child: Text(
+                        state.round > 0
+                            ? 'Delegacia • Rodada ${state.round}/${state.maxRounds}'
+                            : 'Delegacia • Preparação',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (state.countdownEndsAfterRound) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: NoirTheme.crimson,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: const Text(
+                          'ÚLTIMA',
+                          style: TextStyle(
+                              fontSize: 10, fontWeight: FontWeight.w900),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                actions: [
+                  // Botão para espiar a própria carta de papel / segredos a qualquer momento
+                  TextButton.icon(
+                    onPressed: () => _showSecretRoleDialog(context, state, self),
+                    icon: const Icon(Icons.badge_rounded,
+                        size: 18, color: Color(0xFFE0A44C)),
+                    label: const Text(
+                      'Meu Papel',
+                      style: TextStyle(
+                        color: Color(0xFFE0A44C),
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12.5,
+                      ),
                     ),
                   ),
-                  if (state.countdownEndsAfterRound) ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 7, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: NoirTheme.crimson,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: const Text(
-                        'ÚLTIMA',
-                        style: TextStyle(
-                            fontSize: 10, fontWeight: FontWeight.w900),
-                      ),
+                  IconButton(
+                    tooltip: 'Dossiê e Chat da Delegacia',
+                    icon: const Icon(Icons.forum_outlined),
+                    onPressed: () => _showChatAndLogSheet(context, state),
+                  ),
+                  IconButton(
+                    tooltip: 'Regras',
+                    icon: const Icon(Icons.help_outline_rounded),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const RulesScreen()),
                     ),
-                  ],
+                  ),
                 ],
               ),
-              actions: [
-                // Botão para espiar a própria carta de papel / segredos a qualquer momento
-                TextButton.icon(
-                  onPressed: () => _showSecretRoleDialog(context, state, self),
-                  icon: const Icon(Icons.badge_rounded,
-                      size: 18, color: NoirTheme.badgeGold),
-                  label: const Text(
-                    'Meu Papel',
-                    style: TextStyle(
-                      color: NoirTheme.badgeGold,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 12.5,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Histórico e Chat',
-                  icon: const Icon(Icons.forum_outlined),
-                  onPressed: () => _showChatAndLogSheet(context, state),
-                ),
-                IconButton(
-                  tooltip: 'Regras',
-                  icon: const Icon(Icons.help_outline_rounded),
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const RulesScreen()),
-                  ),
-                ),
-              ],
-            ),
-            body: Stack(
-              children: [
-                Column(
+              body: GameEnvironmentBackdrop(
+                identity: GameVisualIdentity.deception,
+                scrimOverride: 0.42,
+                child: Stack(
                   children: [
-                    // Barra fixa de Chat de Voz com animação de microfone e mute
-                    SharedVoiceBar(session: widget.controller),
+                    Column(
+                      children: [
+                        // Barra fixa de Chat de Voz com animação de microfone e mute
+                        SharedVoiceBar(session: widget.controller),
 
-                    // Lembrete secreto fixo para o Cientista / Assassino / Cúmplice / Testemunha
-                    _buildSecretReminderStrip(context, state, self),
+                        // Lembrete secreto fixo para o Cientista / Assassino / Cúmplice / Testemunha
+                        _buildSecretReminderStrip(context, state, self),
 
-                    // Conteúdo rolável principal da mesa
-                    Expanded(
-                      child: ListView(
-                        padding: const EdgeInsets.fromLTRB(12, 10, 12, 96),
-                        children: [
-                          // Banner do último acontecimento
-                          if (state.lastAnnouncement != null)
-                            Container(
-                              margin: const EdgeInsets.only(bottom: 10),
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 9),
-                              decoration: BoxDecoration(
-                                color: NoirTheme.surfaceElevated,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                    color: NoirTheme.badgeGold
-                                        .withValues(alpha: 0.45)),
-                              ),
-                              child: Row(
+                        // Conteúdo rolável principal da escrivaninha de investigação
+                        Expanded(
+                          child: ListView(
+                            padding: const EdgeInsets.fromLTRB(12, 10, 12, 96),
+                            children: [
+                              // Banner do último acontecimento estilo Relatório da Delegacia
+                              if (state.lastAnnouncement != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 10),
+                                  child: ThemedAtmosphereBox(
+                                    identity: GameVisualIdentity.deception,
+                                    tag: 'RELATÓRIO DA DELEGACIA • CASO ${state.roomCode}',
+                                    text: state.lastAnnouncement!,
+                                    icon: Icons.campaign_rounded,
+                                  ),
+                                ),
+
+                              // Painel contextual da fase atual
+                              _buildPhasePanel(state, self),
+                              const SizedBox(height: 12),
+
+                              // Quadro de Evidências da Delegacia (Cartas do Cientista Forense)
+                              if (state.boardTiles.isNotEmpty) ...[
+                                _buildScientistBoardSection(context, state),
+                                const SizedBox(height: 14),
+                              ],
+
+                              // Dossiês dos Suspeitos na Escrivaninha
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
-                                  const Icon(Icons.campaign_rounded,
-                                      size: 18, color: NoirTheme.badgeGold),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      state.lastAnnouncement!,
-                                      style: const TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w600,
-                                      ),
+                                  const Expanded(
+                                    child: Row(
+                                      children: [
+                                        Icon(Icons.folder_shared_outlined,
+                                            size: 15, color: Color(0xFFE0A44C)),
+                                        SizedBox(width: 6),
+                                        Flexible(
+                                          child: Text(
+                                            'DOSSIÊS DOS SUSPEITOS (TOQUE P/ ZOOM)',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w900,
+                                              letterSpacing: 0.7,
+                                              color: Color(0xFFE0A44C),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
+                                  if (state.accusations.isNotEmpty)
+                                    Text(
+                                      '${state.accusations.length} acusação(ões)',
+                                      style: const TextStyle(
+                                        fontSize: 11.5,
+                                        color: NoirTheme.crimsonGlow,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
                                 ],
                               ),
-                            ),
-
-                          // Painel contextual da fase atual
-                          _buildPhasePanel(state, self),
-                          const SizedBox(height: 12),
-
-                          // Painel da Cena do Crime: Cartas colocadas pelo Cientista Forense (com Zoom!)
-                          if (state.boardTiles.isNotEmpty) ...[
-                            _buildScientistBoardSection(context, state),
-                            const SizedBox(height: 14),
-                          ],
-
-                          // Mesa de todos os jogadores (4 Armas + 4 Pistas cada, TODAS com Zoom!)
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const Text(
-                                'CARTAS DOS JOGADORES (TOQUE PARA DAR ZOOM)',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 0.7,
-                                  color: NoirTheme.textSecondary,
+                              const SizedBox(height: 8),
+                              ...nonScientists.map(
+                                (player) => _PlayerTableCard(
+                                  player: player,
+                                  state: state,
+                                  self: self,
+                                  voiceLevel: widget.controller
+                                      .voiceLevelForPlayer(player.id),
                                 ),
                               ),
-                              if (state.accusations.isNotEmpty)
-                                Text(
-                                  '${state.accusations.length} palpite(s)',
-                                  style: const TextStyle(
-                                    fontSize: 11.5,
-                                    color: NoirTheme.crimsonGlow,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
                             ],
                           ),
-                          const SizedBox(height: 8),
-                          ...nonScientists.map(
-                            (player) => _PlayerTableCard(
-                              player: player,
-                              state: state,
-                              self: self,
-                              voiceLevel: widget.controller
-                                  .voiceLevelForPlayer(player.id),
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
+                    // Sobreposição discreta na lateral estilo Discord mostrando quem está falando
+                    SharedDiscordVoiceOverlay(session: widget.controller),
                   ],
                 ),
-                // Sobreposição discreta na lateral estilo Discord mostrando quem está falando
-                SharedDiscordVoiceOverlay(session: widget.controller),
-              ],
-            ),
+              ),
 
-            // Barra inferior de ações durante as rodadas de investigação (Falar + Usar Distintivo)
-            bottomNavigationBar: isDiscussion
-                ? Container(
-                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 14),
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF0E121A),
-                      border: Border(
-                        top: BorderSide(color: NoirTheme.border, width: 1.2),
+              // Barra inferior de ações da Delegacia (Falar + Usar Distintivo)
+              bottomNavigationBar: isDiscussion
+                  ? Container(
+                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 14),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF1A120C),
+                        border: Border(
+                          top: BorderSide(color: Color(0xFF6B4C2E), width: 1.5),
+                        ),
                       ),
-                    ),
-                    child: SafeArea(
-                      top: false,
-                      child: Row(
-                        children: [
-                          if (canUseBadge)
-                            Expanded(
-                              child: ElevatedButton.icon(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: NoirTheme.badgeGold,
-                                  foregroundColor: Colors.black,
-                                ),
-                                onPressed: () =>
-                                    _openAccusationModal(context, state, self),
-                                icon: const Icon(Icons.local_police_rounded),
-                                label: const Text(
-                                  'USAR DISTINTIVO',
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ),
-                          if (canUseBadge && isMySpeakTurn)
-                            const SizedBox(width: 10),
-                          if (isMySpeakTurn)
-                            Expanded(
-                              child: ElevatedButton.icon(
-                                onPressed: widget.controller.finishSpeakingTurn,
-                                icon: const Icon(Icons.skip_next_rounded),
-                                label: const Text(
-                                  'ENCERRAR FALA',
-                                  overflow: TextOverflow.ellipsis,
+                      child: SafeArea(
+                        top: false,
+                        child: Row(
+                          children: [
+                            if (canUseBadge)
+                              Expanded(
+                                child: ElevatedButton.icon(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFFE0A44C),
+                                    foregroundColor: Colors.black,
+                                  ),
+                                  onPressed: () =>
+                                      _openAccusationModal(context, state, self),
+                                  icon: const Icon(Icons.local_police_rounded),
+                                  label: const Text(
+                                    'USAR DISTINTIVO',
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
                               ),
-                            )
-                          else if (!canUseBadge)
-                            Expanded(
-                              child: Text(
-                                self.role == RoleType.forensicScientist
-                                    ? 'Vez de ${state.playerById(state.currentSpeakerId)?.name ?? "..."} falar (Cientista apenas observa).'
-                                    : 'Distintivo já utilizado • Vez de ${state.playerById(state.currentSpeakerId)?.name ?? "..."} falar.',
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontSize: 12.5,
-                                  color: NoirTheme.textSecondary,
-                                  fontWeight: FontWeight.w600,
+                            if (canUseBadge && isMySpeakTurn)
+                              const SizedBox(width: 10),
+                            if (isMySpeakTurn)
+                              Expanded(
+                                child: ElevatedButton.icon(
+                                  onPressed:
+                                      widget.controller.finishSpeakingTurn,
+                                  icon: const Icon(Icons.skip_next_rounded),
+                                  label: const Text(
+                                    'ENCERRAR FALA',
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              )
+                            else if (!canUseBadge)
+                              Expanded(
+                                child: Text(
+                                  self.role == RoleType.forensicScientist
+                                      ? 'Vez de ${state.playerById(state.currentSpeakerId)?.name ?? "..."} depor (Cientista apenas observa).'
+                                      : 'Distintivo já utilizado • Vez de ${state.playerById(state.currentSpeakerId)?.name ?? "..."} depor.',
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    color: Color(0xFFCBBBA4),
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                  )
-                : null,
+                    )
+                  : null,
+            ),
           ),
         );
       },
@@ -457,48 +464,21 @@ class _GameScreenState extends State<GameScreen> {
         );
       case GamePhase.discussionRound:
         final speaker = state.playerById(state.currentSpeakerId);
-        return Card(
-          color: NoirTheme.surface,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            child: Row(
-              children: [
-                const Icon(Icons.record_voice_over_rounded,
-                    color: NoirTheme.weaponCyan, size: 22),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'EXPOSIÇÃO • RODADA ${state.round}/${state.maxRounds}',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w900,
-                          color: NoirTheme.weaponCyan,
-                          letterSpacing: 0.7,
-                        ),
-                      ),
-                      Text(
-                        speaker?.id == self.id
-                            ? 'É a SUA vez de falar! Exponha sua teoria.'
-                            : 'Vez de ${speaker?.name ?? "..."} falar.',
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Text(
-                  '${state.currentSpeakerIndex + 1}/${state.speakingOrderIds.length}',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: NoirTheme.textSecondary,
-                  ),
-                ),
-              ],
+        return ThemedAtmosphereBox(
+          identity: GameVisualIdentity.deception,
+          tag: 'DEPOIMENTO NA DELEGACIA • RODADA ${state.round}/${state.maxRounds}',
+          text: speaker?.id == self.id
+              ? 'É a SUA vez de depor! Exponha sua teoria sobre o crime.'
+              : 'Vez de ${speaker?.name ?? "..."} apresentar suas pistas.',
+          icon: Icons.record_voice_over_rounded,
+          highlightColor: speaker?.id == self.id
+              ? const Color(0xFF4ADE80)
+              : const Color(0xFFE0A44C),
+          trailing: Text(
+            '${state.currentSpeakerIndex + 1}/${state.speakingOrderIds.length}',
+            style: const TextStyle(
+              fontWeight: FontWeight.w900,
+              color: Color(0xFFE0A44C),
             ),
           ),
         );
@@ -509,93 +489,68 @@ class _GameScreenState extends State<GameScreen> {
 
   Widget _buildScientistBoardSection(BuildContext context, GameState state) {
     final sciPlayer = state.playerById(state.scientistId);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.science_rounded,
-                    size: 18, color: NoirTheme.badgeGold),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    'PISTAS DO CIENTISTA (${sciPlayer?.name ?? "Forense"}) • ${state.boardTiles.length} na mesa',
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w900,
-                      color: NoirTheme.badgeGold,
+    return PrecinctEvidenceBoardFrame(
+      headerTitle:
+          'QUADRO DE EVIDÊNCIAS • ${sciPlayer?.name.toUpperCase() ?? "FORENSE"} (${state.boardTiles.length})',
+      headerTrailing: const Text(
+        'Toque p/ zoom',
+        style: TextStyle(fontSize: 10.5, color: Color(0xFFCBBBA4)),
+      ),
+      child: SizedBox(
+        height: 274,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: state.boardTiles.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 10),
+          itemBuilder: (ctx, i) {
+            final placed = state.boardTiles[i];
+            final tile = CardCatalog.scientistTileById(placed.tileId);
+            final optLabel = (placed.selectedOptionIndex != null &&
+                    placed.selectedOptionIndex! < tile.options.length)
+                ? tile.options[placed.selectedOptionIndex!]
+                : '';
+            return SizedBox(
+              width: 112,
+              child: Column(
+                children: [
+                  Expanded(
+                    child: ScientistTileWidget(
+                      tile: tile,
+                      selectedOptionIndex: placed.selectedOptionIndex,
+                      onZoomTap: () => CardZoomModal.showScientistTile(
+                        context,
+                        tile: tile,
+                        selectedOptionIndex: placed.selectedOptionIndex,
+                      ),
                     ),
                   ),
-                ),
-                const Text(
-                  'Toque para zoom',
-                  style: TextStyle(fontSize: 11, color: NoirTheme.textSecondary),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            SizedBox(
-              height: 274,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: state.boardTiles.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 10),
-                itemBuilder: (ctx, i) {
-                  final placed = state.boardTiles[i];
-                  final tile = CardCatalog.scientistTileById(placed.tileId);
-                  final optLabel = (placed.selectedOptionIndex != null &&
-                          placed.selectedOptionIndex! < tile.options.length)
-                      ? tile.options[placed.selectedOptionIndex!]
-                      : '';
-                  return SizedBox(
-                    width: 112,
-                    child: Column(
-                      children: [
-                        Expanded(
-                          child: ScientistTileWidget(
-                            tile: tile,
-                            selectedOptionIndex: placed.selectedOptionIndex,
-                            onZoomTap: () => CardZoomModal.showScientistTile(
-                              context,
-                              tile: tile,
-                              selectedOptionIndex: placed.selectedOptionIndex,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 5),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: NoirTheme.surfaceElevated,
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(
-                                color: NoirTheme.badgeGold
-                                    .withValues(alpha: 0.45)),
-                          ),
-                          child: Text(
-                            optLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w800,
-                              color: NoirTheme.badgeGold,
-                            ),
-                          ),
-                        ),
-                      ],
+                  const SizedBox(height: 5),
+                  Container(
+                    width: double.infinity,
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF1A110B),
+                      borderRadius: BorderRadius.circular(5),
+                      border: Border.all(
+                          color: const Color(0xFFE0A44C).withValues(alpha: 0.65)),
                     ),
-                  );
-                },
+                    child: Text(
+                      optLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFFE0A44C),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
+            );
+          },
         ),
       ),
     );
@@ -689,9 +644,10 @@ class _GameScreenState extends State<GameScreen> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: NoirTheme.surface,
+      backgroundColor: GameVisualIdentity.deception.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+        side: BorderSide(color: Color(0xFF7B5634), width: 1.4),
       ),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModal) {
@@ -863,9 +819,10 @@ class _GameScreenState extends State<GameScreen> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: NoirTheme.surface,
+      backgroundColor: GameVisualIdentity.deception.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+        side: BorderSide(color: Color(0xFF7B5634), width: 1.4),
       ),
       builder: (ctx) => Padding(
         padding: EdgeInsets.only(
@@ -879,12 +836,12 @@ class _GameScreenState extends State<GameScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 14, 8, 6),
                 child: Row(
                   children: [
-                    const Icon(Icons.forum_rounded,
-                        color: NoirTheme.badgeGold),
+                    const Icon(Icons.local_police_outlined,
+                        color: Color(0xFFE0A44C)),
                     const SizedBox(width: 8),
                     const Expanded(
                       child: Text(
-                        'Chat da Mesa & Histórico de Palpites',
+                        'Anotações da Delegacia & Histórico',
                         style: TextStyle(
                             fontSize: 15, fontWeight: FontWeight.w800),
                       ),
@@ -896,7 +853,7 @@ class _GameScreenState extends State<GameScreen> {
                   ],
                 ),
               ),
-              const Divider(color: NoirTheme.border, height: 1),
+              const Divider(color: Color(0xFF5D442B), height: 1),
               Expanded(
                 child: ListenableBuilder(
                   listenable: widget.controller,
@@ -916,9 +873,14 @@ class _GameScreenState extends State<GameScreen> {
                                 horizontal: 10, vertical: 7),
                             decoration: BoxDecoration(
                               color: m.isSystem
-                                  ? NoirTheme.badgeGold.withValues(alpha: 0.1)
-                                  : NoirTheme.surfaceElevated,
-                              borderRadius: BorderRadius.circular(10),
+                                  ? const Color(0xFFE0A44C).withValues(alpha: 0.12)
+                                  : GameVisualIdentity.deception.surfaceElevated,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: m.isSystem
+                                    ? const Color(0xFFE0A44C).withValues(alpha: 0.45)
+                                    : const Color(0xFF5D442B).withValues(alpha: 0.6),
+                              ),
                             ),
                             child: RichText(
                               text: TextSpan(
@@ -931,7 +893,7 @@ class _GameScreenState extends State<GameScreen> {
                                     style: TextStyle(
                                       fontWeight: FontWeight.w800,
                                       color: m.isSystem
-                                          ? NoirTheme.badgeGold
+                                          ? const Color(0xFFE0A44C)
                                           : NoirTheme.weaponCyan,
                                     ),
                                   ),
@@ -954,7 +916,7 @@ class _GameScreenState extends State<GameScreen> {
                       child: TextField(
                         controller: _chatCtrl,
                         decoration: const InputDecoration(
-                          hintText: 'Enviar mensagem na mesa...',
+                          hintText: 'Anotar dedução no dossiê da delegacia...',
                           isDense: true,
                         ),
                         onSubmitted: (val) {
@@ -1012,13 +974,16 @@ class _PlayerTableCard extends StatelessWidget {
 
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
+      color: const Color(0xFF1D1510).withValues(alpha: 0.92),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(9),
         side: BorderSide(
           color: isCurrentSpeaker
-              ? NoirTheme.weaponCyan
-              : (isWitnessSuspect ? NoirTheme.crimsonGlow : NoirTheme.border),
-          width: isCurrentSpeaker ? 2.0 : 1.1,
+              ? const Color(0xFFE0A44C)
+              : (isWitnessSuspect
+                  ? NoirTheme.crimsonGlow
+                  : const Color(0xFF6B4C2E)),
+          width: isCurrentSpeaker ? 2.1 : 1.2,
         ),
       ),
       child: Padding(

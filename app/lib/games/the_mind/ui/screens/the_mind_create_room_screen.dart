@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../engine/the_mind_engine.dart';
 import '../../network/the_mind_session_controller.dart';
@@ -63,9 +64,13 @@ class _TheMindCreateRoomScreenState extends State<TheMindCreateRoomScreen> {
   Widget build(BuildContext context) {
     final cfg = TheMindEngine.setupConfigForPlayers(_playerCount);
 
-    return Scaffold(
+    return GameThemeScope(
+      identity: GameVisualIdentity.theMind,
+      child: Scaffold(
       appBar: AppBar(title: const Text('Criar Sala • The Mind')),
-      body: Center(
+      body: GameEnvironmentBackdrop(
+        identity: GameVisualIdentity.theMind,
+        child: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: ConstrainedBox(
@@ -170,6 +175,8 @@ class _TheMindCreateRoomScreenState extends State<TheMindCreateRoomScreen> {
             ),
           ),
         ),
+      ),
+      ),
       ),
     );
   }

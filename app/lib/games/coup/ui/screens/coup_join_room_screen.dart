@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../../core/network/lan_discovery_service.dart';
+import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../models/coup_models.dart';
 import '../../network/coup_host_server.dart';
@@ -86,7 +87,9 @@ class _CoupJoinRoomScreenState extends State<CoupJoinRoomScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return GameThemeScope(
+      identity: GameVisualIdentity.coup,
+      child: Scaffold(
       appBar: AppBar(
         title: const Text('Entrar em Sala • Coup (Wi-Fi)'),
         actions: [
@@ -96,7 +99,9 @@ class _CoupJoinRoomScreenState extends State<CoupJoinRoomScreen> {
           ),
         ],
       ),
-      body: Center(
+      body: GameEnvironmentBackdrop(
+        identity: GameVisualIdentity.coup,
+        child: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: ConstrainedBox(
@@ -239,6 +244,8 @@ class _CoupJoinRoomScreenState extends State<CoupJoinRoomScreen> {
             ),
           ),
         ),
+      ),
+      ),
       ),
     );
   }

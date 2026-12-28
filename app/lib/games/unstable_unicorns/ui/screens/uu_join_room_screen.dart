@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../../core/network/lan_discovery_service.dart';
+import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../models/uu_models.dart';
 import '../../network/uu_host_server.dart';
@@ -81,7 +82,9 @@ class _UuJoinRoomScreenState extends State<UuJoinRoomScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return GameThemeScope(
+      identity: GameVisualIdentity.unstableUnicorns,
+      child: Scaffold(
       appBar: AppBar(
         title: const Text('Entrar em Sala • Unstable Unicorns (Wi-Fi)'),
         actions: [
@@ -91,7 +94,9 @@ class _UuJoinRoomScreenState extends State<UuJoinRoomScreen> {
           ),
         ],
       ),
-      body: Center(
+      body: GameEnvironmentBackdrop(
+        identity: GameVisualIdentity.unstableUnicorns,
+        child: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: ConstrainedBox(
@@ -241,6 +246,8 @@ class _UuJoinRoomScreenState extends State<UuJoinRoomScreen> {
             ),
           ),
         ),
+      ),
+      ),
       ),
     );
   }

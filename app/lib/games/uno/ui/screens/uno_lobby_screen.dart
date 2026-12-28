@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/voice/voice_widgets.dart';
 import '../../engine/uno_engine.dart';
@@ -70,12 +71,14 @@ class _UnoLobbyScreenState extends State<UnoLobbyScreen> {
             state.players.length <= UnoEngine.maxPlayers;
         final lastWinner = state.playerById(state.lastWinnerId);
 
-        return PopScope(
-          canPop: false,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) _leave();
-          },
-          child: Scaffold(
+        return GameThemeScope(
+          identity: GameVisualIdentity.uno,
+          child: PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) _leave();
+            },
+            child: Scaffold(
             appBar: AppBar(
               title: Text(state.roomName),
               leading: IconButton(
@@ -118,7 +121,9 @@ class _UnoLobbyScreenState extends State<UnoLobbyScreen> {
                 ),
               ],
             ),
-            body: Stack(
+            body: GameEnvironmentBackdrop(
+              identity: GameVisualIdentity.uno,
+              child: Stack(
               children: [
                 Column(
                   children: [
@@ -525,7 +530,9 @@ class _UnoLobbyScreenState extends State<UnoLobbyScreen> {
                 SharedDiscordVoiceOverlay(session: widget.controller),
               ],
             ),
+            ),
           ),
+        ),
         );
       },
     );

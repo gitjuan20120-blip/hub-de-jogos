@@ -1,3 +1,4 @@
+import 'package:detetive_forense/core/theme/game_atmosphere.dart';
 import 'package:detetive_forense/core/theme/noir_theme.dart';
 import 'package:detetive_forense/games/command_nature/data/cn_catalog.dart';
 import 'package:detetive_forense/games/command_nature/network/cn_host_server.dart';
@@ -55,6 +56,7 @@ class PcGameDefinition {
   final int wifiPort;
   final String iconAssetPath;
   final Color accentColor;
+  final GameVisualIdentity visualIdentity;
   final WidgetBuilder pcLayoutBuilder;
 
   const PcGameDefinition({
@@ -67,6 +69,7 @@ class PcGameDefinition {
     required this.wifiPort,
     required this.iconAssetPath,
     required this.accentColor,
+    required this.visualIdentity,
     required this.pcLayoutBuilder,
   });
 }
@@ -104,6 +107,7 @@ class PcGameCatalog {
       wifiPort: LocalHostServer.defaultPort,
       iconAssetPath: 'assets/hub/icone_detetive.png',
       accentColor: NoirTheme.crimsonGlow,
+      visualIdentity: GameVisualIdentity.deception,
       pcLayoutBuilder: (_) => const _PcDeceptionWrapper(),
     ),
     PcGameDefinition(
@@ -117,6 +121,7 @@ class PcGameCatalog {
       wifiPort: CoupHostServer.defaultPort,
       iconAssetPath: CoupCatalog.hubIconPath,
       accentColor: NoirTheme.badgeGold,
+      visualIdentity: GameVisualIdentity.coup,
       pcLayoutBuilder: (_) => const CoupHomeScreen(),
     ),
     PcGameDefinition(
@@ -130,6 +135,7 @@ class PcGameCatalog {
       wifiPort: UnoHostServer.defaultPort,
       iconAssetPath: UnoCatalog.hubIconPath,
       accentColor: const Color(0xFFE53935),
+      visualIdentity: GameVisualIdentity.uno,
       pcLayoutBuilder: (_) => const UnoHomeScreen(),
     ),
     PcGameDefinition(
@@ -143,6 +149,7 @@ class PcGameCatalog {
       wifiPort: FishingHostServer.defaultPort,
       iconAssetPath: FishingCatalog.hubIconPath,
       accentColor: const Color(0xFF1995AD),
+      visualIdentity: GameVisualIdentity.fishing,
       pcLayoutBuilder: (_) => const FishingHomeScreen(),
     ),
     PcGameDefinition(
@@ -156,6 +163,7 @@ class PcGameCatalog {
       wifiPort: Flip7HostServer.defaultPort,
       iconAssetPath: Flip7Catalog.hubIconPath,
       accentColor: const Color(0xFFF5B700),
+      visualIdentity: GameVisualIdentity.flip7,
       pcLayoutBuilder: (_) => const Flip7HomeScreen(),
     ),
     PcGameDefinition(
@@ -169,6 +177,7 @@ class PcGameCatalog {
       wifiPort: ScoutHostServer.defaultPort,
       iconAssetPath: ScoutCatalog.hubIconPath,
       accentColor: const Color(0xFFF97316),
+      visualIdentity: GameVisualIdentity.scout,
       pcLayoutBuilder: (_) => const ScoutHomeScreen(),
     ),
     PcGameDefinition(
@@ -182,6 +191,7 @@ class PcGameCatalog {
       wifiPort: TheMindHostServer.defaultPort,
       iconAssetPath: TheMindCatalog.hubIconPath,
       accentColor: const Color(0xFFFF7A18),
+      visualIdentity: GameVisualIdentity.theMind,
       pcLayoutBuilder: (_) => const TheMindHomeScreen(),
     ),
     PcGameDefinition(
@@ -195,6 +205,7 @@ class PcGameCatalog {
       wifiPort: UuHostServer.defaultPort,
       iconAssetPath: UuCatalog.hubIconPath,
       accentColor: const Color(0xFFE040FB),
+      visualIdentity: GameVisualIdentity.unstableUnicorns,
       pcLayoutBuilder: (_) => const UuHomeScreen(),
     ),
     PcGameDefinition(
@@ -208,6 +219,7 @@ class PcGameCatalog {
       wifiPort: CnHostServer.defaultPort,
       iconAssetPath: CnCatalog.hubIconPath,
       accentColor: const Color(0xFF10B981),
+      visualIdentity: GameVisualIdentity.commandNature,
       pcLayoutBuilder: (_) => const CnHomeScreen(),
     ),
   ];

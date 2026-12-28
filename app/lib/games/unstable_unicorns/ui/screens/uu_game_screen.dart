@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/voice/voice_widgets.dart';
 import '../../../../core/widgets/card_draw_widgets.dart';
@@ -460,12 +461,14 @@ class _UuGameScreenState extends State<UuGameScreen>
         final mustDrawNow = widget.controller.isMyDrawPhase;
         final canDrawAsAction = widget.controller.isMyActionPhase;
 
-        return PopScope(
-          canPop: false,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) _confirmLeave();
-          },
-          child: Scaffold(
+        return GameThemeScope(
+          identity: GameVisualIdentity.unstableUnicorns,
+          child: PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) _confirmLeave();
+            },
+            child: Scaffold(
             appBar: AppBar(
               titleSpacing: 6,
               leading: IconButton(
@@ -525,7 +528,10 @@ class _UuGameScreenState extends State<UuGameScreen>
                 ),
               ],
             ),
-            body: Stack(
+            body: GameEnvironmentBackdrop(
+              identity: GameVisualIdentity.unstableUnicorns,
+              scrimOverride: 0.36,
+              child: Stack(
               key: _stackKey,
               children: [
                 Column(
@@ -722,7 +728,9 @@ class _UuGameScreenState extends State<UuGameScreen>
                 SharedDiscordVoiceOverlay(session: widget.controller),
               ],
             ),
+            ),
           ),
+        ),
         );
       },
     );

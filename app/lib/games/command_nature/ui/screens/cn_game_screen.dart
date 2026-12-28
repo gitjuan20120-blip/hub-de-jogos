@@ -3,6 +3,7 @@ import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/voice/voice_widgets.dart';
 import '../../../../core/widgets/card_draw_widgets.dart';
@@ -230,14 +231,19 @@ class _CnGameScreenState extends State<CnGameScreen>
         final enemyForm = state.formationForTeam(enemyTeam);
         final isMyTurn = state.activeTeamIndex == myTeam;
 
-        return PopScope(
-          canPop: false,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) _confirmExit();
-          },
-          child: Scaffold(
-            backgroundColor: const Color(0xFF0A0F14),
-            body: SafeArea(
+        return GameThemeScope(
+          identity: GameVisualIdentity.commandNature,
+          child: PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) _confirmExit();
+            },
+            child: Scaffold(
+              backgroundColor: GameVisualIdentity.commandNature.bgBase,
+              body: GameEnvironmentBackdrop(
+                identity: GameVisualIdentity.commandNature,
+                scrimOverride: 0.36,
+                child: SafeArea(
               child: Stack(
                 key: _stackKey,
                 children: [
@@ -370,7 +376,9 @@ class _CnGameScreenState extends State<CnGameScreen>
                 ],
               ),
             ),
+            ),
           ),
+        ),
         );
       },
     );

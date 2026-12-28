@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/voice/voice_widgets.dart';
 import '../../../../core/widgets/card_draw_widgets.dart';
@@ -169,12 +170,14 @@ class _Flip7GameScreenState extends State<Flip7GameScreen> {
             state.activePendingAction?.ownerPlayerId == self.id;
         final others = _othersInOrder(state, self.id);
 
-        return PopScope(
-          canPop: false,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) _confirmLeave();
-          },
-          child: Scaffold(
+        return GameThemeScope(
+          identity: GameVisualIdentity.flip7,
+          child: PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) _confirmLeave();
+            },
+            child: Scaffold(
             appBar: AppBar(
               leading: IconButton(
                 icon: const Icon(Icons.exit_to_app_rounded),
@@ -240,38 +243,28 @@ class _Flip7GameScreenState extends State<Flip7GameScreen> {
                 ),
               ],
             ),
-            body: Stack(
-              key: _stackKey,
-              children: [
-                Column(
-                  children: [
-                    SharedVoiceBar(session: widget.controller),
-                    Expanded(
-                      child: ListView(
-                        padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
-                        children: [
-                          if (state.lastAnnouncement != null)
-                            Container(
-                              margin: const EdgeInsets.only(bottom: 10),
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 8),
-                              decoration: BoxDecoration(
-                                color: NoirTheme.surfaceElevated,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: const Color(0xFFF5B700)
-                                      .withValues(alpha: 0.55),
+            body: GameEnvironmentBackdrop(
+              identity: GameVisualIdentity.flip7,
+              scrimOverride: 0.36,
+              child: Stack(
+                key: _stackKey,
+                children: [
+                  Column(
+                    children: [
+                      SharedVoiceBar(session: widget.controller),
+                      Expanded(
+                        child: ListView(
+                          padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
+                          children: [
+                            if (state.lastAnnouncement != null)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: ThemedAtmosphereBox(
+                                  identity: GameVisualIdentity.flip7,
+                                  tag: 'SALÃO FLIP 7 • RODADA ${state.round}',
+                                  text: state.lastAnnouncement!,
                                 ),
                               ),
-                              child: Text(
-                                state.lastAnnouncement!,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
 
                           // Aviso pulsante quando o jogador precisa clicar no Baralho!
                           if (mustClickDeck)
@@ -340,7 +333,9 @@ class _Flip7GameScreenState extends State<Flip7GameScreen> {
                 CardDrawFlightOverlay(controller: _drawAnim),
               ],
             ),
+            ),
           ),
+        ),
         );
       },
     );

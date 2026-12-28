@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/widgets/p2p_online_widgets.dart';
 import '../../data/coup_catalog.dart';
@@ -29,20 +30,13 @@ class _CoupHomeScreenState extends State<CoupHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFF1F0C14),
-              NoirTheme.bgDark,
-              Color(0xFF0C121C),
-            ],
-          ),
-        ),
-        child: SafeArea(
+    return GameThemeScope(
+      identity: GameVisualIdentity.coup,
+      child: Scaffold(
+        body: GameEnvironmentBackdrop(
+          identity: GameVisualIdentity.coup,
+          scrimOverride: 0.40,
+          child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
@@ -218,6 +212,7 @@ class _CoupHomeScreenState extends State<CoupHomeScreen> {
           ),
         ),
       ),
+    ),
     );
   }
 }
@@ -245,6 +240,7 @@ class _CoupOnlineP2pScreenState extends State<_CoupOnlineP2pScreen> {
       defaultRoomName: 'Corte Real Online',
       defaultHostName: 'Nobre',
       defaultGuestName: 'Nobre',
+      visualIdentity: GameVisualIdentity.coup,
       controllerListenable: widget.controller,
       isConnecting: () => widget.controller.isConnecting,
       statusText: () => widget.controller.p2pStatusText,

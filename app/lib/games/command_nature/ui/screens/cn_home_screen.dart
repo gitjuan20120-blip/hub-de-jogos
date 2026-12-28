@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/widgets/p2p_online_widgets.dart';
 import '../../data/cn_catalog.dart';
@@ -29,8 +30,10 @@ class _CnHomeScreenState extends State<CnHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
+    return GameThemeScope(
+      identity: GameVisualIdentity.commandNature,
+      child: Scaffold(
+        appBar: AppBar(
         title: const Text('Command of Nature'),
         leading: IconButton(
           tooltip: 'Biblioteca de Jogos',
@@ -51,7 +54,10 @@ class _CnHomeScreenState extends State<CnHomeScreen> {
           ),
         ],
       ),
-      body: Center(
+      body: GameEnvironmentBackdrop(
+        identity: GameVisualIdentity.commandNature,
+        scrimOverride: 0.40,
+        child: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: ConstrainedBox(
@@ -209,6 +215,8 @@ class _CnHomeScreenState extends State<CnHomeScreen> {
           ),
         ),
       ),
+    ),
+    ),
     );
   }
 }
@@ -233,6 +241,7 @@ class _CnOnlineP2pScreenState extends State<_CnOnlineP2pScreen> {
       defaultRoomName: 'Arena Elemental Online',
       defaultHostName: 'Sábio 1',
       defaultGuestName: 'Sábio',
+      visualIdentity: GameVisualIdentity.commandNature,
       controllerListenable: widget.controller,
       isConnecting: () => widget.controller.isConnecting,
       statusText: () => widget.controller.p2pStatusText,

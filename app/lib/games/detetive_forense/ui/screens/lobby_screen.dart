@@ -5,6 +5,7 @@ import '../../engine/game_engine.dart';
 import '../../models/card_models.dart';
 import '../../models/game_models.dart';
 import '../../network/game_session_controller.dart';
+import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/voice/voice_widgets.dart';
 import '../../../../core/widgets/p2p_online_widgets.dart';
@@ -71,12 +72,14 @@ class _LobbyScreenState extends State<LobbyScreen> {
             state.players.length <= GameEngine.maxPlayers;
         final breakdown = GameEngine.roleBreakdown(state.targetPlayerCount);
 
-        return PopScope(
-          canPop: false,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) _leave();
-          },
-          child: Scaffold(
+        return GameThemeScope(
+          identity: GameVisualIdentity.deception,
+          child: PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) _leave();
+            },
+            child: Scaffold(
             appBar: AppBar(
               title: Text(state.roomName),
               leading: IconButton(
@@ -115,7 +118,9 @@ class _LobbyScreenState extends State<LobbyScreen> {
                 ),
               ],
             ),
-            body: Stack(
+            body: GameEnvironmentBackdrop(
+              identity: GameVisualIdentity.deception,
+              child: Stack(
               children: [
                 Column(
                   children: [
@@ -442,7 +447,9 @@ class _LobbyScreenState extends State<LobbyScreen> {
             SharedDiscordVoiceOverlay(session: widget.controller),
           ],
         ),
+        ),
       ),
+    ),
     );
       },
     );

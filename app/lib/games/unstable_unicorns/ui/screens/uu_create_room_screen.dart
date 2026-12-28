@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/network/network_info_service.dart';
+import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../engine/uu_engine.dart';
 import '../../models/uu_models.dart';
@@ -83,9 +84,13 @@ class _UuCreateRoomScreenState extends State<UuCreateRoomScreen> {
   Widget build(BuildContext context) {
     final goal = UuEngine.targetUnicornsForPlayers(_playerCount);
 
-    return Scaffold(
+    return GameThemeScope(
+      identity: GameVisualIdentity.unstableUnicorns,
+      child: Scaffold(
       appBar: AppBar(title: const Text('Criar Sala • Unstable Unicorns')),
-      body: ListenableBuilder(
+      body: GameEnvironmentBackdrop(
+        identity: GameVisualIdentity.unstableUnicorns,
+        child: ListenableBuilder(
         listenable: widget.controller,
         builder: (context, _) {
           return Center(
@@ -241,6 +246,8 @@ class _UuCreateRoomScreenState extends State<UuCreateRoomScreen> {
             ),
           );
         },
+      ),
+      ),
       ),
     );
   }

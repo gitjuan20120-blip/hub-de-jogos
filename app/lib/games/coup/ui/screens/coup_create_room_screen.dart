@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/network/network_info_service.dart';
+import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../data/coup_catalog.dart';
 import '../../engine/coup_engine.dart';
@@ -90,9 +91,13 @@ class _CoupCreateRoomScreenState extends State<CoupCreateRoomScreen> {
     final copies = CoupCatalog.copiesPerCharacter(_playerCount);
     final totalCards = copies * _deckMode.activeCharacters.length;
 
-    return Scaffold(
+    return GameThemeScope(
+      identity: GameVisualIdentity.coup,
+      child: Scaffold(
       appBar: AppBar(title: const Text('Criar Sala • Coup')),
-      body: Center(
+      body: GameEnvironmentBackdrop(
+        identity: GameVisualIdentity.coup,
+        child: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: ConstrainedBox(
@@ -320,6 +325,8 @@ class _CoupCreateRoomScreenState extends State<CoupCreateRoomScreen> {
             ),
           ),
         ),
+      ),
+      ),
       ),
     );
   }

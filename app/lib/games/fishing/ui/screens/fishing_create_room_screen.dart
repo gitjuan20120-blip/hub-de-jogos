@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/network/network_info_service.dart';
+import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../engine/fishing_engine.dart';
 import '../../models/fishing_models.dart';
@@ -61,9 +62,13 @@ class _FishingCreateRoomScreenState extends State<FishingCreateRoomScreen> {
   @override
   Widget build(BuildContext context) {
     final initialCards = FishingEngine.handSizeForRound(_playerCount, 1);
-    return Scaffold(
+    return GameThemeScope(
+      identity: GameVisualIdentity.fishing,
+      child: Scaffold(
       appBar: AppBar(title: const Text('Criar Sala • Fishing')),
-      body: ListenableBuilder(
+      body: GameEnvironmentBackdrop(
+        identity: GameVisualIdentity.fishing,
+        child: ListenableBuilder(
         listenable: widget.controller,
         builder: (context, _) {
           return Center(
@@ -195,6 +200,8 @@ class _FishingCreateRoomScreenState extends State<FishingCreateRoomScreen> {
             ),
           );
         },
+      ),
+      ),
       ),
     );
   }

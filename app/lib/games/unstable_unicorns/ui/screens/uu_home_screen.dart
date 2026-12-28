@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/widgets/p2p_online_widgets.dart';
 import '../../data/uu_catalog.dart';
@@ -29,8 +30,10 @@ class _UuHomeScreenState extends State<UuHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
+    return GameThemeScope(
+      identity: GameVisualIdentity.unstableUnicorns,
+      child: Scaffold(
+        appBar: AppBar(
         title: const Text('Unstable Unicorns'),
         leading: IconButton(
           tooltip: 'Biblioteca de Jogos',
@@ -50,7 +53,10 @@ class _UuHomeScreenState extends State<UuHomeScreen> {
           ),
         ],
       ),
-      body: Center(
+      body: GameEnvironmentBackdrop(
+        identity: GameVisualIdentity.unstableUnicorns,
+        scrimOverride: 0.38,
+        child: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: ConstrainedBox(
@@ -208,6 +214,8 @@ class _UuHomeScreenState extends State<UuHomeScreen> {
           ),
         ),
       ),
+    ),
+    ),
     );
   }
 }
@@ -233,6 +241,7 @@ class _UuOnlineP2pScreenState extends State<_UuOnlineP2pScreen> {
       defaultRoomName: 'Estábulo Online',
       defaultHostName: 'Unicórnio 1',
       defaultGuestName: 'Unicórnio',
+      visualIdentity: GameVisualIdentity.unstableUnicorns,
       controllerListenable: widget.controller,
       isConnecting: () => widget.controller.isConnecting,
       statusText: () => widget.controller.p2pStatusText,

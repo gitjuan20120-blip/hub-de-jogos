@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/voice/voice_widgets.dart';
 import '../../../../core/widgets/p2p_online_widgets.dart';
@@ -76,12 +77,14 @@ class _TheMindLobbyScreenState extends State<TheMindLobbyScreen> {
             state.players.length <= TheMindEngine.maxPlayers;
         final cfg = TheMindEngine.setupConfigForPlayers(state.players.length);
 
-        return PopScope(
-          canPop: false,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) _leave();
-          },
-          child: Scaffold(
+        return GameThemeScope(
+          identity: GameVisualIdentity.theMind,
+          child: PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) _leave();
+            },
+            child: Scaffold(
             appBar: AppBar(
               leading: IconButton(
                 icon: const Icon(Icons.arrow_back_rounded),
@@ -100,7 +103,9 @@ class _TheMindLobbyScreenState extends State<TheMindLobbyScreen> {
                 ),
               ],
             ),
-            body: Stack(
+            body: GameEnvironmentBackdrop(
+              identity: GameVisualIdentity.theMind,
+              child: Stack(
               children: [
                 Column(
                   children: [
@@ -306,7 +311,9 @@ class _TheMindLobbyScreenState extends State<TheMindLobbyScreen> {
                 SharedDiscordVoiceOverlay(session: widget.controller),
               ],
             ),
+            ),
           ),
+        ),
         );
       },
     );

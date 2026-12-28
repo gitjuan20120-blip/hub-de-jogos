@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/voice/voice_widgets.dart';
 import '../../../../core/widgets/card_draw_widgets.dart';
@@ -196,12 +197,14 @@ class _FishingGameScreenState extends State<FishingGameScreen> {
 
         final others = _othersInOrder(state, self.id);
 
-        return PopScope(
-          canPop: false,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) _confirmLeave();
-          },
-          child: Scaffold(
+        return GameThemeScope(
+          identity: GameVisualIdentity.fishing,
+          child: PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) _confirmLeave();
+            },
+            child: Scaffold(
             appBar: AppBar(
               leading: IconButton(
                 icon: const Icon(Icons.exit_to_app_rounded),
@@ -260,19 +263,22 @@ class _FishingGameScreenState extends State<FishingGameScreen> {
                 ),
               ],
             ),
-            body: Stack(
-              key: _stackKey,
-              children: [
-                Column(
-                  children: [
-                    SharedVoiceBar(session: widget.controller),
+            body: GameEnvironmentBackdrop(
+              identity: GameVisualIdentity.fishing,
+              scrimOverride: 0.34,
+              child: Stack(
+                key: _stackKey,
+                children: [
+                  Column(
+                    children: [
+                      SharedVoiceBar(session: widget.controller),
 
-                    // Oponentes em linha horizontal (rolagem invisível mouse/toque)
-                    Container(
-                      height: 86,
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 6),
-                      color: const Color(0xFF0C1520),
+                      // Oponentes sentados no convés (rolagem invisível mouse/toque)
+                      Container(
+                        height: 86,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 6),
+                        color: const Color(0xFF071B26).withValues(alpha: 0.72),
                       child: ScrollConfiguration(
                         behavior: ScrollConfiguration.of(context).copyWith(
                           scrollbars: false,
@@ -306,26 +312,12 @@ class _FishingGameScreenState extends State<FishingGameScreen> {
                         child: Column(
                           children: [
                             if (state.lastAnnouncement != null)
-                              Container(
-                                width: double.infinity,
-                                margin: const EdgeInsets.only(bottom: 10),
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 12, vertical: 8),
-                                decoration: BoxDecoration(
-                                  color: NoirTheme.surfaceElevated,
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(
-                                    color: const Color(0xFF1995AD)
-                                        .withValues(alpha: 0.65),
-                                  ),
-                                ),
-                                child: Text(
-                                  state.lastAnnouncement!,
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w700,
-                                  ),
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: ThemedAtmosphereBox(
+                                  identity: GameVisualIdentity.fishing,
+                                  tag: 'DIÁRIO DE BORDO • RODADA ${state.round}/${state.maxRounds}',
+                                  text: state.lastAnnouncement!,
                                 ),
                               ),
 
@@ -522,7 +514,9 @@ class _FishingGameScreenState extends State<FishingGameScreen> {
                 CardDrawFlightOverlay(controller: _drawAnim),
               ],
             ),
+            ),
           ),
+        ),
         );
       },
     );

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/voice/voice_widgets.dart';
 import '../../../../core/widgets/card_draw_widgets.dart';
@@ -146,12 +147,14 @@ class _CoupGameScreenState extends State<CoupGameScreen> {
 
         final othersClockwise = _othersInClockwiseOrder(state, self.id);
 
-        return PopScope(
-          canPop: false,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) _confirmLeave();
-          },
-          child: Scaffold(
+        return GameThemeScope(
+          identity: GameVisualIdentity.coup,
+          child: PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) _confirmLeave();
+            },
+            child: Scaffold(
             appBar: AppBar(
               leading: IconButton(
                 icon: const Icon(Icons.exit_to_app_rounded),
@@ -195,46 +198,29 @@ class _CoupGameScreenState extends State<CoupGameScreen> {
                 ),
               ],
             ),
-            body: Stack(
-              key: _stackKey,
-              children: [
-                Column(
-                  children: [
-                    SharedVoiceBar(session: widget.controller),
-                    Expanded(
-                      child: ListView(
-                        padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
-                        children: [
-                          if (state.lastAnnouncement != null)
-                            Container(
-                              margin: const EdgeInsets.only(bottom: 10),
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 9),
-                              decoration: BoxDecoration(
-                                color: NoirTheme.surfaceElevated,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color:
-                                      NoirTheme.badgeGold.withValues(alpha: 0.5),
+            body: GameEnvironmentBackdrop(
+              identity: GameVisualIdentity.coup,
+              scrimOverride: 0.38,
+              child: Stack(
+                key: _stackKey,
+                children: [
+                  Column(
+                    children: [
+                      SharedVoiceBar(session: widget.controller),
+                      Expanded(
+                        child: ListView(
+                          padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
+                          children: [
+                            if (state.lastAnnouncement != null)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: ThemedAtmosphereBox(
+                                  identity: GameVisualIdentity.coup,
+                                  tag: 'DECRETO DA CORTE REAL',
+                                  text: state.lastAnnouncement!,
+                                  icon: Icons.workspace_premium_rounded,
                                 ),
                               ),
-                              child: Row(
-                                children: [
-                                  const Icon(Icons.campaign_rounded,
-                                      size: 18, color: NoirTheme.badgeGold),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      state.lastAnnouncement!,
-                                      style: const TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
 
                           // Aviso destacado quando você precisa clicar no Baralho da Corte para comprar carta(s)
                           if (state.phase == CoupPhase.awaitingCourtDraw &&
@@ -288,7 +274,9 @@ class _CoupGameScreenState extends State<CoupGameScreen> {
                 CardDrawFlightOverlay(controller: _drawAnim),
               ],
             ),
+            ),
           ),
+        ),
         );
       },
     );

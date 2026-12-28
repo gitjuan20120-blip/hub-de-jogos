@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/widgets/p2p_online_widgets.dart';
 import '../../data/scout_catalog.dart';
@@ -29,20 +30,13 @@ class _ScoutHomeScreenState extends State<ScoutHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFF1F1A44),
-              NoirTheme.bgDark,
-              Color(0xFF0A0D18),
-            ],
-          ),
-        ),
-        child: SafeArea(
+    return GameThemeScope(
+      identity: GameVisualIdentity.scout,
+      child: Scaffold(
+        body: GameEnvironmentBackdrop(
+          identity: GameVisualIdentity.scout,
+          scrimOverride: 0.44,
+          child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
@@ -217,6 +211,7 @@ class _ScoutHomeScreenState extends State<ScoutHomeScreen> {
           ),
         ),
       ),
+    ),
     );
   }
 }
@@ -240,6 +235,7 @@ class _ScoutOnlineP2pScreenState extends State<_ScoutOnlineP2pScreen> {
       defaultRoomName: 'Circo Scout Online',
       defaultHostName: 'Anfitrião',
       defaultGuestName: 'Artista',
+      visualIdentity: GameVisualIdentity.scout,
       controllerListenable: widget.controller,
       isConnecting: () => widget.controller.isConnecting,
       statusText: () => widget.controller.p2pStatusText,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/voice/voice_widgets.dart';
 import '../../../../core/widgets/p2p_online_widgets.dart';
@@ -75,12 +76,14 @@ class _ScoutLobbyScreenState extends State<ScoutLobbyScreen> {
             state.players.length >= ScoutEngine.minPlayers &&
             state.players.length <= ScoutEngine.maxPlayers;
 
-        return PopScope(
-          canPop: false,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) _leave();
-          },
-          child: Scaffold(
+        return GameThemeScope(
+          identity: GameVisualIdentity.scout,
+          child: PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) _leave();
+            },
+            child: Scaffold(
             appBar: AppBar(
               leading: IconButton(
                 icon: const Icon(Icons.arrow_back_rounded),
@@ -98,7 +101,9 @@ class _ScoutLobbyScreenState extends State<ScoutLobbyScreen> {
                 ),
               ],
             ),
-            body: Stack(
+            body: GameEnvironmentBackdrop(
+              identity: GameVisualIdentity.scout,
+              child: Stack(
               children: [
                 Column(
                   children: [
@@ -311,7 +316,9 @@ class _ScoutLobbyScreenState extends State<ScoutLobbyScreen> {
                 SharedDiscordVoiceOverlay(session: widget.controller),
               ],
             ),
+            ),
           ),
+        ),
         );
       },
     );

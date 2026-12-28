@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/widgets/p2p_online_widgets.dart';
 import '../../data/flip7_catalog.dart';
@@ -28,20 +29,13 @@ class _Flip7HomeScreenState extends State<Flip7HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFF1F1B0B),
-              NoirTheme.bgDark,
-              Color(0xFF0A191C),
-            ],
-          ),
-        ),
-        child: SafeArea(
+    return GameThemeScope(
+      identity: GameVisualIdentity.flip7,
+      child: Scaffold(
+        body: GameEnvironmentBackdrop(
+          identity: GameVisualIdentity.flip7,
+          scrimOverride: 0.38,
+          child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
@@ -190,6 +184,7 @@ class _Flip7HomeScreenState extends State<Flip7HomeScreen> {
           ),
         ),
       ),
+    ),
     );
   }
 }
@@ -213,6 +208,7 @@ class _Flip7OnlineP2pScreenState extends State<_Flip7OnlineP2pScreen> {
       defaultRoomName: 'Mesa Flip 7 Online',
       defaultHostName: 'Anfitrião',
       defaultGuestName: 'Jogador',
+      visualIdentity: GameVisualIdentity.flip7,
       controllerListenable: widget.controller,
       isConnecting: () => widget.controller.isConnecting,
       statusText: () => widget.controller.p2pStatusText,

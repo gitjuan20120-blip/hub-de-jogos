@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/voice/voice_widgets.dart';
 import '../../../../core/widgets/card_draw_widgets.dart';
@@ -231,12 +232,14 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
                 state.totalRemainingCards)
             .clamp(0, 100);
 
-        return PopScope(
-          canPop: false,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) _confirmLeave();
-          },
-          child: Scaffold(
+        return GameThemeScope(
+          identity: GameVisualIdentity.theMind,
+          child: PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) _confirmLeave();
+            },
+            child: Scaffold(
             appBar: AppBar(
               leading: IconButton(
                 icon: const Icon(Icons.exit_to_app_rounded),
@@ -268,7 +271,10 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
                 ),
               ],
             ),
-            body: Stack(
+            body: GameEnvironmentBackdrop(
+              identity: GameVisualIdentity.theMind,
+              scrimOverride: 0.32,
+              child: Stack(
               key: _stackKey,
               children: [
                 Column(
@@ -379,7 +385,9 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
                 SharedDiscordVoiceOverlay(session: widget.controller),
               ],
             ),
+            ),
           ),
+        ),
         );
       },
     );
@@ -388,7 +396,7 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
   Widget _buildResourcesAndTeamStrip(TheMindState state, TheMindPlayer self) {
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
-      color: const Color(0xFF0C1220),
+      color: const Color(0xFF0A0F24).withValues(alpha: 0.72),
       child: Column(
         children: [
           Row(

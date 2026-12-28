@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/widgets/p2p_online_widgets.dart';
 import '../../data/fishing_catalog.dart';
@@ -28,20 +29,13 @@ class _FishingHomeScreenState extends State<FishingHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFF07232E),
-              NoirTheme.bgDark,
-              Color(0xFF0A141E),
-            ],
-          ),
-        ),
-        child: SafeArea(
+    return GameThemeScope(
+      identity: GameVisualIdentity.fishing,
+      child: Scaffold(
+        body: GameEnvironmentBackdrop(
+          identity: GameVisualIdentity.fishing,
+          scrimOverride: 0.36,
+          child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
@@ -190,6 +184,7 @@ class _FishingHomeScreenState extends State<FishingHomeScreen> {
           ),
         ),
       ),
+    ),
     );
   }
 }
@@ -214,6 +209,7 @@ class _FishingOnlineP2pScreenState extends State<_FishingOnlineP2pScreen> {
       defaultRoomName: 'Pescaria Online',
       defaultHostName: 'Anfitrião',
       defaultGuestName: 'Pescador',
+      visualIdentity: GameVisualIdentity.fishing,
       controllerListenable: widget.controller,
       isConnecting: () => widget.controller.isConnecting,
       statusText: () => widget.controller.p2pStatusText,

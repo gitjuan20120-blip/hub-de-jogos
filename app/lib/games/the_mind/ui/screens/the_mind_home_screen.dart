@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/widgets/p2p_online_widgets.dart';
 import '../../data/the_mind_catalog.dart';
@@ -29,20 +30,13 @@ class _TheMindHomeScreenState extends State<TheMindHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFF0A162E),
-              NoirTheme.bgDark,
-              Color(0xFF1A0F0A),
-            ],
-          ),
-        ),
-        child: SafeArea(
+    return GameThemeScope(
+      identity: GameVisualIdentity.theMind,
+      child: Scaffold(
+        body: GameEnvironmentBackdrop(
+          identity: GameVisualIdentity.theMind,
+          scrimOverride: 0.34,
+          child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
@@ -202,6 +196,7 @@ class _TheMindHomeScreenState extends State<TheMindHomeScreen> {
           ),
         ),
       ),
+    ),
     );
   }
 }
@@ -227,6 +222,7 @@ class _TheMindOnlineP2pScreenState extends State<_TheMindOnlineP2pScreen> {
       defaultRoomName: 'The Mind Online',
       defaultHostName: 'Anfitrião',
       defaultGuestName: 'Mente',
+      visualIdentity: GameVisualIdentity.theMind,
       controllerListenable: widget.controller,
       isConnecting: () => widget.controller.isConnecting,
       statusText: () => widget.controller.p2pStatusText,

@@ -8,13 +8,13 @@ import '../../models/uno_models.dart';
 Color unoColorToUiColor(UnoColor color) {
   switch (color) {
     case UnoColor.vermelho:
-      return const Color(0xFFE53935);
+      return const Color(0xFFFF5252);
     case UnoColor.azul:
-      return const Color(0xFF3949AB);
+      return const Color(0xFF4CA8FF);
     case UnoColor.verde:
-      return const Color(0xFF2E9E5B);
+      return const Color(0xFF34D399);
     case UnoColor.amarelo:
-      return const Color(0xFFF5A623);
+      return const Color(0xFFFFC107);
     case UnoColor.coringa:
       return NoirTheme.badgeGold;
   }

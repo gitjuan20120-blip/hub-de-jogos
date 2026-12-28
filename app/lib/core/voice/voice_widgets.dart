@@ -135,12 +135,15 @@ class SharedVoiceBar extends StatelessWidget {
       labelText = 'ESCUTA';
     }
 
+    final themeSurface = Theme.of(context).colorScheme.surface;
+    final themeBorder = Theme.of(context).dividerTheme.color ?? NoirTheme.border;
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-      decoration: const BoxDecoration(
-        color: NoirTheme.surface,
+      decoration: BoxDecoration(
+        color: themeSurface.withValues(alpha: 0.88),
         border: Border(
-          bottom: BorderSide(color: NoirTheme.border, width: 1),
+          bottom: BorderSide(color: themeBorder, width: 1),
         ),
       ),
       child: Row(

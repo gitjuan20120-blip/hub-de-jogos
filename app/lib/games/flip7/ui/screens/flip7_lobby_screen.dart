@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/voice/voice_widgets.dart';
 import '../../../../core/widgets/p2p_online_widgets.dart';
@@ -69,12 +70,14 @@ class _Flip7LobbyScreenState extends State<Flip7LobbyScreen> {
         final canStart = state.players.length >= Flip7Engine.minPlayers &&
             state.players.length <= Flip7Engine.maxPlayers;
 
-        return PopScope(
-          canPop: false,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) _leave();
-          },
-          child: Scaffold(
+        return GameThemeScope(
+          identity: GameVisualIdentity.flip7,
+          child: PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) _leave();
+            },
+            child: Scaffold(
             appBar: AppBar(
               title: Text(state.roomName),
               leading: IconButton(
@@ -125,7 +128,9 @@ class _Flip7LobbyScreenState extends State<Flip7LobbyScreen> {
                 ),
               ],
             ),
-            body: Stack(
+            body: GameEnvironmentBackdrop(
+              identity: GameVisualIdentity.flip7,
+              child: Stack(
               children: [
                 Column(
                   children: [
@@ -356,7 +361,9 @@ class _Flip7LobbyScreenState extends State<Flip7LobbyScreen> {
                 SharedDiscordVoiceOverlay(session: widget.controller),
               ],
             ),
+            ),
           ),
+        ),
         );
       },
     );

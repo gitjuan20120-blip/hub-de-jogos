@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/voice/voice_widgets.dart';
 import '../../../../core/widgets/p2p_online_widgets.dart';
@@ -76,12 +77,14 @@ class _CnLobbyScreenState extends State<CnLobbyScreen> {
             .map((p) => p.faction)
             .toSet();
 
-        return PopScope(
-          canPop: false,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) _leave();
-          },
-          child: Scaffold(
+        return GameThemeScope(
+          identity: GameVisualIdentity.commandNature,
+          child: PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) _leave();
+            },
+            child: Scaffold(
             appBar: AppBar(
               title: Text('Lobby • ${state.roomName}'),
               leading: IconButton(
@@ -121,7 +124,9 @@ class _CnLobbyScreenState extends State<CnLobbyScreen> {
                 ),
               ],
             ),
-            body: Stack(
+            body: GameEnvironmentBackdrop(
+              identity: GameVisualIdentity.commandNature,
+              child: Stack(
               children: [
                 Center(
                   child: ConstrainedBox(
@@ -374,7 +379,9 @@ class _CnLobbyScreenState extends State<CnLobbyScreen> {
                 SharedDiscordVoiceOverlay(session: widget.controller),
               ],
             ),
+            ),
           ),
+        ),
         );
       },
     );

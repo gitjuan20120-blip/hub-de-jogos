@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/network/network_info_service.dart';
+import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../engine/game_engine.dart';
 import '../../models/card_models.dart';
@@ -88,9 +89,13 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
   Widget build(BuildContext context) {
     final breakdown = GameEngine.roleBreakdown(_playerCount);
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Criar Sala de Investigação')),
-      body: Center(
+    return GameThemeScope(
+      identity: GameVisualIdentity.deception,
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Delegacia • Criar Caso')),
+        body: GameEnvironmentBackdrop(
+          identity: GameVisualIdentity.deception,
+          child: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: ConstrainedBox(
@@ -298,6 +303,8 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
           ),
         ),
       ),
+    ),
+    ),
     );
   }
 }

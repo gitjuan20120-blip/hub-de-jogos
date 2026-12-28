@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../models/cn_models.dart';
 import '../../network/cn_session_controller.dart';
@@ -68,11 +69,15 @@ class _CnCreateRoomScreenState extends State<CnCreateRoomScreen> {
     return ListenableBuilder(
       listenable: widget.controller,
       builder: (context, _) {
-        return Scaffold(
+        return GameThemeScope(
+          identity: GameVisualIdentity.commandNature,
+          child: Scaffold(
           appBar: AppBar(
             title: const Text('Criar Sala • Command of Nature (Wi-Fi)'),
           ),
-          body: Center(
+          body: GameEnvironmentBackdrop(
+            identity: GameVisualIdentity.commandNature,
+            child: Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),
               child: ConstrainedBox(
@@ -198,6 +203,8 @@ class _CnCreateRoomScreenState extends State<CnCreateRoomScreen> {
                 ),
               ),
             ),
+          ),
+          ),
           ),
         );
       },

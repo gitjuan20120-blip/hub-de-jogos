@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/voice/voice_widgets.dart';
 import '../../../../core/widgets/card_draw_widgets.dart';
@@ -293,12 +294,14 @@ class _ScoutGameScreenState extends State<ScoutGameScreen> {
             self.hasScoutAndShowToken &&
             ScoutEngine.hasAnyLegalScoutAndShow(self.hand, state.activeSet);
 
-        return PopScope(
-          canPop: false,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) _confirmLeave();
-          },
-          child: Scaffold(
+        return GameThemeScope(
+          identity: GameVisualIdentity.scout,
+          child: PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) _confirmLeave();
+            },
+            child: Scaffold(
             appBar: AppBar(
               leading: IconButton(
                 icon: const Icon(Icons.exit_to_app_rounded),
@@ -356,20 +359,23 @@ class _ScoutGameScreenState extends State<ScoutGameScreen> {
                 ),
               ],
             ),
-            body: Stack(
-              key: _stackKey,
-              children: [
-                Column(
-                  children: [
-                    SharedVoiceBar(session: widget.controller),
+            body: GameEnvironmentBackdrop(
+              identity: GameVisualIdentity.scout,
+              scrimOverride: 0.44,
+              child: Stack(
+                key: _stackKey,
+                children: [
+                  Column(
+                    children: [
+                      SharedVoiceBar(session: widget.controller),
 
-                    // Faixa horizontal de oponentes (rolagem invisível)
-                    if (others.isNotEmpty)
-                      Container(
-                        height: 82,
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 6),
-                        color: const Color(0xFF0E131D),
+                      // Faixa horizontal de artistas no picadeiro (rolagem invisível)
+                      if (others.isNotEmpty)
+                        Container(
+                          height: 82,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 6),
+                          color: const Color(0xFF1D1217).withValues(alpha: 0.78),
                         child: ScrollConfiguration(
                           behavior: ScrollConfiguration.of(context).copyWith(
                             scrollbars: false,
@@ -402,24 +408,12 @@ class _ScoutGameScreenState extends State<ScoutGameScreen> {
                         padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
                         children: [
                           if (state.lastAnnouncement != null)
-                            Container(
-                              margin: const EdgeInsets.only(bottom: 10),
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 8),
-                              decoration: BoxDecoration(
-                                color: NoirTheme.surfaceElevated,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: scoutAccent.withValues(alpha: 0.55),
-                                ),
-                              ),
-                              child: Text(
-                                state.lastAnnouncement!,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontSize: 12.2,
-                                  fontWeight: FontWeight.w700,
-                                ),
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: ThemedAtmosphereBox(
+                                identity: GameVisualIdentity.scout,
+                                tag: 'PICADEIRO SCOUT • RODADA ${state.round}/${state.maxRounds}',
+                                text: state.lastAnnouncement!,
                               ),
                             ),
 
@@ -462,7 +456,9 @@ class _ScoutGameScreenState extends State<ScoutGameScreen> {
                 SharedDiscordVoiceOverlay(session: widget.controller),
               ],
             ),
+            ),
           ),
+        ),
         );
       },
     );

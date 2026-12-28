@@ -167,7 +167,7 @@ class _PcDesktopShellState extends State<PcDesktopShell> {
                       ),
                       SizedBox(height: 2),
                       Text(
-                        'EDIÇÃO PC • v1.0.0',
+                        'EDIÇÃO PC • v1.1.0',
                         style: TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w800,
@@ -441,6 +441,9 @@ class _PcDesktopShellState extends State<PcDesktopShell> {
             spacing: 6,
             runSpacing: 6,
             children: [
+              _MiniBadge(
+                  label: game.visualIdentity.environmentTag,
+                  color: game.visualIdentity.accent),
               _MiniBadge(label: game.playersLabel, color: game.accentColor),
               _MiniBadge(label: game.category.label, color: NoirTheme.badgeGold),
               const _MiniBadge(label: 'WI-FI • P2P', color: kP2pOnlineAccent),

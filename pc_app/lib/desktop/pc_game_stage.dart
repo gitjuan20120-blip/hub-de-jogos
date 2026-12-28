@@ -32,25 +32,27 @@ class _PcGameStageState extends State<PcGameStage> {
     final contentBuilder =
         widget.customInitialScreenBuilder ?? widget.game.pcLayoutBuilder;
 
+    final identity = widget.game.visualIdentity;
+
     return Scaffold(
-      backgroundColor: const Color(0xFF070A10),
+      backgroundColor: identity.bgBase,
       body: Column(
         children: [
-          // Barra superior dedicada do aplicativo de PC
+          // Barra superior dedicada do aplicativo de PC com identidade visual do jogo
           Container(
             height: 44,
             padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: const BoxDecoration(
-              color: Color(0xFF0D1119),
+            decoration: BoxDecoration(
+              color: identity.surface.withValues(alpha: 0.96),
               border: Border(
-                bottom: BorderSide(color: NoirTheme.border, width: 1),
+                bottom: BorderSide(color: identity.border, width: 1.2),
               ),
             ),
             child: Row(
               children: [
                 TextButton.icon(
                   style: TextButton.styleFrom(
-                    foregroundColor: NoirTheme.textPrimary,
+                    foregroundColor: identity.textPrimary,
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   ),
@@ -65,27 +67,50 @@ class _PcGameStageState extends State<PcGameStage> {
                 Container(
                   width: 1,
                   height: 18,
-                  color: NoirTheme.border,
+                  color: identity.border,
                 ),
                 const SizedBox(width: 12),
-                Container(
-                  width: 10,
-                  height: 10,
-                  decoration: BoxDecoration(
-                    color: widget.game.accentColor,
-                    shape: BoxShape.circle,
-                  ),
-                ),
+                Icon(identity.bannerIcon, size: 16, color: identity.accent),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text(
-                    '${widget.game.title} • Hub de Jogos PC',
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 13,
-                      color: NoirTheme.textPrimary,
-                    ),
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          '${widget.game.title} • Hub de Jogos PC',
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13,
+                            color: identity.textPrimary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: identity.accent.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: identity.accent.withValues(alpha: 0.45),
+                            ),
+                          ),
+                          child: Text(
+                            identity.environmentTag,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.7,
+                              color: identity.accent,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 Container(

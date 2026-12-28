@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../../core/network/lan_discovery_service.dart';
+import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../models/scout_models.dart';
 import '../../network/scout_host_server.dart';
@@ -82,7 +83,9 @@ class _ScoutJoinRoomScreenState extends State<ScoutJoinRoomScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return GameThemeScope(
+      identity: GameVisualIdentity.scout,
+      child: Scaffold(
       appBar: AppBar(
         title: const Text('Entrar em Sala • SCOUT (Wi-Fi)'),
         actions: [
@@ -93,7 +96,9 @@ class _ScoutJoinRoomScreenState extends State<ScoutJoinRoomScreen> {
           ),
         ],
       ),
-      body: Center(
+      body: GameEnvironmentBackdrop(
+        identity: GameVisualIdentity.scout,
+        child: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: ConstrainedBox(
@@ -228,6 +233,8 @@ class _ScoutJoinRoomScreenState extends State<ScoutJoinRoomScreen> {
             ),
           ),
         ),
+      ),
+      ),
       ),
     );
   }

@@ -37,7 +37,6 @@ class _RoleRevealPanelState extends State<RoleRevealPanel> {
         widget.state.players.where((p) => p.isReady || p.isBot).length;
 
     return Card(
-      color: NoirTheme.surface,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -191,7 +190,6 @@ class _NightKillerPanelState extends State<NightKillerPanel> {
 
     if (isScientist) {
       return Card(
-        color: NoirTheme.surface,
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -226,9 +224,8 @@ class _NightKillerPanelState extends State<NightKillerPanel> {
     if (murderer == null) return const SizedBox.shrink();
 
     return Card(
-      color: NoirTheme.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(10),
         side: const BorderSide(color: NoirTheme.crimson, width: 1.5),
       ),
       child: Padding(

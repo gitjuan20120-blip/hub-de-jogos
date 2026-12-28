@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../../core/network/lan_discovery_service.dart';
+import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../models/game_models.dart';
 import '../../network/game_session_controller.dart';
@@ -84,18 +85,22 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Entrar em Sala • Deception (Wi-Fi)'),
-        actions: [
-          IconButton(
-            onPressed: _discovery.triggerProbe,
-            icon: const Icon(Icons.radar_rounded),
-            tooltip: 'Procurar salas no Wi-Fi',
-          ),
-        ],
-      ),
-      body: Center(
+    return GameThemeScope(
+      identity: GameVisualIdentity.deception,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Entrar em Sala • Deception (Wi-Fi)'),
+          actions: [
+            IconButton(
+              onPressed: _discovery.triggerProbe,
+              icon: const Icon(Icons.radar_rounded),
+              tooltip: 'Procurar salas no Wi-Fi',
+            ),
+          ],
+        ),
+        body: GameEnvironmentBackdrop(
+          identity: GameVisualIdentity.deception,
+          child: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: ConstrainedBox(
@@ -254,6 +259,8 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
           ),
         ),
       ),
+    ),
+    ),
     );
   }
 }

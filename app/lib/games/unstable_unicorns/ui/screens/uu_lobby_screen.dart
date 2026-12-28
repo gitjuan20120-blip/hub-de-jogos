@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/voice/voice_widgets.dart';
 import '../../../../core/widgets/p2p_online_widgets.dart';
@@ -68,12 +69,14 @@ class _UuLobbyScreenState extends State<UuLobbyScreen> {
         final canStart = state.players.length >= UuEngine.minPlayers &&
             state.players.length <= UuEngine.maxPlayers;
 
-        return PopScope(
-          canPop: false,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) _leave();
-          },
-          child: Scaffold(
+        return GameThemeScope(
+          identity: GameVisualIdentity.unstableUnicorns,
+          child: PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) _leave();
+            },
+            child: Scaffold(
             appBar: AppBar(
               title: Text('Lobby • ${state.roomName}'),
               leading: IconButton(
@@ -113,7 +116,9 @@ class _UuLobbyScreenState extends State<UuLobbyScreen> {
                 ),
               ],
             ),
-            body: Stack(
+            body: GameEnvironmentBackdrop(
+              identity: GameVisualIdentity.unstableUnicorns,
+              child: Stack(
               children: [
                 Center(
                   child: ConstrainedBox(
@@ -316,7 +321,9 @@ class _UuLobbyScreenState extends State<UuLobbyScreen> {
                 SharedDiscordVoiceOverlay(session: widget.controller),
               ],
             ),
+            ),
           ),
+        ),
         );
       },
     );

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../network/p2p_online_transport.dart';
+import '../theme/game_atmosphere.dart';
 import '../theme/noir_theme.dart';
 
 const Color kP2pOnlineAccent = Color(0xFF26C6DA);
@@ -143,6 +144,7 @@ class P2pOnlineRoomScreen extends StatefulWidget {
   final String defaultRoomName;
   final String defaultHostName;
   final String defaultGuestName;
+  final GameVisualIdentity? visualIdentity;
   final Listenable controllerListenable;
   final bool Function() isConnecting;
   final String Function() statusText;
@@ -167,6 +169,7 @@ class P2pOnlineRoomScreen extends StatefulWidget {
     required this.defaultRoomName,
     this.defaultHostName = 'Anfitrião',
     this.defaultGuestName = 'Jogador',
+    this.visualIdentity,
     required this.controllerListenable,
     required this.isConnecting,
     required this.statusText,
@@ -485,33 +488,14 @@ class _P2pOnlineRoomScreenState extends State<P2pOnlineRoomScreen>
 
   @override
   Widget build(BuildContext context) {
+    final identity = widget.visualIdentity;
     return ListenableBuilder(
       listenable: widget.controllerListenable,
       builder: (context, _) {
         final connecting = widget.isConnecting();
-        return Scaffold(
-          appBar: AppBar(
-            title: Text('${widget.gameTitle} • Online P2P'),
-            bottom: TabBar(
-              controller: _tabController,
-              indicatorColor: kP2pOnlineAccent,
-              labelColor: kP2pOnlineAccent,
-              unselectedLabelColor: NoirTheme.textSecondary,
-              tabs: const [
-                Tab(
-                  icon: Icon(Icons.add_circle_outline_rounded, size: 19),
-                  text: 'Criar Sala P2P',
-                ),
-                Tab(
-                  icon: Icon(Icons.vpn_key_rounded, size: 19),
-                  text: 'Entrar por Código',
-                ),
-              ],
-            ),
-          ),
-          body: TabBarView(
-            controller: _tabController,
-            children: [
+        final tabBody = TabBarView(
+          controller: _tabController,
+          children: [
               // Aba 1: Criar Sala P2P
               SingleChildScrollView(
                 padding: const EdgeInsets.all(18),
@@ -648,8 +632,36 @@ class _P2pOnlineRoomScreenState extends State<P2pOnlineRoomScreen>
                 ),
               ),
             ],
+          );
+
+        final scaffold = Scaffold(
+          appBar: AppBar(
+            title: Text('${widget.gameTitle} • Online P2P'),
+            bottom: TabBar(
+              controller: _tabController,
+              indicatorColor: kP2pOnlineAccent,
+              labelColor: kP2pOnlineAccent,
+              unselectedLabelColor: NoirTheme.textSecondary,
+              tabs: const [
+                Tab(
+                  icon: Icon(Icons.add_circle_outline_rounded, size: 19),
+                  text: 'Criar Sala P2P',
+                ),
+                Tab(
+                  icon: Icon(Icons.vpn_key_rounded, size: 19),
+                  text: 'Entrar por Código',
+                ),
+              ],
+            ),
           ),
+          body: identity != null
+              ? GameEnvironmentBackdrop(identity: identity, child: tabBody)
+              : tabBody,
         );
+
+        return identity != null
+            ? GameThemeScope(identity: identity, child: scaffold)
+            : scaffold;
       },
     );
   }

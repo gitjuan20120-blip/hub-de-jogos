@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../engine/game_engine.dart';
 import '../../models/card_models.dart';
 import '../../network/game_session_controller.dart';
+import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/widgets/p2p_online_widgets.dart';
 import '../widgets/game_card_widget.dart';
@@ -18,20 +19,13 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFF140B10),
-              NoirTheme.bgDark,
-              Color(0xFF0A0E16),
-            ],
-          ),
-        ),
-        child: SafeArea(
+    return GameThemeScope(
+      identity: GameVisualIdentity.deception,
+      child: Scaffold(
+        body: GameEnvironmentBackdrop(
+          identity: GameVisualIdentity.deception,
+          scrimOverride: 0.40,
+          child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
@@ -234,6 +228,7 @@ class HomeScreen extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 
@@ -285,6 +280,7 @@ class _DeceptionOnlineP2pScreenState extends State<_DeceptionOnlineP2pScreen> {
       defaultRoomName: 'Caso Deception Online',
       defaultHostName: 'Anfitrião',
       defaultGuestName: 'Detetive',
+      visualIdentity: GameVisualIdentity.deception,
       controllerListenable: widget.controller,
       isConnecting: () => widget.controller.isConnecting,
       statusText: () => widget.controller.p2pStatusText,

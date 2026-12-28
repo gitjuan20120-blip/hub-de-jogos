@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/network/network_info_service.dart';
+import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../engine/uno_engine.dart';
 import '../../models/uno_models.dart';
@@ -86,9 +87,13 @@ class _UnoCreateRoomScreenState extends State<UnoCreateRoomScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Criar Sala • UNO')),
-      body: Center(
+    return GameThemeScope(
+      identity: GameVisualIdentity.uno,
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Criar Sala • UNO')),
+        body: GameEnvironmentBackdrop(
+          identity: GameVisualIdentity.uno,
+          child: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: ConstrainedBox(
@@ -241,6 +246,8 @@ class _UnoCreateRoomScreenState extends State<UnoCreateRoomScreen> {
           ),
         ),
       ),
+    ),
+    ),
     );
   }
 }

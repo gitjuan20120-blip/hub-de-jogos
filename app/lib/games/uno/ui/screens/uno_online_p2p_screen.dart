@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/network/p2p_online_transport.dart';
+import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../engine/uno_engine.dart';
 import '../../network/uno_session_controller.dart';
@@ -557,38 +558,44 @@ class _UnoOnlineP2pScreenState extends State<UnoOnlineP2pScreen>
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: widget.controller,
-      builder: (context, _) {
-        return Scaffold(
-          appBar: AppBar(
-            title: const Text('UNO • Online P2P'),
-            bottom: TabBar(
-              controller: _tabController,
-              indicatorColor: _p2pAccent,
-              labelColor: _p2pAccent,
-              unselectedLabelColor: NoirTheme.textSecondary,
-              tabs: const [
-                Tab(
-                  icon: Icon(Icons.add_circle_outline_rounded, size: 19),
-                  text: 'Criar Sala P2P',
-                ),
-                Tab(
-                  icon: Icon(Icons.vpn_key_rounded, size: 19),
-                  text: 'Entrar por Código',
-                ),
-              ],
+    return GameThemeScope(
+      identity: GameVisualIdentity.uno,
+      child: ListenableBuilder(
+        listenable: widget.controller,
+        builder: (context, _) {
+          return Scaffold(
+            appBar: AppBar(
+              title: const Text('UNO • Online P2P'),
+              bottom: TabBar(
+                controller: _tabController,
+                indicatorColor: _p2pAccent,
+                labelColor: _p2pAccent,
+                unselectedLabelColor: NoirTheme.textSecondary,
+                tabs: const [
+                  Tab(
+                    icon: Icon(Icons.add_circle_outline_rounded, size: 19),
+                    text: 'Criar Sala P2P',
+                  ),
+                  Tab(
+                    icon: Icon(Icons.vpn_key_rounded, size: 19),
+                    text: 'Entrar por Código',
+                  ),
+                ],
+              ),
             ),
-          ),
-          body: TabBarView(
-            controller: _tabController,
-            children: [
-              _buildCreateTab(),
-              _buildJoinTab(),
-            ],
-          ),
-        );
-      },
+            body: GameEnvironmentBackdrop(
+              identity: GameVisualIdentity.uno,
+              child: TabBarView(
+                controller: _tabController,
+                children: [
+                  _buildCreateTab(),
+                  _buildJoinTab(),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }

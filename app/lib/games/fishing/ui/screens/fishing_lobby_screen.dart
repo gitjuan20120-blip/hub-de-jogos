@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/voice/voice_widgets.dart';
 import '../../../../core/widgets/p2p_online_widgets.dart';
@@ -69,12 +70,14 @@ class _FishingLobbyScreenState extends State<FishingLobbyScreen> {
         final canStart = state.players.length >= FishingEngine.minPlayers &&
             state.players.length <= FishingEngine.maxPlayers;
 
-        return PopScope(
-          canPop: false,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) _leave();
-          },
-          child: Scaffold(
+        return GameThemeScope(
+          identity: GameVisualIdentity.fishing,
+          child: PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) _leave();
+            },
+            child: Scaffold(
             appBar: AppBar(
               title: Text(state.roomName),
               leading: IconButton(
@@ -126,7 +129,9 @@ class _FishingLobbyScreenState extends State<FishingLobbyScreen> {
                 ),
               ],
             ),
-            body: Stack(
+            body: GameEnvironmentBackdrop(
+              identity: GameVisualIdentity.fishing,
+              child: Stack(
               children: [
                 Column(
                   children: [
@@ -361,7 +366,9 @@ class _FishingLobbyScreenState extends State<FishingLobbyScreen> {
                 SharedDiscordVoiceOverlay(session: widget.controller),
               ],
             ),
+            ),
           ),
+        ),
         );
       },
     );

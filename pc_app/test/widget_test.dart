@@ -16,7 +16,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('HUB DE JOGOS'), findsOneWidget);
-    expect(find.text('EDIÇÃO PC • v1.0.0'), findsOneWidget);
+    expect(find.text('EDIÇÃO PC • v1.1.0'), findsOneWidget);
     expect(find.text('BIBLIOTECA DE JOGOS • PC'), findsOneWidget);
     expect(PcGameCatalog.games.length, 9);
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../engine/scout_engine.dart';
 import '../../network/scout_session_controller.dart';
@@ -70,9 +71,13 @@ class _ScoutCreateRoomScreenState extends State<ScoutCreateRoomScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return GameThemeScope(
+      identity: GameVisualIdentity.scout,
+      child: Scaffold(
       appBar: AppBar(title: const Text('Criar Sala • SCOUT')),
-      body: Center(
+      body: GameEnvironmentBackdrop(
+        identity: GameVisualIdentity.scout,
+        child: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: ConstrainedBox(
@@ -177,6 +182,8 @@ class _ScoutCreateRoomScreenState extends State<ScoutCreateRoomScreen> {
             ),
           ),
         ),
+      ),
+      ),
       ),
     );
   }

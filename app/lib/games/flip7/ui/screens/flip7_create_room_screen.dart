@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/network/network_info_service.dart';
+import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../models/flip7_models.dart';
 import '../../network/flip7_session_controller.dart';
@@ -58,9 +59,13 @@ class _Flip7CreateRoomScreenState extends State<Flip7CreateRoomScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return GameThemeScope(
+      identity: GameVisualIdentity.flip7,
+      child: Scaffold(
       appBar: AppBar(title: const Text('Criar Sala • Flip 7')),
-      body: ListenableBuilder(
+      body: GameEnvironmentBackdrop(
+        identity: GameVisualIdentity.flip7,
+        child: ListenableBuilder(
         listenable: widget.controller,
         builder: (context, _) {
           return Center(
@@ -184,6 +189,8 @@ class _Flip7CreateRoomScreenState extends State<Flip7CreateRoomScreen> {
             ),
           );
         },
+      ),
+      ),
       ),
     );
   }
