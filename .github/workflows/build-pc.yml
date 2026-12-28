@@ -1,0 +1,138 @@
+name: Build PC (Windows x64)
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'pc_app/**'
+      - 'app/lib/core/**'
+      - 'app/lib/games/**'
+      - 'app/assets/**'
+      - '.github/workflows/build-pc.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build_windows_pc:
+    name: Build e Release PC (Windows x64)
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Sincronizar assets compartilhados para pc_app
+        shell: pwsh
+        run: |
+          & ".\pc_app\tool\sync_assets.ps1"
+
+      - name: Instalar dependências (app e pc_app)
+        shell: pwsh
+        run: |
+          Push-Location app
+          flutter pub get
+          Pop-Location
+          Push-Location pc_app
+          flutter pub get
+          Pop-Location
+
+      - name: Análise estática e testes do aplicativo de PC
+        shell: pwsh
+        run: |
+          Push-Location pc_app
+          flutter analyze
+          flutter test
+          Pop-Location
+
+      - name: Compilar Executável Windows Release (x64)
+        shell: pwsh
+        run: |
+          Push-Location pc_app
+          flutter build windows --release
+          Pop-Location
+
+      - name: Empacotar HubDeJogos-PC-Windows-x64.zip
+        shell: pwsh
+        run: |
+          $releaseDir = "pc_app\build\windows\x64\runner\Release"
+          if (-not (Test-Path "$releaseDir\hub_de_jogos_pc.exe")) {
+            throw "Executavel nao encontrado em $releaseDir"
+          }
+          $pkgDir = "dist\HubDeJogos-PC"
+          New-Item -ItemType Directory -Force -Path $pkgDir | Out-Null
+          Copy-Item -Recurse -Force "$releaseDir\*" $pkgDir
+
+          $readme = @"
+          HUB DE JOGOS — EDIÇÃO PC (WINDOWS x64)
+          ======================================
+
+          1. Extraia TODA esta pasta antes de abrir o jogo (não execute direto de dentro do .zip).
+          2. Abra o arquivo: hub_de_jogos_pc.exe
+          3. Se o Firewall do Windows pedir permissão na primeira execução, clique em "Permitir acesso"
+             para habilitar o multiplayer Wi-Fi local e o WebRTC P2P.
+
+          CROSS-PLAY COM CELULARES (ANDROID E iOS):
+          - Online P2P (WebRTC): clique em "ONLINE P2P" dentro de qualquer jogo, ou use a aba
+            "Entrar por Código P2P" na barra lateral para entrar com o código de 4 letras criado no celular.
+          - Wi-Fi Local: PC e celulares no mesmo roteador podem criar/entrar salas sem internet.
+          - Chat de Voz integrado sem retorno (PC <-> Android <-> iOS).
+          "@
+          [System.IO.File]::WriteAllText("$pkgDir\LEIA-ME.txt", $readme, (New-Object System.Text.UTF8Encoding($false)))
+
+          Compress-Archive -Path "$pkgDir\*" -DestinationPath "HubDeJogos-PC-Windows-x64.zip" -Force
+          Get-Item "HubDeJogos-PC-Windows-x64.zip" | Format-List Name, Length
+
+      - name: Publicar artefato Windows PC
+        uses: actions/upload-artifact@v4
+        with:
+          name: HubDeJogos-PC-Windows-x64
+          path: HubDeJogos-PC-Windows-x64.zip
+
+      - name: Publicar Release Separada de PC (tag pc-latest)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $versionLine = (Select-String -Path "pc_app\pubspec.yaml" -Pattern '^version:').Line
+          $version = ($versionLine -replace '^version:\s*', '').Trim()
+          $shortSha = "${{ github.sha }}".Substring(0, 7)
+          $title = "Hub de Jogos PC v$version — Windows x64 (Cross-Play Android & iOS)"
+          $notes = @"
+          Versão separada para **Computador (Windows x64)** do **Hub de Jogos**, compilada automaticamente a partir do projeto independente ``pc_app/`` no commit ``$shortSha``.
+
+          - **Download:** ``HubDeJogos-PC-Windows-x64.zip`` — extraia tudo em uma pasta e abra ``hub_de_jogos_pc.exe``.
+          - **Cross-Play completo com Android e iOS:** jogue os 9 jogos (Deception, Coup, UNO, Fishing, Flip 7, Scout, The Mind, Unstable Unicorns e Command of Nature) com celulares via **Online P2P (código de 4 letras)** ou **Wi-Fi Local**, incluindo **Chat de Voz integrado**.
+          - **Projeto independente:** layout próprio para PC separado do aplicativo mobile (``app/``), pronto para evolução de layouts exclusivos de desktop por jogo.
+          "@
+          [System.IO.File]::WriteAllText("pc_release_notes.md", $notes, (New-Object System.Text.UTF8Encoding($false)))
+
+          $ErrorActionPreference = 'Continue'
+          gh release view pc-latest 2>&1 | Out-Null
+          $exists = ($LASTEXITCODE -eq 0)
+          $ErrorActionPreference = 'Stop'
+
+          if ($exists) {
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -f pc-latest "${{ github.sha }}"
+            git push origin refs/tags/pc-latest --force
+            gh release upload pc-latest HubDeJogos-PC-Windows-x64.zip --clobber
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            gh release edit pc-latest --title "$title" --notes-file pc_release_notes.md --latest=false
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } else {
+            gh release create pc-latest HubDeJogos-PC-Windows-x64.zip `
+              --target "${{ github.sha }}" `
+              --title "$title" `
+              --notes-file pc_release_notes.md `
+              --latest=false
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }

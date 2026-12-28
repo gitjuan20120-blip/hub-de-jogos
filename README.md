@@ -1,10 +1,10 @@
-# Hub de Jogos — Aplicativo Multiplayer Wi-Fi (Android & iOS)
+# Hub de Jogos — Multiplayer Wi-Fi & Online P2P (Android, iOS & PC)
 
-Aplicativo mobile nativo em **Flutter** para **Android** e **iOS**, estruturado como uma **Biblioteca / Hub extensível de 9 jogos de tabuleiro**, onde cada jogo possui sua própria pasta isolada de regras, modelos, motor, rede Wi-Fi e telas.
+Ecossistema em **Flutter** com **dois aplicativos independentes** — Mobile (**Android & iOS** em `app/`) e Computador (**Windows x64** em `pc_app/`) — com **100% de Cross-Play** entre celulares e PC em **9 jogos de tabuleiro**, tanto via **Online P2P (WebRTC)** quanto via **Wi-Fi Local**!
 
-## Download Direto (Última Versão)
+## Download Direto (Últimas Versões)
 
-Os botões abaixo apontam sempre para a compilação mais recente publicada automaticamente pelo GitHub Actions:
+Os botões abaixo apontam sempre para as compilações mais recentes publicadas automaticamente pelo GitHub Actions:
 
 <p align="left">
   <a href="https://github.com/gitjuan20120-blip/hub-de-jogos/releases/latest/download/HubDeJogos-Android.apk">
@@ -15,15 +15,21 @@ Os botões abaixo apontam sempre para a compilação mais recente publicada auto
     <img src="https://img.shields.io/badge/Baixar%20para%20iOS-IPA%20Direto-000000?style=for-the-badge&logo=apple&logoColor=white" alt="Baixar para iOS (IPA)" />
   </a>
   &nbsp;
-  <a href="https://github.com/gitjuan20120-blip/hub-de-jogos/releases/latest">
+  <a href="https://github.com/gitjuan20120-blip/hub-de-jogos/releases/download/pc-latest/HubDeJogos-PC-Windows-x64.zip">
+    <img src="https://img.shields.io/badge/Baixar%20para%20PC-Windows%20x64%20(ZIP)-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Baixar para PC (Windows x64)" />
+  </a>
+  &nbsp;
+  <a href="https://github.com/gitjuan20120-blip/hub-de-jogos/releases">
     <img src="https://img.shields.io/badge/Todas%20as%20Vers%C3%B5es-GitHub%20Releases-24292E?style=for-the-badge&logo=github&logoColor=white" alt="Ver GitHub Releases" />
   </a>
 </p>
 
-> **Como instalar e jogar via Wi-Fi:**
+> **Como instalar e jogar juntos (PC ↔ Android ↔ iOS):**
 > - **Android (`.apk`):** baixe e instale diretamente no celular (habilite *Instalar apps desconhecidos* se solicitado).
 > - **iOS (`.ipa` não assinado):** instale utilizando **AltStore**, **Sideloadly** ou **TrollStore**.
-> - **Como jogar juntos:** conecte todos os celulares na **mesma rede Wi-Fi** (ou no roteador/hotspot de um dos celulares). Um jogador toca em **CRIAR SALA (WI-FI)** e os demais tocam em **ENTRAR EM SALA (WI-FI)** — a sala aparece automaticamente na tela!
+> - **PC Windows (`HubDeJogos-PC-Windows-x64.zip`):** extraia toda a pasta e abra **`hub_de_jogos_pc.exe`** (permite jogar na mesma sala com celulares Android e iOS!).
+> - **Online P2P (qualquer rede — Wi-Fi ou 4G/5G):** toque em **ONLINE P2P**, crie uma sala e compartilhe o **código de 4 letras** (ex.: `K7P2`) com seus amigos no celular ou no PC!
+> - **Wi-Fi Local (mesmo roteador):** um jogador cria em **CRIAR SALA (WI-FI)** e os demais entram em **ENTRAR EM SALA (WI-FI)** com descoberta automática.
 
 ## Estrutura Modular do Repositório
 
@@ -38,13 +44,17 @@ Os botões abaixo apontam sempre para a compilação mais recente publicada auto
 │   ├── the_mind/                      # The Mind
 │   ├── unstable_unicorns/             # Unstable Unicorns (2ª Edição)
 │   └── command_nature/                # Command of Nature (2P 1x1 & 4P 2x2)
-└── app/                               # Aplicativo Flutter (Android & iOS)
-    ├── android/ & ios/                # Runners nativos Mobile com ícone oficial
-    ├── assets/                        # Assets otimizados dos 9 jogos e ícone do Hub
-    └── lib/
-        ├── core/                      # Descoberta automática Wi-Fi, tema e chat de voz WebRTC
-        ├── hub/                       # Biblioteca visual extensível dos 9 jogos
-        └── games/                     # 9 módulos 100% isolados (models, data, engine, network, ui)
+├── app/                               # Aplicativo Mobile Flutter (Android & iOS)
+│   ├── android/ & ios/                # Runners nativos Mobile com ícone oficial
+│   ├── assets/                        # Assets otimizados dos 9 jogos e ícone do Hub
+│   └── lib/
+│       ├── core/                      # Rede Wi-Fi, núcleo WebRTC Online P2P, tema e chat de voz
+│       ├── hub/                       # Biblioteca visual mobile dos 9 jogos
+│       └── games/                     # 9 módulos isolados (models, data, engine, network, ui)
+└── pc_app/                            # Aplicativo Desktop Separado (Windows x64)
+    ├── windows/                       # Runner nativo Windows com ícone e janela 1280×800
+    ├── tool/sync_assets.ps1           # Sincroniza assets compartilhados no build
+    └── lib/desktop/                   # Layout próprio de PC + Cross-Play rápido PC ↔ Celular
 ```
 
 ## Jogos Disponíveis no Hub (9 Jogos)

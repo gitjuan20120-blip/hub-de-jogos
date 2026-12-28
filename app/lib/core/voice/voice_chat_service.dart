@@ -131,18 +131,26 @@ class VoiceChatService extends ChangeNotifier {
 
       if (canRequestMic && !_isDisposed) {
         // Captura APENAS o microfone com AEC/NS/AGC ativos e NUNCA conecta a um renderer local.
-        _localStream = await navigator.mediaDevices.getUserMedia({
-          'audio': {
-            'echoCancellation': true,
-            'googEchoCancellation': true,
-            'googEchoCancellation2': true,
-            'noiseSuppression': true,
-            'googNoiseSuppression': true,
-            'autoGainControl': true,
-            'googAutoGainControl': true,
-          },
-          'video': false,
-        });
+        try {
+          _localStream = await navigator.mediaDevices.getUserMedia({
+            'audio': {
+              'echoCancellation': true,
+              'googEchoCancellation': true,
+              'googEchoCancellation2': true,
+              'noiseSuppression': true,
+              'googNoiseSuppression': true,
+              'autoGainControl': true,
+              'googAutoGainControl': true,
+            },
+            'video': false,
+          });
+        } catch (_) {
+          // Fallback simples compatível com drivers de microfone Windows/Desktop
+          _localStream = await navigator.mediaDevices.getUserMedia({
+            'audio': true,
+            'video': false,
+          });
+        }
         micOk = true;
         _applyMuteState();
         _status = _isMuted ? VoiceStatus.muted : VoiceStatus.active;
@@ -208,7 +216,7 @@ class VoiceChatService extends ChangeNotifier {
   }
 
   Future<void> _applySpeakerphoneRoute() async {
-    if (kIsWeb) return;
+    if (kIsWeb || (!WebRTC.platformIsAndroid && !WebRTC.platformIsIOS)) return;
     try {
       if (_speakerphoneOn) {
         await Helper.setSpeakerphoneOnButPreferBluetooth();
