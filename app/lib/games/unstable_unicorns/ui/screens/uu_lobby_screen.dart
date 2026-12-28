@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/voice/voice_widgets.dart';
+import '../../../../core/widgets/p2p_online_widgets.dart';
 import '../../engine/uu_engine.dart';
 import '../../models/uu_models.dart';
 import '../../network/uu_session_controller.dart';
@@ -62,6 +63,8 @@ class _UuLobbyScreenState extends State<UuLobbyScreen> {
               body: Center(child: CircularProgressIndicator()));
         }
 
+        final isHost = widget.controller.isHost;
+        final isP2p = widget.controller.isP2pOnline;
         final canStart = state.players.length >= UuEngine.minPlayers &&
             state.players.length <= UuEngine.maxPlayers;
 
@@ -92,15 +95,17 @@ class _UuLobbyScreenState extends State<UuLobbyScreen> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: uuAccent.withValues(alpha: 0.2),
+                        color: (isP2p ? kP2pOnlineAccent : uuAccent)
+                            .withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: uuAccent),
+                        border: Border.all(
+                            color: isP2p ? kP2pOnlineAccent : uuAccent),
                       ),
                       child: Text(
-                        state.roomCode,
-                        style: const TextStyle(
+                        isP2p ? 'P2P • ${state.roomCode}' : state.roomCode,
+                        style: TextStyle(
                           fontWeight: FontWeight.w900,
-                          color: uuAccent,
+                          color: isP2p ? kP2pOnlineAccentLight : uuAccent,
                         ),
                       ),
                     ),
@@ -118,53 +123,65 @@ class _UuLobbyScreenState extends State<UuLobbyScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Card(
-                            child: Padding(
-                              padding: const EdgeInsets.all(14),
-                              child: Row(
-                                children: [
-                                  const Icon(Icons.wifi,
-                                      color: NoirTheme.locationGreen),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          'Wi-Fi: ${state.hostIp}:${state.hostPort}',
-                                          style: const TextStyle(
-                                              fontWeight: FontWeight.w800),
-                                        ),
-                                        Text(
-                                          'Meta: ${state.targetUnicornsToWin} Unicórnios para vencer (${state.players.length}/${state.targetPlayerCount} jogadores)',
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            color: NoirTheme.textSecondary,
+                          if (isP2p)
+                            P2pLobbyRoomCard(
+                              roomCode: state.roomCode,
+                              subtitle:
+                                  'Meta: ${state.targetUnicornsToWin} Unicórnios',
+                              isHost: isHost,
+                              connectedRelays:
+                                  widget.controller.p2pConnectedRelays,
+                              remotePeersCount:
+                                  widget.controller.p2pRemotePeersCount,
+                            )
+                          else
+                            Card(
+                              child: Padding(
+                                padding: const EdgeInsets.all(14),
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.wifi,
+                                        color: NoirTheme.locationGreen),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Wi-Fi: ${state.hostIp}:${state.hostPort}',
+                                            style: const TextStyle(
+                                                fontWeight: FontWeight.w800),
                                           ),
-                                        ),
-                                      ],
+                                          Text(
+                                            'Meta: ${state.targetUnicornsToWin} Unicórnios para vencer (${state.players.length}/${state.targetPlayerCount} jogadores)',
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              color: NoirTheme.textSecondary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
-                                  ),
-                                  IconButton(
-                                    tooltip: 'Copiar IP',
-                                    icon: const Icon(Icons.copy_rounded,
-                                        size: 18),
-                                    onPressed: () {
-                                      Clipboard.setData(ClipboardData(
-                                          text:
-                                              '${state.hostIp}:${state.hostPort}'));
-                                      ScaffoldMessenger.of(context)
-                                          .showSnackBar(
-                                        const SnackBar(
-                                            content: Text('IP copiado!')),
-                                      );
-                                    },
-                                  ),
-                                ],
+                                    IconButton(
+                                      tooltip: 'Copiar IP',
+                                      icon: const Icon(Icons.copy_rounded,
+                                          size: 18),
+                                      onPressed: () {
+                                        Clipboard.setData(ClipboardData(
+                                            text:
+                                                '${state.hostIp}:${state.hostPort}'));
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          const SnackBar(
+                                              content: Text('IP copiado!')),
+                                        );
+                                      },
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
                           const SizedBox(height: 10),
                           SharedVoiceBar(session: widget.controller),
                           const SizedBox(height: 12),

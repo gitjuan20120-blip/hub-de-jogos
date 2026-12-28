@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/noir_theme.dart';
+import '../../../../core/widgets/p2p_online_widgets.dart';
 import '../../data/coup_catalog.dart';
+import '../../engine/coup_engine.dart';
+import '../../models/coup_models.dart';
 import '../../network/coup_session_controller.dart';
 import 'coup_create_room_screen.dart';
 import 'coup_join_room_screen.dart';
+import 'coup_lobby_screen.dart';
 import 'coup_rules_screen.dart';
 
 class CoupHomeScreen extends StatefulWidget {
@@ -146,6 +150,17 @@ class _CoupHomeScreenState extends State<CoupHomeScreen> {
                             fontWeight: FontWeight.w800, letterSpacing: 0.4),
                       ),
                     ),
+                    const SizedBox(height: 12),
+                    P2pOnlineMenuButton(
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                _CoupOnlineP2pScreen(controller: _controller),
+                          ),
+                        );
+                      },
+                    ),
                     const SizedBox(height: 14),
                     TextButton.icon(
                       onPressed: () {
@@ -203,6 +218,129 @@ class _CoupHomeScreenState extends State<CoupHomeScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _CoupOnlineP2pScreen extends StatefulWidget {
+  final CoupSessionController controller;
+
+  const _CoupOnlineP2pScreen({required this.controller});
+
+  @override
+  State<_CoupOnlineP2pScreen> createState() => _CoupOnlineP2pScreenState();
+}
+
+class _CoupOnlineP2pScreenState extends State<_CoupOnlineP2pScreen> {
+  int _playerCount = 6;
+  CoupDeckMode _deckMode = CoupDeckMode.allSix;
+
+  @override
+  Widget build(BuildContext context) {
+    final copies = CoupCatalog.copiesPerCharacter(_playerCount);
+    final totalCards = copies * _deckMode.activeCharacters.length;
+
+    return P2pOnlineRoomScreen(
+      gameTitle: 'Coup',
+      defaultRoomName: 'Corte Real Online',
+      defaultHostName: 'Nobre',
+      defaultGuestName: 'Nobre',
+      controllerListenable: widget.controller,
+      isConnecting: () => widget.controller.isConnecting,
+      statusText: () => widget.controller.p2pStatusText,
+      errorMessage: () => widget.controller.errorMessage,
+      onClearError: widget.controller.clearError,
+      createOptions: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          P2pPlayerCountCard(
+            value: _playerCount,
+            min: CoupEngine.minPlayers,
+            max: CoupEngine.maxPlayers,
+            onChanged: (v) => setState(() => _playerCount = v),
+            helperText:
+                'Baralho da Corte: $totalCards cartas (${copies}x de cada personagem).',
+          ),
+          const SizedBox(height: 10),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Baralho da Corte',
+                    style:
+                        TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 8),
+                  for (final mode in CoupDeckMode.values)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () => setState(() => _deckMode = mode),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: _deckMode == mode
+                                ? kP2pOnlineAccent.withValues(alpha: 0.14)
+                                : NoirTheme.surfaceElevated,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: _deckMode == mode
+                                  ? kP2pOnlineAccent
+                                  : NoirTheme.border,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                _deckMode == mode
+                                    ? Icons.radio_button_checked
+                                    : Icons.radio_button_off,
+                                size: 18,
+                                color: _deckMode == mode
+                                    ? kP2pOnlineAccent
+                                    : NoirTheme.textSecondary,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  mode.label,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+      onCreateRoom: ({required hostName, required roomName, required iceConfig}) =>
+          widget.controller.createOnlineP2pRoom(
+        hostName: hostName,
+        roomName: roomName,
+        targetPlayerCount: _playerCount,
+        deckMode: _deckMode,
+        iceConfig: iceConfig,
+      ),
+      onJoinRoom: ({required roomCode, required playerName, required iceConfig}) =>
+          widget.controller.joinOnlineP2pRoom(
+        roomCode: roomCode,
+        playerName: playerName,
+        iceConfig: iceConfig,
+      ),
+      lobbyBuilder: (_) => CoupLobbyScreen(controller: widget.controller),
     );
   }
 }

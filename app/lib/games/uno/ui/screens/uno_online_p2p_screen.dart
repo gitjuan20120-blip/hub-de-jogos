@@ -160,7 +160,7 @@ class _UnoOnlineP2pScreenState extends State<UnoOnlineP2pScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Piloto WebRTC P2P (Trystero / MQTT)',
+                  'Online P2P (WebRTC)',
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 13,
@@ -562,7 +562,7 @@ class _UnoOnlineP2pScreenState extends State<UnoOnlineP2pScreen>
       builder: (context, _) {
         return Scaffold(
           appBar: AppBar(
-            title: const Text('UNO • Online P2P (WebRTC)'),
+            title: const Text('UNO • Online P2P'),
             bottom: TabBar(
               controller: _tabController,
               indicatorColor: _p2pAccent,

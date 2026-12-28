@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/voice/voice_widgets.dart';
+import '../../../../core/widgets/p2p_online_widgets.dart';
 import '../../engine/fishing_engine.dart';
 import '../../models/fishing_models.dart';
 import '../../network/fishing_session_controller.dart';
@@ -64,6 +65,7 @@ class _FishingLobbyScreenState extends State<FishingLobbyScreen> {
         }
 
         final isHost = widget.controller.isHost;
+        final isP2p = widget.controller.isP2pOnline;
         final canStart = state.players.length >= FishingEngine.minPlayers &&
             state.players.length <= FishingEngine.maxPlayers;
 
@@ -96,15 +98,26 @@ class _FishingLobbyScreenState extends State<FishingLobbyScreen> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF1995AD).withValues(alpha: 0.2),
+                        color: (isP2p
+                                ? kP2pOnlineAccent
+                                : const Color(0xFF1995AD))
+                            .withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: const Color(0xFF1995AD)),
+                        border: Border.all(
+                          color: isP2p
+                              ? kP2pOnlineAccent
+                              : const Color(0xFF1995AD),
+                        ),
                       ),
                       child: Text(
-                        'FISHING • ${state.roomCode}',
-                        style: const TextStyle(
+                        isP2p
+                            ? 'P2P • ${state.roomCode}'
+                            : 'FISHING • ${state.roomCode}',
+                        style: TextStyle(
                           fontWeight: FontWeight.w900,
-                          color: Color(0xFF38BDF8),
+                          color: isP2p
+                              ? kP2pOnlineAccentLight
+                              : const Color(0xFF38BDF8),
                           fontSize: 11.5,
                         ),
                       ),
@@ -127,59 +140,71 @@ class _FishingLobbyScreenState extends State<FishingLobbyScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                Card(
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(14),
-                                    child: Row(
-                                      children: [
-                                        const Icon(Icons.wifi,
-                                            color: NoirTheme.locationGreen),
-                                        const SizedBox(width: 10),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                '${state.hostIp}:${state.hostPort}',
-                                                style: const TextStyle(
-                                                  fontWeight: FontWeight.w800,
-                                                  fontSize: 15,
-                                                ),
-                                              ),
-                                              Text(
-                                                '8 Rodadas • ${state.targetPlayerCount} jogadores • Baralho do Oceano 1★–5★',
-                                                style: const TextStyle(
-                                                  fontSize: 12,
-                                                  color:
-                                                      NoirTheme.textSecondary,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        IconButton(
-                                          tooltip: 'Copiar IP',
-                                          onPressed: () {
-                                            Clipboard.setData(ClipboardData(
-                                              text:
+                                if (isP2p)
+                                  P2pLobbyRoomCard(
+                                    roomCode: state.roomCode,
+                                    subtitle:
+                                        '8 Rodadas • ${state.targetPlayerCount} pescadores',
+                                    isHost: isHost,
+                                    connectedRelays:
+                                        widget.controller.p2pConnectedRelays,
+                                    remotePeersCount:
+                                        widget.controller.p2pRemotePeersCount,
+                                  )
+                                else
+                                  Card(
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(14),
+                                      child: Row(
+                                        children: [
+                                          const Icon(Icons.wifi,
+                                              color: NoirTheme.locationGreen),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
                                                   '${state.hostIp}:${state.hostPort}',
-                                            ));
-                                            ScaffoldMessenger.of(context)
-                                                .showSnackBar(
-                                              const SnackBar(
-                                                  content: Text(
-                                                      'Endereço da sala copiado!')),
-                                            );
-                                          },
-                                          icon: const Icon(Icons.copy,
-                                              size: 18,
-                                              color: NoirTheme.badgeGold),
-                                        ),
-                                      ],
+                                                  style: const TextStyle(
+                                                    fontWeight: FontWeight.w800,
+                                                    fontSize: 15,
+                                                  ),
+                                                ),
+                                                Text(
+                                                  '8 Rodadas • ${state.targetPlayerCount} jogadores • Baralho do Oceano 1★–5★',
+                                                  style: const TextStyle(
+                                                    fontSize: 12,
+                                                    color:
+                                                        NoirTheme.textSecondary,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          IconButton(
+                                            tooltip: 'Copiar IP',
+                                            onPressed: () {
+                                              Clipboard.setData(ClipboardData(
+                                                text:
+                                                    '${state.hostIp}:${state.hostPort}',
+                                              ));
+                                              ScaffoldMessenger.of(context)
+                                                  .showSnackBar(
+                                                const SnackBar(
+                                                    content: Text(
+                                                        'Endereço da sala copiado!')),
+                                              );
+                                            },
+                                            icon: const Icon(Icons.copy,
+                                                size: 18,
+                                                color: NoirTheme.badgeGold),
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
-                                ),
                                 const SizedBox(height: 12),
 
                                 // Jogadores na sala + Bots para testar sozinho

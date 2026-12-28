@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/noir_theme.dart';
+import '../../../../core/widgets/p2p_online_widgets.dart';
 import '../../data/flip7_catalog.dart';
+import '../../engine/flip7_engine.dart';
 import '../../network/flip7_session_controller.dart';
 import 'flip7_create_room_screen.dart';
 import 'flip7_join_room_screen.dart';
+import 'flip7_lobby_screen.dart';
 import 'flip7_rules_screen.dart';
 
 class Flip7HomeScreen extends StatefulWidget {
@@ -148,6 +151,17 @@ class _Flip7HomeScreenState extends State<Flip7HomeScreen> {
                       ),
                     ),
                     const SizedBox(height: 12),
+                    P2pOnlineMenuButton(
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                _Flip7OnlineP2pScreen(controller: _controller),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 12),
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         side: const BorderSide(
@@ -176,6 +190,56 @@ class _Flip7HomeScreenState extends State<Flip7HomeScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _Flip7OnlineP2pScreen extends StatefulWidget {
+  final Flip7SessionController controller;
+
+  const _Flip7OnlineP2pScreen({required this.controller});
+
+  @override
+  State<_Flip7OnlineP2pScreen> createState() => _Flip7OnlineP2pScreenState();
+}
+
+class _Flip7OnlineP2pScreenState extends State<_Flip7OnlineP2pScreen> {
+  int _playerCount = 4;
+
+  @override
+  Widget build(BuildContext context) {
+    return P2pOnlineRoomScreen(
+      gameTitle: 'Flip 7',
+      defaultRoomName: 'Mesa Flip 7 Online',
+      defaultHostName: 'Anfitrião',
+      defaultGuestName: 'Jogador',
+      controllerListenable: widget.controller,
+      isConnecting: () => widget.controller.isConnecting,
+      statusText: () => widget.controller.p2pStatusText,
+      errorMessage: () => widget.controller.errorMessage,
+      onClearError: widget.controller.clearError,
+      createOptions: P2pPlayerCountCard(
+        value: _playerCount,
+        min: Flip7Engine.minPlayers,
+        max: Flip7Engine.maxPlayers,
+        onChanged: (v) => setState(() => _playerCount = v),
+        helperText:
+            'Baralho de 94 cartas • Meta 200 pontos • Bônus Flip 7 (+15 pts).',
+      ),
+      onCreateRoom: ({required hostName, required roomName, required iceConfig}) =>
+          widget.controller.createOnlineP2pRoom(
+        hostName: hostName,
+        roomName: roomName,
+        targetPlayerCount: _playerCount,
+        iceConfig: iceConfig,
+      ),
+      onJoinRoom: ({required roomCode, required playerName, required iceConfig}) =>
+          widget.controller.joinOnlineP2pRoom(
+        roomCode: roomCode,
+        playerName: playerName,
+        iceConfig: iceConfig,
+      ),
+      lobbyBuilder: (_) => Flip7LobbyScreen(controller: widget.controller),
     );
   }
 }

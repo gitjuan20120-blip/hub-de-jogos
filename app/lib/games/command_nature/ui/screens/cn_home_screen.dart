@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/noir_theme.dart';
+import '../../../../core/widgets/p2p_online_widgets.dart';
 import '../../data/cn_catalog.dart';
+import '../../models/cn_models.dart';
 import '../../network/cn_session_controller.dart';
 import '../widgets/cn_card_widget.dart';
 import 'cn_create_room_screen.dart';
 import 'cn_join_room_screen.dart';
+import 'cn_lobby_screen.dart';
 import 'cn_rules_screen.dart';
 
 class CnHomeScreen extends StatefulWidget {
@@ -143,6 +146,17 @@ class _CnHomeScreenState extends State<CnHomeScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
+                P2pOnlineMenuButton(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            _CnOnlineP2pScreen(controller: _controller),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 12),
                 TextButton.icon(
                   onPressed: () {
                     Navigator.of(context).push(
@@ -195,6 +209,104 @@ class _CnHomeScreenState extends State<CnHomeScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _CnOnlineP2pScreen extends StatefulWidget {
+  final CnSessionController controller;
+
+  const _CnOnlineP2pScreen({required this.controller});
+
+  @override
+  State<_CnOnlineP2pScreen> createState() => _CnOnlineP2pScreenState();
+}
+
+class _CnOnlineP2pScreenState extends State<_CnOnlineP2pScreen> {
+  bool _isFourPlayer = false;
+  CnFaction _selectedFaction = CnFaction.droplet;
+
+  @override
+  Widget build(BuildContext context) {
+    return P2pOnlineRoomScreen(
+      gameTitle: 'Command of Nature',
+      defaultRoomName: 'Arena Elemental Online',
+      defaultHostName: 'Sábio 1',
+      defaultGuestName: 'Sábio',
+      controllerListenable: widget.controller,
+      isConnecting: () => widget.controller.isConnecting,
+      statusText: () => widget.controller.p2pStatusText,
+      errorMessage: () => widget.controller.errorMessage,
+      onClearError: widget.controller.clearError,
+      createOptions: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Modo de Jogo',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  ChoiceChip(
+                    label: const Text('2P (1x1 • 4 AP)'),
+                    selected: !_isFourPlayer,
+                    selectedColor: kP2pOnlineAccent.withValues(alpha: 0.25),
+                    onSelected: (_) => setState(() => _isFourPlayer = false),
+                  ),
+                  ChoiceChip(
+                    label: const Text('4P (2x2 • 6 AP)'),
+                    selected: _isFourPlayer,
+                    selectedColor: kP2pOnlineAccent.withValues(alpha: 0.25),
+                    onSelected: (_) => setState(() => _isFourPlayer = true),
+                  ),
+                ],
+              ),
+              const Divider(color: NoirTheme.border),
+              const Text(
+                'Escolha seu Sábio (Facção)',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final f in CnFactionExt.playable)
+                    ChoiceChip(
+                      avatar: Image.asset(f.tokenAssetPath,
+                          width: 18, height: 18),
+                      label: Text(f.shortName),
+                      selected: _selectedFaction == f,
+                      selectedColor: cnFactionColor(f).withValues(alpha: 0.35),
+                      onSelected: (_) => setState(() => _selectedFaction = f),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+      onCreateRoom: ({required hostName, required roomName, required iceConfig}) =>
+          widget.controller.createOnlineP2pRoom(
+        hostName: hostName,
+        roomName: roomName,
+        isFourPlayer: _isFourPlayer,
+        hostFaction: _selectedFaction,
+        iceConfig: iceConfig,
+      ),
+      onJoinRoom: ({required roomCode, required playerName, required iceConfig}) =>
+          widget.controller.joinOnlineP2pRoom(
+        roomCode: roomCode,
+        playerName: playerName,
+        iceConfig: iceConfig,
+      ),
+      lobbyBuilder: (_) => CnLobbyScreen(controller: widget.controller),
     );
   }
 }

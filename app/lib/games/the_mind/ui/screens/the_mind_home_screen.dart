@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/noir_theme.dart';
+import '../../../../core/widgets/p2p_online_widgets.dart';
 import '../../data/the_mind_catalog.dart';
+import '../../engine/the_mind_engine.dart';
 import '../../network/the_mind_session_controller.dart';
 import '../widgets/the_mind_card_widget.dart';
 import 'the_mind_create_room_screen.dart';
 import 'the_mind_join_room_screen.dart';
+import 'the_mind_lobby_screen.dart';
 import 'the_mind_rules_screen.dart';
 
 class TheMindHomeScreen extends StatefulWidget {
@@ -143,6 +146,17 @@ class _TheMindHomeScreenState extends State<TheMindHomeScreen> {
                       label: const Text('ENTRAR EM SALA (WI-FI)'),
                     ),
                     const SizedBox(height: 12),
+                    P2pOnlineMenuButton(
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                _TheMindOnlineP2pScreen(controller: _controller),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 12),
                     TextButton.icon(
                       onPressed: () {
                         Navigator.of(context).push(
@@ -188,6 +202,58 @@ class _TheMindHomeScreenState extends State<TheMindHomeScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _TheMindOnlineP2pScreen extends StatefulWidget {
+  final TheMindSessionController controller;
+
+  const _TheMindOnlineP2pScreen({required this.controller});
+
+  @override
+  State<_TheMindOnlineP2pScreen> createState() =>
+      _TheMindOnlineP2pScreenState();
+}
+
+class _TheMindOnlineP2pScreenState extends State<_TheMindOnlineP2pScreen> {
+  int _playerCount = 4;
+
+  @override
+  Widget build(BuildContext context) {
+    final cfg = TheMindEngine.setupConfigForPlayers(_playerCount);
+    return P2pOnlineRoomScreen(
+      gameTitle: 'The Mind',
+      defaultRoomName: 'The Mind Online',
+      defaultHostName: 'Anfitrião',
+      defaultGuestName: 'Mente',
+      controllerListenable: widget.controller,
+      isConnecting: () => widget.controller.isConnecting,
+      statusText: () => widget.controller.p2pStatusText,
+      errorMessage: () => widget.controller.errorMessage,
+      onClearError: widget.controller.clearError,
+      createOptions: P2pPlayerCountCard(
+        value: _playerCount,
+        min: TheMindEngine.minPlayers,
+        max: TheMindEngine.maxPlayers,
+        onChanged: (v) => setState(() => _playerCount = v),
+        helperText:
+            'Configuração oficial: ${cfg.lives} Vidas • ${cfg.shurikens} Estrela Ninja • ${cfg.maxLevel} Níveis.',
+      ),
+      onCreateRoom: ({required hostName, required roomName, required iceConfig}) =>
+          widget.controller.createOnlineP2pRoom(
+        hostName: hostName,
+        roomName: roomName,
+        targetPlayerCount: _playerCount,
+        iceConfig: iceConfig,
+      ),
+      onJoinRoom: ({required roomCode, required playerName, required iceConfig}) =>
+          widget.controller.joinOnlineP2pRoom(
+        roomCode: roomCode,
+        playerName: playerName,
+        iceConfig: iceConfig,
+      ),
+      lobbyBuilder: (_) => TheMindLobbyScreen(controller: widget.controller),
     );
   }
 }

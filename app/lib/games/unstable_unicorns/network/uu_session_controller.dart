@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../../../core/network/network_info_service.dart';
+import '../../../core/network/p2p_online_transport.dart';
+import '../../../core/network/p2p_session_bridge.dart';
 import '../../../core/voice/voice_chat_service.dart';
 import '../../../core/voice/voice_widgets.dart';
 import '../engine/uu_engine.dart';
@@ -20,6 +22,7 @@ class UuSessionController extends ChangeNotifier
   WebSocketChannel? _channel;
   StreamSubscription<dynamic>? _wsSub;
   Timer? _localBotTimer;
+  final P2pSessionBridge _p2p = P2pSessionBridge();
 
   UuState? _state;
   UuState? _localAuthoritativeState;
@@ -38,6 +41,11 @@ class UuSessionController extends ChangeNotifier
   String? get errorMessage => _errorMessage;
   bool get isConnecting => _isConnecting;
   bool get isLocalDemoMode => _isLocalDemoMode;
+  @override
+  bool get isP2pOnline => _p2p.isActive;
+  String get p2pStatusText => _p2p.statusText;
+  List<String> get p2pConnectedRelays => _p2p.connectedRelays;
+  int get p2pRemotePeersCount => _p2p.remotePeersCount;
 
   @override
   NetworkConnectionType get activeConnectionType =>
@@ -314,8 +322,184 @@ class UuSessionController extends ChangeNotifier
     }
   }
 
+  // ==================== MODO ONLINE P2P (WebRTC) ====================
+
+  Future<bool> createOnlineP2pRoom({
+    required String hostName,
+    required String roomName,
+    required int targetPlayerCount,
+    bool twoPlayerOfficialVariant = false,
+    P2pIceConfig iceConfig = const P2pIceConfig(),
+  }) async {
+    await leaveSession();
+    _isConnecting = true;
+    _errorMessage = null;
+    _safeNotify();
+
+    final playerId = _generatePlayerId();
+    final roomCode = _generateRoomCode();
+    final cleanHost = hostName.trim().isEmpty ? 'Unicórnio 1' : hostName.trim();
+    final cleanRoom =
+        roomName.trim().isEmpty ? 'Estábulo Online' : roomName.trim();
+    _selfId = playerId;
+
+    final startRes = await _p2p.startHost(
+      gameId: 'unstable_unicorns',
+      gameDisplayName: 'Unstable Unicorns',
+      roomCode: roomCode,
+      hostPlayerId: playerId,
+      roomName: cleanRoom,
+      hostName: cleanHost,
+      iceConfig: iceConfig,
+      voice: voice,
+      onClientJoin: _onP2pClientJoin,
+      onClientAction: _applyAuthoritativeAction,
+      onClientDisconnected: _onP2pClientDisconnected,
+      onVoiceLevelsUpdated: (levels) {
+        _remoteVoiceLevels
+          ..clear()
+          ..addAll(levels);
+        _safeNotify();
+      },
+      onStatusNotify: _safeNotify,
+    );
+
+    if (!startRes.ok) {
+      _errorMessage = startRes.error;
+      await leaveSession();
+      _isConnecting = false;
+      _safeNotify();
+      return false;
+    }
+
+    _localAuthoritativeState = _localEngine.createLobby(
+      roomCode: roomCode,
+      roomName: cleanRoom,
+      hostIp: 'P2P • $roomCode',
+      hostPort: UuHostServer.defaultPort,
+      connectionType: NetworkConnectionType.wifi,
+      targetPlayerCount: targetPlayerCount,
+      twoPlayerOfficialVariant: twoPlayerOfficialVariant,
+      hostId: playerId,
+      hostName: cleanHost,
+    );
+    _broadcastP2pHostState();
+    _localBotTimer = Timer.periodic(
+      const Duration(milliseconds: 900),
+      (_) => _tickLocalBots(),
+    );
+
+    _isConnecting = false;
+    _safeNotify();
+    return true;
+  }
+
+  Future<bool> joinOnlineP2pRoom({
+    required String roomCode,
+    required String playerName,
+    P2pIceConfig iceConfig = const P2pIceConfig(),
+  }) async {
+    await leaveSession();
+    _isConnecting = true;
+    _errorMessage = null;
+    _safeNotify();
+
+    final playerId = _generatePlayerId();
+    final cleanName =
+        playerName.trim().isEmpty ? 'Unicórnio' : playerName.trim();
+    _selfId = playerId;
+
+    final res = await _p2p.startClient(
+      gameId: 'unstable_unicorns',
+      roomCode: roomCode,
+      clientPlayerId: playerId,
+      playerName: cleanName,
+      iceConfig: iceConfig,
+      voice: voice,
+      onStateReceived: (stateMap) {
+        _state = UuState.fromJson(stateMap);
+        _errorMessage = null;
+        _safeNotify();
+      },
+      onErrorMessage: (msg) {
+        _errorMessage = msg;
+        _safeNotify();
+      },
+      onVoiceLevelsUpdated: (levels) {
+        _remoteVoiceLevels
+          ..clear()
+          ..addAll(levels);
+        _safeNotify();
+      },
+      onDisconnected: () {
+        _errorMessage = 'Túnel P2P encerrado pelo anfitrião ou queda de rede.';
+        _safeNotify();
+      },
+      onStatusNotify: _safeNotify,
+    );
+
+    if (!res.ok) {
+      _errorMessage = res.error;
+      await leaveSession();
+      _isConnecting = false;
+      _safeNotify();
+      return false;
+    }
+
+    _isConnecting = false;
+    _safeNotify();
+    return true;
+  }
+
+  void _onP2pClientJoin(String peerId, String pid, String name) {
+    final auth = _localAuthoritativeState;
+    if (auth == null) return;
+    final existing = auth.playerById(pid);
+    if (existing != null) {
+      _localAuthoritativeState = auth.copyWith(
+        players: auth.players
+            .map((p) => p.id == pid ? p.copyWith(isConnected: true) : p)
+            .toList(),
+      );
+      _p2p.bindAcceptedClient(peerId, pid);
+      _broadcastP2pHostState();
+      return;
+    }
+    final res = _localEngine.addPlayer(auth, playerId: pid, name: name);
+    if (!res.isOk) {
+      _p2p.sendErrorToPeer(peerId, res.error ?? 'Não foi possível entrar na sala.');
+      return;
+    }
+    _localAuthoritativeState = res.state;
+    _p2p.bindAcceptedClient(peerId, pid);
+    _broadcastP2pHostState();
+  }
+
+  void _onP2pClientDisconnected(String pid) {
+    final auth = _localAuthoritativeState;
+    if (auth == null) return;
+    _localAuthoritativeState = auth.copyWith(
+      players: auth.players
+          .map((p) => p.id == pid ? p.copyWith(isConnected: false) : p)
+          .toList(),
+    );
+    _broadcastP2pHostState();
+  }
+
+  void _broadcastP2pHostState() {
+    final auth = _localAuthoritativeState;
+    if (auth == null || _selfId.isEmpty) return;
+    _state = auth.forPlayer(_selfId);
+    _p2p.broadcastStatePerPlayer((pid) => auth.forPlayer(pid).toJson());
+    _safeNotify();
+  }
+
   void _sendVoiceSignal(Map<String, dynamic> payload) {
-    if (_isLocalDemoMode) return;
+    if (_p2p.isClient) {
+      _p2p.sendFromClient(payload);
+      return;
+    }
+    if (_isLocalDemoMode || _p2p.isHost) return;
     try {
       _channel?.sink.add(jsonEncode(payload));
     } catch (_) {}
@@ -323,8 +507,12 @@ class UuSessionController extends ChangeNotifier
 
   void _sendAction(Map<String, dynamic> payload) {
     _errorMessage = null;
-    if (_isLocalDemoMode) {
-      _applyLocalDemoAction(payload);
+    if (_p2p.isClient) {
+      _p2p.sendFromClient(payload);
+      return;
+    }
+    if (_p2p.isHost || _isLocalDemoMode) {
+      _applyAuthoritativeAction(_selfId, payload);
       return;
     }
     try {
@@ -335,13 +523,16 @@ class UuSessionController extends ChangeNotifier
     }
   }
 
-  void _applyLocalDemoAction(Map<String, dynamic> payload) {
+  void _applyAuthoritativeAction(String pid, Map<String, dynamic> payload) {
     if (_localAuthoritativeState == null) return;
+    final actor = _localAuthoritativeState!.playerById(pid);
+    if (actor == null) return;
     final type = payload['type'] as String? ?? '';
     UuActionResult res = UuActionResult(_localAuthoritativeState!);
 
     switch (type) {
       case 'add_bot':
+        if (!actor.isHost) return;
         final botNum =
             _localAuthoritativeState!.players.where((p) => p.isBot).length + 1;
         res = _localEngine.addPlayer(
@@ -352,9 +543,11 @@ class UuSessionController extends ChangeNotifier
         );
         break;
       case 'fill_bots':
+        if (!actor.isHost) return;
         res = _localEngine.fillWithBots(_localAuthoritativeState!);
         break;
       case 'remove_player':
+        if (!actor.isHost) return;
         res = _localEngine.removePlayer(
           _localAuthoritativeState!,
           payload['targetPlayerId'] as String? ?? '',
@@ -362,15 +555,16 @@ class UuSessionController extends ChangeNotifier
         break;
       case 'start_game':
       case 'play_again':
+        if (!actor.isHost) return;
         res = _localEngine.startGame(_localAuthoritativeState!);
         break;
       case 'draw_card':
-        res = _localEngine.drawCardFromDeck(_localAuthoritativeState!, _selfId);
+        res = _localEngine.drawCardFromDeck(_localAuthoritativeState!, pid);
         break;
       case 'play_card':
         res = _localEngine.playCard(
           _localAuthoritativeState!,
-          playerId: _selfId,
+          playerId: pid,
           cardId: payload['cardId'] as String? ?? '',
           targetPlayerId: payload['targetPlayerId'] as String?,
         );
@@ -378,14 +572,14 @@ class UuSessionController extends ChangeNotifier
       case 'respond_neigh':
         res = _localEngine.respondNeigh(
           _localAuthoritativeState!,
-          playerId: _selfId,
+          playerId: pid,
           instantCardId: payload['cardId'] as String?,
         );
         break;
       case 'submit_choice':
         res = _localEngine.submitChoice(
           _localAuthoritativeState!,
-          playerId: _selfId,
+          playerId: pid,
           skip: payload['skip'] as bool? ?? false,
           selectedPlayerId: payload['selectedPlayerId'] as String?,
           selectedCardIds: (payload['selectedCardIds'] as List? ?? const [])
@@ -396,20 +590,35 @@ class UuSessionController extends ChangeNotifier
     }
 
     if (!res.isOk) {
-      _errorMessage = res.error;
-      _safeNotify();
+      if (pid == _selfId) {
+        _errorMessage = res.error;
+        _safeNotify();
+      } else {
+        _p2p.sendErrorToPlayer(pid, res.error ?? 'Ação inválida.');
+      }
       return;
     }
     _localAuthoritativeState = res.state;
-    _syncLocalDemoView();
+    if (_p2p.isHost) {
+      _broadcastP2pHostState();
+    } else {
+      _syncLocalDemoView();
+    }
   }
 
   void _tickLocalBots() {
-    if (_localAuthoritativeState == null) return;
+    if ((!_isLocalDemoMode && !_p2p.isHost) ||
+        _localAuthoritativeState == null) {
+      return;
+    }
     final next = _localEngine.stepBotIfNeeded(_localAuthoritativeState!);
     if (next != null) {
       _localAuthoritativeState = next;
-      _syncLocalDemoView();
+      if (_p2p.isHost) {
+        _broadcastP2pHostState();
+      } else {
+        _syncLocalDemoView();
+      }
     }
   }
 
@@ -461,6 +670,7 @@ class UuSessionController extends ChangeNotifier
       await _channel?.sink.close();
     } catch (_) {}
     _channel = null;
+    await _p2p.stop();
     await voice.disposeVoice(notify: notify);
     await _hostServer.stop();
     _state = null;

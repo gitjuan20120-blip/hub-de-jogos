@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/voice/voice_widgets.dart';
+import '../../../../core/widgets/p2p_online_widgets.dart';
 import '../../engine/the_mind_engine.dart';
 import '../../models/the_mind_models.dart';
 import '../../network/the_mind_session_controller.dart';
@@ -69,6 +70,7 @@ class _TheMindLobbyScreenState extends State<TheMindLobbyScreen> {
           );
         }
         final isHost = widget.controller.isHost;
+        final isP2p = widget.controller.isP2pOnline;
         final canStart = isHost &&
             state.players.length >= TheMindEngine.minPlayers &&
             state.players.length <= TheMindEngine.maxPlayers;
@@ -112,64 +114,77 @@ class _TheMindLobbyScreenState extends State<TheMindLobbyScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                Container(
-                                  padding: const EdgeInsets.all(14),
-                                  decoration: BoxDecoration(
-                                    color: NoirTheme.surface,
-                                    borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(
-                                      color: mindGlow.withValues(alpha: 0.5),
+                                if (isP2p)
+                                  P2pLobbyRoomCard(
+                                    roomCode: state.roomCode,
+                                    subtitle:
+                                        '${cfg.lives} Vidas • ${cfg.shurikens} Estrela • ${cfg.maxLevel} Níveis',
+                                    isHost: isHost,
+                                    connectedRelays:
+                                        widget.controller.p2pConnectedRelays,
+                                    remotePeersCount:
+                                        widget.controller.p2pRemotePeersCount,
+                                  )
+                                else
+                                  Container(
+                                    padding: const EdgeInsets.all(14),
+                                    decoration: BoxDecoration(
+                                      color: NoirTheme.surface,
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(
+                                        color: mindGlow.withValues(alpha: 0.5),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        const Icon(Icons.psychology_rounded,
+                                            color: mindAccent, size: 28),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                'Código ${state.roomCode} • ${state.hostIp}:${state.hostPort}',
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.w900,
+                                                  fontSize: 13.5,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                '${state.players.length}/${state.targetPlayerCount} jogadores • ${cfg.lives} Vidas • ${cfg.shurikens} Estrela • ${cfg.maxLevel} Níveis',
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                  color:
+                                                      NoirTheme.textSecondary,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        IconButton(
+                                          tooltip: 'Copiar IP',
+                                          icon: const Icon(Icons.copy_rounded,
+                                              size: 18),
+                                          onPressed: () {
+                                            Clipboard.setData(ClipboardData(
+                                              text:
+                                                  '${state.hostIp}:${state.hostPort}',
+                                            ));
+                                            ScaffoldMessenger.of(context)
+                                                .showSnackBar(
+                                              const SnackBar(
+                                                content: Text(
+                                                    'IP da sala copiado!'),
+                                              ),
+                                            );
+                                          },
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                  child: Row(
-                                    children: [
-                                      const Icon(Icons.psychology_rounded,
-                                          color: mindAccent, size: 28),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              'Código ${state.roomCode} • ${state.hostIp}:${state.hostPort}',
-                                              style: const TextStyle(
-                                                fontWeight: FontWeight.w900,
-                                                fontSize: 13.5,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              '${state.players.length}/${state.targetPlayerCount} jogadores • ${cfg.lives} Vidas • ${cfg.shurikens} Estrela • ${cfg.maxLevel} Níveis',
-                                              style: const TextStyle(
-                                                fontSize: 12,
-                                                color: NoirTheme.textSecondary,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      IconButton(
-                                        tooltip: 'Copiar IP',
-                                        icon: const Icon(Icons.copy_rounded,
-                                            size: 18),
-                                        onPressed: () {
-                                          Clipboard.setData(ClipboardData(
-                                            text:
-                                                '${state.hostIp}:${state.hostPort}',
-                                          ));
-                                          ScaffoldMessenger.of(context)
-                                              .showSnackBar(
-                                            const SnackBar(
-                                              content:
-                                                  Text('IP da sala copiado!'),
-                                            ),
-                                          );
-                                        },
-                                      ),
-                                    ],
-                                  ),
-                                ),
                                 const SizedBox(height: 16),
                                 if (isHost) ...[
                                   Row(

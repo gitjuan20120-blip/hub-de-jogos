@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../../engine/game_engine.dart';
 import '../../models/card_models.dart';
 import '../../network/game_session_controller.dart';
 import '../../../../core/theme/noir_theme.dart';
+import '../../../../core/widgets/p2p_online_widgets.dart';
 import '../widgets/game_card_widget.dart';
 import 'create_room_screen.dart';
 import 'join_room_screen.dart';
+import 'lobby_screen.dart';
 import 'rules_screen.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -153,6 +156,17 @@ class HomeScreen extends StatelessWidget {
                             fontWeight: FontWeight.w800, letterSpacing: 0.4),
                       ),
                     ),
+                    const SizedBox(height: 12),
+                    P2pOnlineMenuButton(
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                _DeceptionOnlineP2pScreen(controller: controller),
+                          ),
+                        );
+                      },
+                    ),
                     const SizedBox(height: 14),
 
                     // Regras do jogo
@@ -187,7 +201,7 @@ class HomeScreen extends StatelessWidget {
                             icon: Icons.wifi_rounded,
                             color: NoirTheme.locationGreen,
                             text:
-                                'Conexão rápida via Wi-Fi na mesma rede local.',
+                                'Jogue no Wi-Fi local ou à distância em Online P2P com código da sala.',
                           ),
                           SizedBox(height: 8),
                           _FeatureRow(
@@ -246,6 +260,60 @@ class HomeScreen extends StatelessWidget {
           quarterTurns: turns,
         ),
       ),
+    );
+  }
+}
+
+class _DeceptionOnlineP2pScreen extends StatefulWidget {
+  final GameSessionController controller;
+
+  const _DeceptionOnlineP2pScreen({required this.controller});
+
+  @override
+  State<_DeceptionOnlineP2pScreen> createState() =>
+      _DeceptionOnlineP2pScreenState();
+}
+
+class _DeceptionOnlineP2pScreenState extends State<_DeceptionOnlineP2pScreen> {
+  int _playerCount = 6;
+
+  @override
+  Widget build(BuildContext context) {
+    final breakdown = GameEngine.roleBreakdown(_playerCount);
+    return P2pOnlineRoomScreen(
+      gameTitle: 'Deception',
+      defaultRoomName: 'Caso Deception Online',
+      defaultHostName: 'Anfitrião',
+      defaultGuestName: 'Detetive',
+      controllerListenable: widget.controller,
+      isConnecting: () => widget.controller.isConnecting,
+      statusText: () => widget.controller.p2pStatusText,
+      errorMessage: () => widget.controller.errorMessage,
+      onClearError: widget.controller.clearError,
+      createOptions: P2pPlayerCountCard(
+        value: _playerCount,
+        min: GameEngine.minPlayers,
+        max: GameEngine.maxPlayers,
+        onChanged: (v) => setState(() => _playerCount = v),
+        helperText:
+            'Papéis: 1 Cientista, 1 Assassino, ${breakdown[RoleType.investigator] ?? 0} Investigadores'
+            '${(breakdown[RoleType.accomplice] ?? 0) > 0 ? ', 1 Cúmplice' : ''}'
+            '${(breakdown[RoleType.witness] ?? 0) > 0 ? ', 1 Testemunha' : ''}.',
+      ),
+      onCreateRoom: ({required hostName, required roomName, required iceConfig}) =>
+          widget.controller.createOnlineP2pRoom(
+        hostName: hostName,
+        roomName: roomName,
+        targetPlayerCount: _playerCount,
+        iceConfig: iceConfig,
+      ),
+      onJoinRoom: ({required roomCode, required playerName, required iceConfig}) =>
+          widget.controller.joinOnlineP2pRoom(
+        roomCode: roomCode,
+        playerName: playerName,
+        iceConfig: iceConfig,
+      ),
+      lobbyBuilder: (_) => LobbyScreen(controller: widget.controller),
     );
   }
 }

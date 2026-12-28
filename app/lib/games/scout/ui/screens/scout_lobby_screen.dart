@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/voice/voice_widgets.dart';
+import '../../../../core/widgets/p2p_online_widgets.dart';
 import '../../engine/scout_engine.dart';
 import '../../models/scout_models.dart';
 import '../../network/scout_session_controller.dart';
@@ -69,6 +70,7 @@ class _ScoutLobbyScreenState extends State<ScoutLobbyScreen> {
           );
         }
         final isHost = widget.controller.isHost;
+        final isP2p = widget.controller.isP2pOnline;
         final canStart = isHost &&
             state.players.length >= ScoutEngine.minPlayers &&
             state.players.length <= ScoutEngine.maxPlayers;
@@ -110,66 +112,79 @@ class _ScoutLobbyScreenState extends State<ScoutLobbyScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                // Cartão Wi-Fi / IP
-                                Container(
-                                  padding: const EdgeInsets.all(14),
-                                  decoration: BoxDecoration(
-                                    color: NoirTheme.surface,
-                                    borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(
-                                      color:
-                                          scoutAccent.withValues(alpha: 0.55),
+                                // Cartão de conexão (Online P2P ou Wi-Fi)
+                                if (isP2p)
+                                  P2pLobbyRoomCard(
+                                    roomCode: state.roomCode,
+                                    subtitle:
+                                        '${state.players.length}/${state.targetPlayerCount} artistas • ${state.players.length == 2 ? "Modo 2 Jogadores" : "${state.targetPlayerCount} rodadas"}',
+                                    isHost: isHost,
+                                    connectedRelays:
+                                        widget.controller.p2pConnectedRelays,
+                                    remotePeersCount:
+                                        widget.controller.p2pRemotePeersCount,
+                                  )
+                                else
+                                  Container(
+                                    padding: const EdgeInsets.all(14),
+                                    decoration: BoxDecoration(
+                                      color: NoirTheme.surface,
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(
+                                        color:
+                                            scoutAccent.withValues(alpha: 0.55),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        const Icon(Icons.wifi_rounded,
+                                            color: scoutGold, size: 28),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                'Código ${state.roomCode} • ${state.hostIp}:${state.hostPort}',
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.w900,
+                                                  fontSize: 13.5,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                '${state.players.length}/${state.targetPlayerCount} jogadores • ${state.players.length == 2 ? "Modo 2 Jogadores" : "${state.targetPlayerCount} rodadas"}',
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                  color:
+                                                      NoirTheme.textSecondary,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        IconButton(
+                                          tooltip: 'Copiar IP',
+                                          icon: const Icon(Icons.copy_rounded,
+                                              size: 18),
+                                          onPressed: () {
+                                            Clipboard.setData(ClipboardData(
+                                              text:
+                                                  '${state.hostIp}:${state.hostPort}',
+                                            ));
+                                            ScaffoldMessenger.of(context)
+                                                .showSnackBar(
+                                              const SnackBar(
+                                                content: Text(
+                                                    'IP da sala copiado!'),
+                                              ),
+                                            );
+                                          },
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                  child: Row(
-                                    children: [
-                                      const Icon(Icons.wifi_rounded,
-                                          color: scoutGold, size: 28),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              'Código ${state.roomCode} • ${state.hostIp}:${state.hostPort}',
-                                              style: const TextStyle(
-                                                fontWeight: FontWeight.w900,
-                                                fontSize: 13.5,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              '${state.players.length}/${state.targetPlayerCount} jogadores • ${state.players.length == 2 ? "Modo 2 Jogadores" : "${state.targetPlayerCount} rodadas"}',
-                                              style: const TextStyle(
-                                                fontSize: 12,
-                                                color: NoirTheme.textSecondary,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      IconButton(
-                                        tooltip: 'Copiar IP',
-                                        icon: const Icon(Icons.copy_rounded,
-                                            size: 18),
-                                        onPressed: () {
-                                          Clipboard.setData(ClipboardData(
-                                            text:
-                                                '${state.hostIp}:${state.hostPort}',
-                                          ));
-                                          ScaffoldMessenger.of(context)
-                                              .showSnackBar(
-                                            const SnackBar(
-                                              content:
-                                                  Text('IP da sala copiado!'),
-                                            ),
-                                          );
-                                        },
-                                      ),
-                                    ],
-                                  ),
-                                ),
                                 const SizedBox(height: 16),
 
                                 // Controles de Bots (Host)

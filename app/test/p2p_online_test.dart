@@ -3,7 +3,16 @@ import 'dart:convert';
 import 'package:detetive_forense/core/network/p2p_mqtt_signaling.dart';
 import 'package:detetive_forense/core/network/p2p_online_transport.dart';
 import 'package:detetive_forense/core/theme/noir_theme.dart';
+import 'package:detetive_forense/games/command_nature/ui/screens/cn_home_screen.dart';
+import 'package:detetive_forense/games/coup/ui/screens/coup_home_screen.dart';
+import 'package:detetive_forense/games/detetive_forense/network/game_session_controller.dart';
+import 'package:detetive_forense/games/detetive_forense/ui/screens/home_screen.dart';
+import 'package:detetive_forense/games/fishing/ui/screens/fishing_home_screen.dart';
+import 'package:detetive_forense/games/flip7/ui/screens/flip7_home_screen.dart';
+import 'package:detetive_forense/games/scout/ui/screens/scout_home_screen.dart';
+import 'package:detetive_forense/games/the_mind/ui/screens/the_mind_home_screen.dart';
 import 'package:detetive_forense/games/uno/ui/screens/uno_home_screen.dart';
+import 'package:detetive_forense/games/unstable_unicorns/ui/screens/uu_home_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -11,7 +20,8 @@ void main() {
   group('MqttWireCodec (Trystero/MQTT signaling)', () {
     test('codifica e decodifica pacote PUBLISH grande (>4 KB SDP WebRTC)', () {
       const topic = 'hubdejogos/p2p/v1/uno/K7P2';
-      final fakeSdp = 'v=0\r\n${'a=candidate:1 1 udp 2122260223 192.168.0.10 54321 typ host\r\n' * 75}';
+      final fakeSdp =
+          'v=0\r\n${'a=candidate:1 1 udp 2122260223 192.168.0.10 54321 typ host\r\n' * 75}';
       expect(fakeSdp.length, greaterThan(4200));
 
       final msg = P2pSignalMessage(
@@ -21,7 +31,8 @@ void main() {
         type: 'p2p_offer',
         data: {'type': 'offer', 'sdp': fakeSdp},
       );
-      final encoded = MqttWireCodec.buildPublish(topic, jsonEncode(msg.toJson()));
+      final encoded =
+          MqttWireCodec.buildPublish(topic, jsonEncode(msg.toJson()));
 
       final rx = <int>[...encoded];
       final packets = MqttWireCodec.drainPackets(rx);
@@ -39,12 +50,15 @@ void main() {
       expect(parsed.data['sdp'], fakeSdp);
     });
 
-    test('suporta múltiplos pacotes colados e framing fragmentado byte a byte', () {
+    test('suporta múltiplos pacotes colados e framing fragmentado byte a byte',
+        () {
       const topic = 'hubdejogos/p2p/v1/uno/ABCD';
       final connack = [0x20, 0x02, 0x00, 0x00];
       final suback = [0x90, 0x03, 0x00, 0x01, 0x00];
-      final pub1 = MqttWireCodec.buildPublish(topic, '{"id":"1","from":"a","type":"p2p_ping","data":{}}');
-      final pub2 = MqttWireCodec.buildPublish(topic, '{"id":"2","from":"b","type":"p2p_pong","data":{"ok":true}}');
+      final pub1 = MqttWireCodec.buildPublish(
+          topic, '{"id":"1","from":"a","type":"p2p_ping","data":{}}');
+      final pub2 = MqttWireCodec.buildPublish(topic,
+          '{"id":"2","from":"b","type":"p2p_pong","data":{"ok":true}}');
       final pingresp = [0xD0, 0x00];
 
       final streamBytes = <int>[
@@ -57,7 +71,6 @@ void main() {
 
       final rx = <int>[];
       final drained = <MqttDecodedPacket>[];
-      // Alimenta de 7 em 7 bytes para simular fragmentação TCP/WebSocket
       for (int i = 0; i < streamBytes.length; i += 7) {
         final end = (i + 7 > streamBytes.length) ? streamBytes.length : i + 7;
         rx.addAll(streamBytes.sublist(i, end));
@@ -93,17 +106,20 @@ void main() {
       final receiver = P2pMessageChunker();
       final largePayload = {
         'type': 'state',
-        'gameId': 'uno',
+        'gameId': 'command_nature',
         'cards': List.generate(
           600,
-          (i) => {'id': 'card_$i', 'color': 'red', 'label': 'Carta número $i no baralho completo'},
+          (i) => {
+            'id': 'card_$i',
+            'color': 'red',
+            'label': 'Carta número $i no baralho completo',
+          },
         ),
       };
 
       final parts = sender.encode(largePayload);
       expect(parts.length, greaterThanOrEqualTo(3));
 
-      // Entrega em ordem invertida para validar remontagem por índice
       Map<String, dynamic>? result;
       for (final p in parts.reversed) {
         final decoded = receiver.feed(p);
@@ -111,12 +127,14 @@ void main() {
       }
 
       expect(result, isNotNull);
-      expect(result!['gameId'], 'uno');
+      expect(result!['gameId'], 'command_nature');
       expect((result['cards'] as List).length, 600);
       expect((result['cards'] as List).last['id'], 'card_599');
     });
 
-    test('P2pIceConfig inclui STUN públicos e injeta TURN opcional quando fornecido', () {
+    test(
+        'P2pIceConfig inclui STUN públicos e injeta TURN opcional quando fornecido',
+        () {
       const defaultCfg = P2pIceConfig();
       final defaultList = defaultCfg.toIceServersList();
       expect(defaultList.length, 4);
@@ -141,10 +159,12 @@ void main() {
     });
   });
 
-  group('Interface UNO Online P2P (WebRTC)', () {
-    testWidgets(
-        'UnoHomeScreen abre UnoOnlineP2pScreen nas abas Criar e Entrar sem overflow (390x844)',
-        (tester) async {
+  group('Interface Oficial Online P2P em TODOS os 9 Jogos (390x844)', () {
+    Future<void> verifyGameOnlineP2p(
+      WidgetTester tester, {
+      required Widget home,
+      required String expectedTitle,
+    }) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -153,36 +173,105 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: NoirTheme.buildTheme(),
-          home: const UnoHomeScreen(),
+          home: home,
         ),
       );
       await tester.pumpAndSettle();
 
       expect(find.text('CRIAR SALA (WI-FI)'), findsOneWidget);
       expect(find.text('ENTRAR EM SALA (WI-FI)'), findsOneWidget);
-      expect(find.text('ONLINE P2P (TESTE WEBRTC)'), findsOneWidget);
+      expect(find.text('ONLINE P2P'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('ONLINE P2P (TESTE WEBRTC)'));
-      await tester.tap(find.text('ONLINE P2P (TESTE WEBRTC)'));
+      await tester.ensureVisible(find.text('ONLINE P2P'));
+      await tester.tap(find.text('ONLINE P2P'));
       await tester.pumpAndSettle();
 
-      expect(find.text('UNO • Online P2P (WebRTC)'), findsOneWidget);
+      expect(find.text('$expectedTitle • Online P2P'), findsOneWidget);
       expect(find.text('Criar Sala P2P'), findsOneWidget);
       expect(find.text('Entrar por Código'), findsOneWidget);
       expect(find.text('CRIAR SALA ONLINE P2P'), findsOneWidget);
-
-      // Expande opções avançadas TURN
-      await tester.ensureVisible(
-          find.text('Opções Avançadas: Servidor TURN (opcional)'));
-      await tester.tap(find.text('Opções Avançadas: Servidor TURN (opcional)'));
-      await tester.pumpAndSettle();
-      expect(find.text('Usuário TURN'), findsOneWidget);
 
       // Troca para aba Entrar por Código
       await tester.tap(find.text('Entrar por Código'));
       await tester.pumpAndSettle();
       expect(find.text('CONECTAR NA SALA P2P'), findsOneWidget);
       expect(find.text('Código da Sala (ex.: K7P2)'), findsOneWidget);
+    }
+
+    testWidgets('Deception abre Online P2P sem overflow', (tester) async {
+      final ctrl = GameSessionController();
+      addTearDown(ctrl.dispose);
+      await verifyGameOnlineP2p(
+        tester,
+        home: HomeScreen(controller: ctrl),
+        expectedTitle: 'Deception',
+      );
+    });
+
+    testWidgets('Coup abre Online P2P sem overflow', (tester) async {
+      await verifyGameOnlineP2p(
+        tester,
+        home: const CoupHomeScreen(),
+        expectedTitle: 'Coup',
+      );
+    });
+
+    testWidgets('UNO abre Online P2P sem overflow', (tester) async {
+      await verifyGameOnlineP2p(
+        tester,
+        home: const UnoHomeScreen(),
+        expectedTitle: 'UNO',
+      );
+    });
+
+    testWidgets('Fishing abre Online P2P sem overflow', (tester) async {
+      await verifyGameOnlineP2p(
+        tester,
+        home: const FishingHomeScreen(),
+        expectedTitle: 'Fishing',
+      );
+    });
+
+    testWidgets('Flip 7 abre Online P2P sem overflow', (tester) async {
+      await verifyGameOnlineP2p(
+        tester,
+        home: const Flip7HomeScreen(),
+        expectedTitle: 'Flip 7',
+      );
+    });
+
+    testWidgets('Scout abre Online P2P sem overflow', (tester) async {
+      await verifyGameOnlineP2p(
+        tester,
+        home: const ScoutHomeScreen(),
+        expectedTitle: 'Scout',
+      );
+    });
+
+    testWidgets('The Mind abre Online P2P sem overflow', (tester) async {
+      await verifyGameOnlineP2p(
+        tester,
+        home: const TheMindHomeScreen(),
+        expectedTitle: 'The Mind',
+      );
+    });
+
+    testWidgets('Unstable Unicorns abre Online P2P sem overflow',
+        (tester) async {
+      await verifyGameOnlineP2p(
+        tester,
+        home: const UuHomeScreen(),
+        expectedTitle: 'Unstable Unicorns',
+      );
+    });
+
+    testWidgets('Command of Nature abre Online P2P sem overflow',
+        (tester) async {
+      await verifyGameOnlineP2p(
+        tester,
+        home: const CnHomeScreen(),
+        expectedTitle: 'Command of Nature',
+      );
     });
   });
 }

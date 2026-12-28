@@ -7,6 +7,7 @@ import '../../models/game_models.dart';
 import '../../network/game_session_controller.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/voice/voice_widgets.dart';
+import '../../../../core/widgets/p2p_online_widgets.dart';
 import 'game_screen.dart';
 
 class LobbyScreen extends StatefulWidget {
@@ -65,6 +66,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
         }
 
         final isHost = widget.controller.isHost;
+        final isP2p = widget.controller.isP2pOnline;
         final canStart = state.players.length >= GameEngine.minPlayers &&
             state.players.length <= GameEngine.maxPlayers;
         final breakdown = GameEngine.roleBreakdown(state.targetPlayerCount);
@@ -89,15 +91,22 @@ class _LobbyScreenState extends State<LobbyScreen> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: NoirTheme.badgeGold.withValues(alpha: 0.16),
+                        color: (isP2p ? kP2pOnlineAccent : NoirTheme.badgeGold)
+                            .withValues(alpha: 0.16),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: NoirTheme.badgeGold),
+                        border: Border.all(
+                          color: isP2p ? kP2pOnlineAccent : NoirTheme.badgeGold,
+                        ),
                       ),
                       child: Text(
-                        'SALA ${state.roomCode}',
-                        style: const TextStyle(
+                        isP2p
+                            ? 'P2P • ${state.roomCode}'
+                            : 'SALA ${state.roomCode}',
+                        style: TextStyle(
                           fontWeight: FontWeight.w900,
-                          color: NoirTheme.badgeGold,
+                          color: isP2p
+                              ? kP2pOnlineAccentLight
+                              : NoirTheme.badgeGold,
                           fontSize: 12,
                         ),
                       ),
@@ -120,72 +129,86 @@ class _LobbyScreenState extends State<LobbyScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            // Cartão de conexão Wi-Fi
-                            Card(
-                              child: Padding(
-                                padding: const EdgeInsets.all(14),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Row(
-                                      children: [
-                                        Icon(
-                                          Icons.wifi,
-                                          color: NoirTheme.locationGreen,
-                                        ),
-                                        SizedBox(width: 8),
-                                        Text(
-                                          'Conexão: Wi-Fi',
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.w800,
-                                            fontSize: 14,
+                            // Cartão de conexão (Online P2P ou Wi-Fi)
+                            if (isP2p)
+                              P2pLobbyRoomCard(
+                                roomCode: state.roomCode,
+                                subtitle:
+                                    '${state.targetPlayerCount} jogadores • Deception',
+                                isHost: isHost,
+                                connectedRelays:
+                                    widget.controller.p2pConnectedRelays,
+                                remotePeersCount:
+                                    widget.controller.p2pRemotePeersCount,
+                              )
+                            else
+                              Card(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(14),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      const Row(
+                                        children: [
+                                          Icon(
+                                            Icons.wifi,
+                                            color: NoirTheme.locationGreen,
                                           ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            'IP para entrar: ${state.hostIp}:${state.hostPort}',
-                                            style: const TextStyle(
-                                              fontSize: 13.5,
-                                              color: NoirTheme.badgeGold,
-                                              fontWeight: FontWeight.w700,
+                                          SizedBox(width: 8),
+                                          Text(
+                                            'Conexão: Wi-Fi',
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 14,
                                             ),
                                           ),
-                                        ),
-                                        IconButton(
-                                          tooltip: 'Copiar IP',
-                                          icon: const Icon(Icons.copy, size: 18),
-                                          onPressed: () {
-                                            Clipboard.setData(ClipboardData(
-                                              text:
-                                                  '${state.hostIp}:${state.hostPort}',
-                                            ));
-                                            ScaffoldMessenger.of(context)
-                                                .showSnackBar(
-                                              const SnackBar(
-                                                content: Text(
-                                                    'Endereço da sala copiado!'),
-                                              ),
-                                            );
-                                          },
-                                        ),
-                                      ],
-                                    ),
-                                    const Text(
-                                      'Outros jogadores na mesma rede Wi-Fi verão esta sala automaticamente em "Entrar em Sala (Wi-Fi)".',
-                                      style: TextStyle(
-                                        fontSize: 11.5,
-                                        color: NoirTheme.textSecondary,
+                                        ],
                                       ),
-                                    ),
-                                  ],
+                                      const SizedBox(height: 8),
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              'IP para entrar: ${state.hostIp}:${state.hostPort}',
+                                              style: const TextStyle(
+                                                fontSize: 13.5,
+                                                color: NoirTheme.badgeGold,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ),
+                                          IconButton(
+                                            tooltip: 'Copiar IP',
+                                            icon: const Icon(Icons.copy,
+                                                size: 18),
+                                            onPressed: () {
+                                              Clipboard.setData(ClipboardData(
+                                                text:
+                                                    '${state.hostIp}:${state.hostPort}',
+                                              ));
+                                              ScaffoldMessenger.of(context)
+                                                  .showSnackBar(
+                                                const SnackBar(
+                                                  content: Text(
+                                                      'Endereço da sala copiado!'),
+                                                ),
+                                              );
+                                            },
+                                          ),
+                                        ],
+                                      ),
+                                      const Text(
+                                        'Outros jogadores na mesma rede Wi-Fi verão esta sala automaticamente em "Entrar em Sala (Wi-Fi)".',
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          color: NoirTheme.textSecondary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
-                            ),
                             const SizedBox(height: 12),
 
                             // Jogadores na sala

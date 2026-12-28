@@ -45,6 +45,7 @@ class UnoSessionController extends ChangeNotifier implements VoiceSessionView {
   String? get selfId => _selfId;
   String? get errorMessage => _errorMessage;
   bool get isConnecting => _isConnecting;
+  @override
   bool get isP2pOnline => _p2pHost != null || _p2pClient != null;
   String get p2pStatusText => _p2pStatusText;
   List<String> get p2pConnectedRelays =>

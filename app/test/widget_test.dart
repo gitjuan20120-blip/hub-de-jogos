@@ -105,7 +105,10 @@ void main() {
     await tester.tap(find.text('Flip 7'));
     await tester.pumpAndSettle();
     expect(find.text('CRIAR SALA (WI-FI)'), findsOneWidget);
+    expect(find.text('ONLINE P2P'), findsOneWidget);
     expect(find.text('LIVRO DE REGRAS (PT-BR)'), findsOneWidget);
+    await tester.ensureVisible(find.text('LIVRO DE REGRAS (PT-BR)'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('LIVRO DE REGRAS (PT-BR)'));
     await tester.pumpAndSettle();
     expect(find.text('Livro de Regras • Flip 7 (PT-BR)'), findsOneWidget);
@@ -113,6 +116,8 @@ void main() {
 
     // Volta ao Flip 7 e depois ao Hub
     await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Biblioteca de Jogos'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Biblioteca de Jogos'));
     await tester.pumpAndSettle();
@@ -159,6 +164,7 @@ void main() {
     expect(find.text('DECEPTION'), findsOneWidget);
     expect(find.text('CRIAR SALA (WI-FI)'), findsOneWidget);
     expect(find.text('ENTRAR EM SALA (WI-FI)'), findsOneWidget);
+    expect(find.text('ONLINE P2P'), findsOneWidget);
     expect(find.textContaining('LAN'), findsNothing);
     expect(find.textContaining('TESTE'), findsNothing);
     expect(find.textContaining('2.1'), findsNothing);

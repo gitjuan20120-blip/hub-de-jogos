@@ -1,7 +1,7 @@
 name: detetive_forense
-description: Hub de jogos de tabuleiro multiplayer via Wi-Fi para Android e iOS (Deception, Coup, UNO, Fishing, Flip 7, Scout, The Mind, Unstable Unicorns e Command of Nature) com chat de voz integrado sem retorno e zoom nas cartas.
+description: Hub de jogos de tabuleiro multiplayer via Wi-Fi local e Online P2P (WebRTC) para Android e iOS (Deception, Coup, UNO, Fishing, Flip 7, Scout, The Mind, Unstable Unicorns e Command of Nature) com chat de voz integrado sem retorno e zoom nas cartas.
 publish_to: 'none'
-version: 3.6.0+20
+version: 4.0.0+21
 
 environment:
   sdk: ^3.10.0

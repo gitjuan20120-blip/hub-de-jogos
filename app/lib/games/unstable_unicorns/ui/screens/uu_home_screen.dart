@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/noir_theme.dart';
+import '../../../../core/widgets/p2p_online_widgets.dart';
 import '../../data/uu_catalog.dart';
+import '../../engine/uu_engine.dart';
 import '../../network/uu_session_controller.dart';
 import '../widgets/uu_card_widget.dart';
 import 'uu_create_room_screen.dart';
 import 'uu_join_room_screen.dart';
+import 'uu_lobby_screen.dart';
 import 'uu_rules_screen.dart';
 
 class UuHomeScreen extends StatefulWidget {
@@ -135,6 +138,17 @@ class _UuHomeScreenState extends State<UuHomeScreen> {
                   label: const Text('ENTRAR EM SALA (WI-FI)'),
                 ),
                 const SizedBox(height: 12),
+                P2pOnlineMenuButton(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            _UuOnlineP2pScreen(controller: _controller),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 12),
                 TextButton.icon(
                   onPressed: () {
                     Navigator.of(context).push(
@@ -194,6 +208,77 @@ class _UuHomeScreenState extends State<UuHomeScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _UuOnlineP2pScreen extends StatefulWidget {
+  final UuSessionController controller;
+
+  const _UuOnlineP2pScreen({required this.controller});
+
+  @override
+  State<_UuOnlineP2pScreen> createState() => _UuOnlineP2pScreenState();
+}
+
+class _UuOnlineP2pScreenState extends State<_UuOnlineP2pScreen> {
+  int _playerCount = 4;
+  bool _twoPlayerOfficialVariant = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final goal = UuEngine.targetUnicornsForPlayers(_playerCount);
+    return P2pOnlineRoomScreen(
+      gameTitle: 'Unstable Unicorns',
+      defaultRoomName: 'Estábulo Online',
+      defaultHostName: 'Unicórnio 1',
+      defaultGuestName: 'Unicórnio',
+      controllerListenable: widget.controller,
+      isConnecting: () => widget.controller.isConnecting,
+      statusText: () => widget.controller.p2pStatusText,
+      errorMessage: () => widget.controller.errorMessage,
+      onClearError: widget.controller.clearError,
+      createOptions: P2pPlayerCountCard(
+        value: _playerCount,
+        min: UuEngine.minPlayers,
+        max: UuEngine.maxPlayers,
+        onChanged: (v) => setState(() => _playerCount = v),
+        helperText:
+            'Meta oficial: $goal Unicórnios no Estábulo • 1 Bebê inicial + 5 cartas.',
+        footer: _playerCount == 2
+            ? SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text(
+                  'Ajuste oficial para 2 jogadores',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                ),
+                subtitle: const Text(
+                  'Remove Unicórnios Básicos e cartas dependentes deles.',
+                  style:
+                      TextStyle(fontSize: 11.5, color: NoirTheme.textSecondary),
+                ),
+                value: _twoPlayerOfficialVariant,
+                activeThumbColor: NoirTheme.badgeGold,
+                onChanged: (v) => setState(() => _twoPlayerOfficialVariant = v),
+              )
+            : null,
+      ),
+      onCreateRoom: ({required hostName, required roomName, required iceConfig}) =>
+          widget.controller.createOnlineP2pRoom(
+        hostName: hostName,
+        roomName: roomName,
+        targetPlayerCount: _playerCount,
+        twoPlayerOfficialVariant:
+            _playerCount == 2 && _twoPlayerOfficialVariant,
+        iceConfig: iceConfig,
+      ),
+      onJoinRoom: ({required roomCode, required playerName, required iceConfig}) =>
+          widget.controller.joinOnlineP2pRoom(
+        roomCode: roomCode,
+        playerName: playerName,
+        iceConfig: iceConfig,
+      ),
+      lobbyBuilder: (_) => UuLobbyScreen(controller: widget.controller),
     );
   }
 }

@@ -72,7 +72,7 @@ class HubScreen extends StatelessWidget {
                                     ),
                                     SizedBox(height: 2),
                                     Text(
-                                      'Escolha um jogo para jogar com amigos via Wi-Fi',
+                                      'Escolha um jogo para jogar com amigos via Wi-Fi ou Online P2P',
                                       style: TextStyle(
                                         fontSize: 12.5,
                                         color: NoirTheme.textSecondary,
@@ -99,7 +99,7 @@ class HubScreen extends StatelessWidget {
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
-                                    '${games.length} jogos disponíveis • Multiplayer Wi-Fi + Chat de Voz sem retorno',
+                                    '${games.length} jogos disponíveis • Wi-Fi Local & Online P2P + Chat de Voz',
                                     style: const TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w700,
@@ -227,7 +227,7 @@ class _HubGameCard extends StatelessWidget {
                                 size: 12, color: game.accentColor),
                             const SizedBox(width: 4),
                             Text(
-                              'WI-FI',
+                              'WI-FI • P2P',
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w900,

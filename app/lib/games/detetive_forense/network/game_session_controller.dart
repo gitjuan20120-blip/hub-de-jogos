@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../../../core/network/network_info_service.dart';
+import '../../../core/network/p2p_online_transport.dart';
+import '../../../core/network/p2p_session_bridge.dart';
 import '../../../core/voice/voice_chat_service.dart';
 import '../../../core/voice/voice_widgets.dart';
 import '../engine/game_engine.dart';
@@ -25,6 +27,7 @@ class GameSessionController extends ChangeNotifier implements VoiceSessionView {
   WebSocketChannel? _channel;
   StreamSubscription<dynamic>? _wsSub;
   Timer? _localBotTimer;
+  final P2pSessionBridge _p2p = P2pSessionBridge();
 
   GameState? _state;
   GameState? _localAuthoritativeState;
@@ -50,6 +53,11 @@ class GameSessionController extends ChangeNotifier implements VoiceSessionView {
   bool get isConnecting => _isConnecting;
   bool get isInSession => _state != null;
   bool get isLocalDemoMode => _isLocalDemoMode;
+  @override
+  bool get isP2pOnline => _p2p.isActive;
+  String get p2pStatusText => _p2p.statusText;
+  List<String> get p2pConnectedRelays => _p2p.connectedRelays;
+  int get p2pRemotePeersCount => _p2p.remotePeersCount;
 
   PlayerState? get selfPlayer => _state?.playerById(_selfId);
   bool get isHost => selfPlayer?.isHost ?? false;
@@ -338,9 +346,183 @@ class GameSessionController extends ChangeNotifier implements VoiceSessionView {
     }
   }
 
+  // ==================== MODO ONLINE P2P (WebRTC) ====================
+
+  Future<bool> createOnlineP2pRoom({
+    required String hostName,
+    required String roomName,
+    required int targetPlayerCount,
+    P2pIceConfig iceConfig = const P2pIceConfig(),
+  }) async {
+    await leaveSession();
+    _isConnecting = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    final playerId = _generatePlayerId();
+    final roomCode = _generateRoomCode();
+    final cleanHost = hostName.trim().isEmpty ? 'Anfitrião' : hostName.trim();
+    final cleanRoom =
+        roomName.trim().isEmpty ? 'Caso Deception Online' : roomName.trim();
+    _selfId = playerId;
+
+    final startRes = await _p2p.startHost(
+      gameId: 'detetive_forense',
+      gameDisplayName: 'Deception',
+      roomCode: roomCode,
+      hostPlayerId: playerId,
+      roomName: cleanRoom,
+      hostName: cleanHost,
+      iceConfig: iceConfig,
+      voice: voice,
+      onClientJoin: _onP2pClientJoin,
+      onClientAction: _handleAuthoritativeAction,
+      onClientDisconnected: _onP2pClientDisconnected,
+      onVoiceLevelsUpdated: (levels) {
+        _remoteVoiceLevels
+          ..clear()
+          ..addAll(levels);
+        notifyListeners();
+      },
+      onStatusNotify: notifyListeners,
+    );
+
+    if (!startRes.ok) {
+      _errorMessage = startRes.error;
+      await leaveSession();
+      _isConnecting = false;
+      notifyListeners();
+      return false;
+    }
+
+    _localAuthoritativeState = _localDemoEngine.createLobby(
+      roomCode: roomCode,
+      roomName: cleanRoom,
+      hostIp: 'P2P • $roomCode',
+      hostPort: LocalHostServer.defaultPort,
+      connectionType: NetworkConnectionType.wifi,
+      targetPlayerCount: targetPlayerCount,
+      hostId: playerId,
+      hostName: cleanHost,
+    );
+    _broadcastP2pHostState();
+    _localBotTimer = Timer.periodic(
+      const Duration(milliseconds: 1100),
+      (_) => _tickLocalBots(),
+    );
+
+    _isConnecting = false;
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> joinOnlineP2pRoom({
+    required String roomCode,
+    required String playerName,
+    P2pIceConfig iceConfig = const P2pIceConfig(),
+  }) async {
+    await leaveSession();
+    _isConnecting = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    final playerId = _generatePlayerId();
+    final cleanName =
+        playerName.trim().isEmpty ? 'Detetive' : playerName.trim();
+    _selfId = playerId;
+
+    final res = await _p2p.startClient(
+      gameId: 'detetive_forense',
+      roomCode: roomCode,
+      clientPlayerId: playerId,
+      playerName: cleanName,
+      iceConfig: iceConfig,
+      voice: voice,
+      onStateReceived: (stateMap) {
+        _state = GameState.fromJson(stateMap);
+        _errorMessage = null;
+        notifyListeners();
+      },
+      onErrorMessage: (msg) {
+        _errorMessage = msg;
+        notifyListeners();
+      },
+      onVoiceLevelsUpdated: (levels) {
+        _remoteVoiceLevels
+          ..clear()
+          ..addAll(levels);
+        notifyListeners();
+      },
+      onDisconnected: () {
+        _errorMessage = 'Túnel P2P encerrado pelo anfitrião ou queda de rede.';
+        notifyListeners();
+      },
+      onStatusNotify: notifyListeners,
+    );
+
+    if (!res.ok) {
+      _errorMessage = res.error;
+      await leaveSession();
+      _isConnecting = false;
+      notifyListeners();
+      return false;
+    }
+
+    _isConnecting = false;
+    notifyListeners();
+    return true;
+  }
+
+  void _onP2pClientJoin(String peerId, String pid, String name) {
+    final auth = _localAuthoritativeState;
+    if (auth == null) return;
+    final existing = auth.playerById(pid);
+    if (existing != null) {
+      _localAuthoritativeState = auth.copyWith(
+        players: auth.players
+            .map((p) => p.id == pid ? p.copyWith(isConnected: true) : p)
+            .toList(),
+      );
+      _p2p.bindAcceptedClient(peerId, pid);
+      _broadcastP2pHostState();
+      return;
+    }
+    final res = _localDemoEngine.addPlayer(auth, playerId: pid, name: name);
+    if (!res.isOk) {
+      _p2p.sendErrorToPeer(peerId, res.error ?? 'Sala cheia ou partida iniciada.');
+      return;
+    }
+    _localAuthoritativeState = res.state;
+    _p2p.bindAcceptedClient(peerId, pid);
+    _broadcastP2pHostState();
+  }
+
+  void _onP2pClientDisconnected(String pid) {
+    final auth = _localAuthoritativeState;
+    if (auth == null) return;
+    _localAuthoritativeState = auth.copyWith(
+      players: auth.players
+          .map((p) => p.id == pid ? p.copyWith(isConnected: false) : p)
+          .toList(),
+    );
+    _broadcastP2pHostState();
+  }
+
+  void _broadcastP2pHostState() {
+    final auth = _localAuthoritativeState;
+    if (auth == null || _selfId == null) return;
+    _state = auth.forPlayer(_selfId!);
+    _p2p.broadcastStatePerPlayer((pid) => auth.forPlayer(pid).toJson());
+    notifyListeners();
+  }
+
   void _sendRaw(Map<String, dynamic> payload) {
-    if (_isLocalDemoMode) {
-      _handleLocalDemoAction(payload);
+    if (_p2p.isClient) {
+      _p2p.sendFromClient(payload);
+      return;
+    }
+    if ((_p2p.isHost || _isLocalDemoMode) && _selfId != null) {
+      _handleAuthoritativeAction(_selfId!, payload);
       return;
     }
     try {
@@ -348,20 +530,23 @@ class GameSessionController extends ChangeNotifier implements VoiceSessionView {
     } catch (_) {}
   }
 
-  void _handleLocalDemoAction(Map<String, dynamic> payload) {
+  void _handleAuthoritativeAction(String pid, Map<String, dynamic> payload) {
     if (_localAuthoritativeState == null || _selfId == null) return;
-    final pid = _selfId!;
+    final actor = _localAuthoritativeState!.playerById(pid);
+    if (actor == null) return;
     final type = payload['type'] as String? ?? '';
     EngineResult res = EngineResult(_localAuthoritativeState!);
 
     switch (type) {
       case 'update_target_count':
+        if (!actor.isHost) return;
         res = _localDemoEngine.updateTargetPlayerCount(
           _localAuthoritativeState!,
           (payload['count'] as num).toInt(),
         );
         break;
       case 'add_bot':
+        if (!actor.isHost) return;
         final n = _localAuthoritativeState!.players.length + 1;
         res = _localDemoEngine.addPlayer(
           _localAuthoritativeState!,
@@ -371,6 +556,7 @@ class GameSessionController extends ChangeNotifier implements VoiceSessionView {
         );
         break;
       case 'fill_bots':
+        if (!actor.isHost) return;
         var cur = _localAuthoritativeState!;
         while (cur.players.length < cur.targetPlayerCount) {
           final n = cur.players.length + 1;
@@ -386,15 +572,18 @@ class GameSessionController extends ChangeNotifier implements VoiceSessionView {
         res = EngineResult(cur);
         break;
       case 'remove_player':
+        if (!actor.isHost) return;
         res = _localDemoEngine.removePlayer(
           _localAuthoritativeState!,
           payload['targetId'] as String,
         );
         break;
       case 'start_game':
+        if (!actor.isHost) return;
         res = _localDemoEngine.startGame(_localAuthoritativeState!);
         break;
       case 'reset_to_lobby':
+        if (!actor.isHost) return;
         res = EngineResult(
             _localDemoEngine.resetToLobby(_localAuthoritativeState!));
         break;
@@ -535,24 +724,39 @@ class GameSessionController extends ChangeNotifier implements VoiceSessionView {
     }
 
     if (!res.isOk) {
-      _errorMessage = res.error;
-      notifyListeners();
+      if (pid == _selfId) {
+        _errorMessage = res.error;
+        notifyListeners();
+      } else {
+        _p2p.sendErrorToPlayer(pid, res.error ?? 'Ação inválida.');
+      }
       return;
     }
 
     _localAuthoritativeState = res.state;
     _errorMessage = null;
-    _syncLocalDemoView();
-    notifyListeners();
+    if (_p2p.isHost) {
+      _broadcastP2pHostState();
+    } else {
+      _syncLocalDemoView();
+      notifyListeners();
+    }
   }
 
   void _tickLocalBots() {
-    if (!_isLocalDemoMode || _localAuthoritativeState == null) return;
+    if ((!_isLocalDemoMode && !_p2p.isHost) ||
+        _localAuthoritativeState == null) {
+      return;
+    }
     final next = _localDemoEngine.stepBotIfNeeded(_localAuthoritativeState!);
     if (next != null) {
       _localAuthoritativeState = next;
-      _syncLocalDemoView();
-      notifyListeners();
+      if (_p2p.isHost) {
+        _broadcastP2pHostState();
+      } else {
+        _syncLocalDemoView();
+        notifyListeners();
+      }
     }
   }
 
@@ -700,6 +904,7 @@ class GameSessionController extends ChangeNotifier implements VoiceSessionView {
       await _channel?.sink.close();
     } catch (_) {}
     _channel = null;
+    await _p2p.stop();
     await voice.disposeVoice(notify: notify);
     await _hostServer.stop();
     _remoteVoiceLevels.clear();

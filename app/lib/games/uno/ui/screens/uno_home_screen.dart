@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/noir_theme.dart';
+import '../../../../core/widgets/p2p_online_widgets.dart';
 import '../../data/uno_catalog.dart';
 import '../../network/uno_session_controller.dart';
 import 'uno_create_room_screen.dart';
@@ -149,15 +150,7 @@ class _UnoHomeScreenState extends State<UnoHomeScreen> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        side: const BorderSide(
-                            color: Color(0xFF26C6DA), width: 1.5),
-                        foregroundColor: const Color(0xFF26C6DA),
-                        backgroundColor:
-                            const Color(0xFF26C6DA).withValues(alpha: 0.08),
-                        padding: const EdgeInsets.symmetric(vertical: 15),
-                      ),
+                    P2pOnlineMenuButton(
                       onPressed: () {
                         Navigator.of(context).push(
                           MaterialPageRoute(
@@ -166,12 +159,6 @@ class _UnoHomeScreenState extends State<UnoHomeScreen> {
                           ),
                         );
                       },
-                      icon: const Icon(Icons.hub_rounded, size: 22),
-                      label: const Text(
-                        'ONLINE P2P (TESTE WEBRTC)',
-                        style: TextStyle(
-                            fontWeight: FontWeight.w800, letterSpacing: 0.4),
-                      ),
                     ),
                     const SizedBox(height: 14),
                     TextButton.icon(

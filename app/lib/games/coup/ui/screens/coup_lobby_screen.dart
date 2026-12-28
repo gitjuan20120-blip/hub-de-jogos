@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/voice/voice_widgets.dart';
+import '../../../../core/widgets/p2p_online_widgets.dart';
 import '../../engine/coup_engine.dart';
 import '../../models/coup_models.dart';
 import '../../network/coup_session_controller.dart';
@@ -63,6 +64,7 @@ class _CoupLobbyScreenState extends State<CoupLobbyScreen> {
         }
 
         final isHost = widget.controller.isHost;
+        final isP2p = widget.controller.isP2pOnline;
         final canStart = state.players.length >= CoupEngine.minPlayers &&
             state.players.length <= CoupEngine.maxPlayers;
         final lastWinner = state.playerById(state.lastWinnerId);
@@ -87,15 +89,22 @@ class _CoupLobbyScreenState extends State<CoupLobbyScreen> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: NoirTheme.badgeGold.withValues(alpha: 0.16),
+                        color: (isP2p ? kP2pOnlineAccent : NoirTheme.badgeGold)
+                            .withValues(alpha: 0.16),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: NoirTheme.badgeGold),
+                        border: Border.all(
+                          color: isP2p ? kP2pOnlineAccent : NoirTheme.badgeGold,
+                        ),
                       ),
                       child: Text(
-                        'COUP • ${state.roomCode}',
-                        style: const TextStyle(
+                        isP2p
+                            ? 'P2P • ${state.roomCode}'
+                            : 'COUP • ${state.roomCode}',
+                        style: TextStyle(
                           fontWeight: FontWeight.w900,
-                          color: NoirTheme.badgeGold,
+                          color: isP2p
+                              ? kP2pOnlineAccentLight
+                              : NoirTheme.badgeGold,
                           fontSize: 12,
                         ),
                       ),
@@ -118,84 +127,108 @@ class _CoupLobbyScreenState extends State<CoupLobbyScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                Card(
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(14),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          children: [
-                                            const Icon(Icons.wifi,
-                                                color: NoirTheme.locationGreen),
-                                            const SizedBox(width: 8),
-                                            Text(
-                                              'Sala Wi-Fi • ${state.deckMode.label}',
-                                              style: const TextStyle(
-                                                fontWeight: FontWeight.w800,
-                                                fontSize: 13.5,
-                                              ),
+                                if (isP2p)
+                                  P2pLobbyRoomCard(
+                                    roomCode: state.roomCode,
+                                    subtitle: state.deckMode.label,
+                                    isHost: isHost,
+                                    connectedRelays:
+                                        widget.controller.p2pConnectedRelays,
+                                    remotePeersCount:
+                                        widget.controller.p2pRemotePeersCount,
+                                    footer: lastWinner != null
+                                        ? Text(
+                                            'Último vencedor: ${lastWinner.name} (começará a próxima partida em sentido horário).',
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              color: NoirTheme.locationGreen,
+                                              fontWeight: FontWeight.w700,
                                             ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 8),
-                                        Row(
-                                          children: [
-                                            Expanded(
-                                              child: Text(
-                                                'IP para entrar: ${state.hostIp}:${state.hostPort}',
+                                          )
+                                        : null,
+                                  )
+                                else
+                                  Card(
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(14),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              const Icon(Icons.wifi,
+                                                  color:
+                                                      NoirTheme.locationGreen),
+                                              const SizedBox(width: 8),
+                                              Text(
+                                                'Sala Wi-Fi • ${state.deckMode.label}',
                                                 style: const TextStyle(
+                                                  fontWeight: FontWeight.w800,
                                                   fontSize: 13.5,
-                                                  color: NoirTheme.badgeGold,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 8),
+                                          Row(
+                                            children: [
+                                              Expanded(
+                                                child: Text(
+                                                  'IP para entrar: ${state.hostIp}:${state.hostPort}',
+                                                  style: const TextStyle(
+                                                    fontSize: 13.5,
+                                                    color: NoirTheme.badgeGold,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                              ),
+                                              IconButton(
+                                                icon: const Icon(Icons.copy,
+                                                    size: 18),
+                                                onPressed: () {
+                                                  Clipboard.setData(
+                                                      ClipboardData(
+                                                    text:
+                                                        '${state.hostIp}:${state.hostPort}',
+                                                  ));
+                                                  ScaffoldMessenger.of(context)
+                                                      .showSnackBar(
+                                                    const SnackBar(
+                                                      content: Text(
+                                                          'Endereço da sala copiado!'),
+                                                    ),
+                                                  );
+                                                },
+                                              ),
+                                            ],
+                                          ),
+                                          if (lastWinner != null)
+                                            Padding(
+                                              padding:
+                                                  const EdgeInsets.only(top: 6),
+                                              child: Text(
+                                                'Último vencedor: ${lastWinner.name} (começará a próxima partida em sentido horário).',
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                  color:
+                                                      NoirTheme.locationGreen,
                                                   fontWeight: FontWeight.w700,
                                                 ),
                                               ),
-                                            ),
-                                            IconButton(
-                                              icon: const Icon(Icons.copy,
-                                                  size: 18),
-                                              onPressed: () {
-                                                Clipboard.setData(ClipboardData(
-                                                  text:
-                                                      '${state.hostIp}:${state.hostPort}',
-                                                ));
-                                                ScaffoldMessenger.of(context)
-                                                    .showSnackBar(
-                                                  const SnackBar(
-                                                    content: Text(
-                                                        'Endereço da sala copiado!'),
-                                                  ),
-                                                );
-                                              },
-                                            ),
-                                          ],
-                                        ),
-                                        if (lastWinner != null)
-                                          Padding(
-                                            padding:
-                                                const EdgeInsets.only(top: 6),
-                                            child: Text(
-                                              'Último vencedor: ${lastWinner.name} (começará a próxima partida em sentido horário).',
-                                              style: const TextStyle(
-                                                fontSize: 12,
-                                                color: NoirTheme.locationGreen,
-                                                fontWeight: FontWeight.w700,
+                                            )
+                                          else
+                                            const Text(
+                                              'Primeiro jogador será sorteado aleatoriamente (sentido horário).',
+                                              style: TextStyle(
+                                                fontSize: 11.5,
+                                                color: NoirTheme.textSecondary,
                                               ),
                                             ),
-                                          )
-                                        else
-                                          const Text(
-                                            'Primeiro jogador será sorteado aleatoriamente (sentido horário).',
-                                            style: TextStyle(
-                                              fontSize: 11.5,
-                                              color: NoirTheme.textSecondary,
-                                            ),
-                                          ),
-                                      ],
+                                        ],
+                                      ),
                                     ),
                                   ),
-                                ),
                                 const SizedBox(height: 12),
 
                                 // Lista de jogadores

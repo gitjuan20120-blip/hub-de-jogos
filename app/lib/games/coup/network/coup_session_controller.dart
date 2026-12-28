@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../../../core/network/network_info_service.dart';
+import '../../../core/network/p2p_online_transport.dart';
+import '../../../core/network/p2p_session_bridge.dart';
 import '../../../core/voice/voice_chat_service.dart';
 import '../../../core/voice/voice_widgets.dart';
 import '../engine/coup_engine.dart';
@@ -22,6 +24,7 @@ class CoupSessionController extends ChangeNotifier implements VoiceSessionView {
   WebSocketChannel? _channel;
   StreamSubscription<dynamic>? _wsSub;
   Timer? _localBotTimer;
+  final P2pSessionBridge _p2p = P2pSessionBridge();
 
   CoupState? _state;
   CoupState? _localAuthoritative;
@@ -36,6 +39,11 @@ class CoupSessionController extends ChangeNotifier implements VoiceSessionView {
   String? get selfId => _selfId;
   String? get errorMessage => _errorMessage;
   bool get isConnecting => _isConnecting;
+  @override
+  bool get isP2pOnline => _p2p.isActive;
+  String get p2pStatusText => _p2p.statusText;
+  List<String> get p2pConnectedRelays => _p2p.connectedRelays;
+  int get p2pRemotePeersCount => _p2p.remotePeersCount;
   CoupPlayer? get selfPlayer => _state?.playerById(_selfId);
   bool get isHost => selfPlayer?.isHost ?? false;
 
@@ -297,9 +305,184 @@ class CoupSessionController extends ChangeNotifier implements VoiceSessionView {
     }
   }
 
+  // ==================== MODO ONLINE P2P (WebRTC) ====================
+
+  Future<bool> createOnlineP2pRoom({
+    required String hostName,
+    required String roomName,
+    required int targetPlayerCount,
+    required CoupDeckMode deckMode,
+    P2pIceConfig iceConfig = const P2pIceConfig(),
+  }) async {
+    await leaveSession();
+    _isConnecting = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    final pid = _genPlayerId();
+    final roomCode = _genCode();
+    final cleanHost = hostName.trim().isEmpty ? 'Anfitrião' : hostName.trim();
+    final cleanRoom =
+        roomName.trim().isEmpty ? 'Corte Real Online' : roomName.trim();
+    _selfId = pid;
+
+    final startRes = await _p2p.startHost(
+      gameId: 'coup',
+      gameDisplayName: 'Coup',
+      roomCode: roomCode,
+      hostPlayerId: pid,
+      roomName: cleanRoom,
+      hostName: cleanHost,
+      iceConfig: iceConfig,
+      voice: voice,
+      onClientJoin: _onP2pClientJoin,
+      onClientAction: _handleAuthoritativeAction,
+      onClientDisconnected: _onP2pClientDisconnected,
+      onVoiceLevelsUpdated: (levels) {
+        _remoteVoiceLevels
+          ..clear()
+          ..addAll(levels);
+        notifyListeners();
+      },
+      onStatusNotify: notifyListeners,
+    );
+
+    if (!startRes.ok) {
+      _errorMessage = startRes.error;
+      await leaveSession();
+      _isConnecting = false;
+      notifyListeners();
+      return false;
+    }
+
+    _localAuthoritative = _localEngine.createLobby(
+      roomCode: roomCode,
+      roomName: cleanRoom,
+      hostIp: 'P2P • $roomCode',
+      hostPort: CoupHostServer.defaultPort,
+      connectionType: NetworkConnectionType.wifi,
+      targetPlayerCount: targetPlayerCount,
+      deckMode: deckMode,
+      hostId: pid,
+      hostName: cleanHost,
+    );
+    _broadcastP2pHostState();
+    _localBotTimer = Timer.periodic(
+      const Duration(milliseconds: 1100),
+      (_) => _tickLocalBots(),
+    );
+
+    _isConnecting = false;
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> joinOnlineP2pRoom({
+    required String roomCode,
+    required String playerName,
+    P2pIceConfig iceConfig = const P2pIceConfig(),
+  }) async {
+    await leaveSession();
+    _isConnecting = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    final pid = _genPlayerId();
+    final cleanName = playerName.trim().isEmpty ? 'Nobre' : playerName.trim();
+    _selfId = pid;
+
+    final res = await _p2p.startClient(
+      gameId: 'coup',
+      roomCode: roomCode,
+      clientPlayerId: pid,
+      playerName: cleanName,
+      iceConfig: iceConfig,
+      voice: voice,
+      onStateReceived: (stateMap) {
+        _state = CoupState.fromJson(stateMap);
+        _errorMessage = null;
+        notifyListeners();
+      },
+      onErrorMessage: (msg) {
+        _errorMessage = msg;
+        notifyListeners();
+      },
+      onVoiceLevelsUpdated: (levels) {
+        _remoteVoiceLevels
+          ..clear()
+          ..addAll(levels);
+        notifyListeners();
+      },
+      onDisconnected: () {
+        _errorMessage = 'Túnel P2P encerrado pelo anfitrião ou queda de rede.';
+        notifyListeners();
+      },
+      onStatusNotify: notifyListeners,
+    );
+
+    if (!res.ok) {
+      _errorMessage = res.error;
+      await leaveSession();
+      _isConnecting = false;
+      notifyListeners();
+      return false;
+    }
+
+    _isConnecting = false;
+    notifyListeners();
+    return true;
+  }
+
+  void _onP2pClientJoin(String peerId, String pid, String name) {
+    final auth = _localAuthoritative;
+    if (auth == null) return;
+    final existing = auth.playerById(pid);
+    if (existing != null) {
+      _localAuthoritative = auth.copyWith(
+        players: auth.players
+            .map((p) => p.id == pid ? p.copyWith(isConnected: true) : p)
+            .toList(),
+      );
+      _p2p.bindAcceptedClient(peerId, pid);
+      _broadcastP2pHostState();
+      return;
+    }
+    final res = _localEngine.addPlayer(auth, playerId: pid, name: name);
+    if (!res.isOk) {
+      _p2p.sendErrorToPeer(peerId, res.error ?? 'Não foi possível entrar na sala.');
+      return;
+    }
+    _localAuthoritative = res.state;
+    _p2p.bindAcceptedClient(peerId, pid);
+    _broadcastP2pHostState();
+  }
+
+  void _onP2pClientDisconnected(String pid) {
+    final auth = _localAuthoritative;
+    if (auth == null) return;
+    _localAuthoritative = auth.copyWith(
+      players: auth.players
+          .map((p) => p.id == pid ? p.copyWith(isConnected: false) : p)
+          .toList(),
+    );
+    _broadcastP2pHostState();
+  }
+
+  void _broadcastP2pHostState() {
+    final auth = _localAuthoritative;
+    if (auth == null || _selfId == null) return;
+    _state = auth.forPlayer(_selfId!);
+    _p2p.broadcastStatePerPlayer((pid) => auth.forPlayer(pid).toJson());
+    notifyListeners();
+  }
+
   void _sendRaw(Map<String, dynamic> payload) {
-    if (_isLocalFallback) {
-      _handleLocalAction(payload);
+    if (_p2p.isClient) {
+      _p2p.sendFromClient(payload);
+      return;
+    }
+    if ((_p2p.isHost || _isLocalFallback) && _selfId != null) {
+      _handleAuthoritativeAction(_selfId!, payload);
       return;
     }
     try {
@@ -308,25 +491,33 @@ class CoupSessionController extends ChangeNotifier implements VoiceSessionView {
   }
 
   void _tickLocalBots() {
-    if (!_isLocalFallback || _localAuthoritative == null || _selfId == null) {
+    if ((!_isLocalFallback && !_p2p.isHost) ||
+        _localAuthoritative == null ||
+        _selfId == null) {
       return;
     }
     final next = _localEngine.stepBotIfNeeded(_localAuthoritative!);
     if (next != null) {
       _localAuthoritative = next;
-      _state = _localAuthoritative!.forPlayer(_selfId!);
-      notifyListeners();
+      if (_p2p.isHost) {
+        _broadcastP2pHostState();
+      } else {
+        _state = _localAuthoritative!.forPlayer(_selfId!);
+        notifyListeners();
+      }
     }
   }
 
-  void _handleLocalAction(Map<String, dynamic> payload) {
+  void _handleAuthoritativeAction(String pid, Map<String, dynamic> payload) {
     if (_localAuthoritative == null || _selfId == null) return;
-    final pid = _selfId!;
+    final actor = _localAuthoritative!.playerById(pid);
+    if (actor == null) return;
     final type = payload['type'] as String? ?? '';
     CoupEngineResult res = CoupEngineResult(_localAuthoritative!);
 
     switch (type) {
       case 'update_settings':
+        if (!actor.isHost) return;
         res = _localEngine.updateSettings(
           _localAuthoritative!,
           targetPlayerCount: (payload['targetPlayerCount'] as num?)?.toInt(),
@@ -339,6 +530,7 @@ class CoupSessionController extends ChangeNotifier implements VoiceSessionView {
         );
         break;
       case 'add_bot':
+        if (!actor.isHost) return;
         final n = _localAuthoritative!.players.length + 1;
         res = _localEngine.addPlayer(
           _localAuthoritative!,
@@ -348,6 +540,7 @@ class CoupSessionController extends ChangeNotifier implements VoiceSessionView {
         );
         break;
       case 'fill_bots':
+        if (!actor.isHost) return;
         var cur = _localAuthoritative!;
         while (cur.players.length < cur.targetPlayerCount) {
           final n = cur.players.length + 1;
@@ -363,6 +556,7 @@ class CoupSessionController extends ChangeNotifier implements VoiceSessionView {
         res = CoupEngineResult(cur);
         break;
       case 'remove_player':
+        if (!actor.isHost) return;
         res = _localEngine.removePlayer(
           _localAuthoritative!,
           payload['targetId'] as String,
@@ -376,9 +570,11 @@ class CoupSessionController extends ChangeNotifier implements VoiceSessionView {
         );
         break;
       case 'start_game':
+        if (!actor.isHost) return;
         res = _localEngine.startGame(_localAuthoritative!);
         break;
       case 'reset_to_lobby':
+        if (!actor.isHost) return;
         res = CoupEngineResult(_localEngine.resetToLobby(_localAuthoritative!));
         break;
       case 'declare_action':
@@ -451,14 +647,22 @@ class CoupSessionController extends ChangeNotifier implements VoiceSessionView {
     }
 
     if (!res.isOk) {
-      _errorMessage = res.error;
-      notifyListeners();
+      if (pid == _selfId) {
+        _errorMessage = res.error;
+        notifyListeners();
+      } else {
+        _p2p.sendErrorToPlayer(pid, res.error ?? 'Ação inválida.');
+      }
       return;
     }
     _localAuthoritative = res.state;
     _errorMessage = null;
-    _state = _localAuthoritative!.forPlayer(pid);
-    notifyListeners();
+    if (_p2p.isHost) {
+      _broadcastP2pHostState();
+    } else {
+      _state = _localAuthoritative!.forPlayer(_selfId!);
+      notifyListeners();
+    }
   }
 
   // ==================== AÇÕES DO JOGADOR ====================
@@ -541,6 +745,7 @@ class CoupSessionController extends ChangeNotifier implements VoiceSessionView {
       await _channel?.sink.close();
     } catch (_) {}
     _channel = null;
+    await _p2p.stop();
     await voice.disposeVoice(notify: notify);
     await _hostServer.stop();
     _remoteVoiceLevels.clear();

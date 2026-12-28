@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/voice/voice_widgets.dart';
+import '../../../../core/widgets/p2p_online_widgets.dart';
 import '../../engine/flip7_engine.dart';
 import '../../models/flip7_models.dart';
 import '../../network/flip7_session_controller.dart';
@@ -64,6 +65,7 @@ class _Flip7LobbyScreenState extends State<Flip7LobbyScreen> {
         }
 
         final isHost = widget.controller.isHost;
+        final isP2p = widget.controller.isP2pOnline;
         final canStart = state.players.length >= Flip7Engine.minPlayers &&
             state.players.length <= Flip7Engine.maxPlayers;
 
@@ -95,15 +97,26 @@ class _Flip7LobbyScreenState extends State<Flip7LobbyScreen> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF5B700).withValues(alpha: 0.2),
+                        color: (isP2p
+                                ? kP2pOnlineAccent
+                                : const Color(0xFFF5B700))
+                            .withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: const Color(0xFFF5B700)),
+                        border: Border.all(
+                          color: isP2p
+                              ? kP2pOnlineAccent
+                              : const Color(0xFFF5B700),
+                        ),
                       ),
                       child: Text(
-                        'FLIP 7 • ${state.roomCode}',
-                        style: const TextStyle(
+                        isP2p
+                            ? 'P2P • ${state.roomCode}'
+                            : 'FLIP 7 • ${state.roomCode}',
+                        style: TextStyle(
                           fontWeight: FontWeight.w900,
-                          color: Color(0xFFF5B700),
+                          color: isP2p
+                              ? kP2pOnlineAccentLight
+                              : const Color(0xFFF5B700),
                           fontSize: 11.5,
                         ),
                       ),
@@ -126,59 +139,71 @@ class _Flip7LobbyScreenState extends State<Flip7LobbyScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                Card(
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(14),
-                                    child: Row(
-                                      children: [
-                                        const Icon(Icons.wifi,
-                                            color: NoirTheme.locationGreen),
-                                        const SizedBox(width: 10),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                '${state.hostIp}:${state.hostPort}',
-                                                style: const TextStyle(
-                                                  fontWeight: FontWeight.w800,
-                                                  fontSize: 15,
-                                                ),
-                                              ),
-                                              const Text(
-                                                'Baralho de 94 cartas • Meta 200 pts • Flip 7 (+15 bônus)',
-                                                style: TextStyle(
-                                                  fontSize: 12,
-                                                  color:
-                                                      NoirTheme.textSecondary,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        IconButton(
-                                          tooltip: 'Copiar IP',
-                                          onPressed: () {
-                                            Clipboard.setData(ClipboardData(
-                                              text:
+                                if (isP2p)
+                                  P2pLobbyRoomCard(
+                                    roomCode: state.roomCode,
+                                    subtitle:
+                                        '94 cartas • Meta 200 pts • Flip 7',
+                                    isHost: isHost,
+                                    connectedRelays:
+                                        widget.controller.p2pConnectedRelays,
+                                    remotePeersCount:
+                                        widget.controller.p2pRemotePeersCount,
+                                  )
+                                else
+                                  Card(
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(14),
+                                      child: Row(
+                                        children: [
+                                          const Icon(Icons.wifi,
+                                              color: NoirTheme.locationGreen),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
                                                   '${state.hostIp}:${state.hostPort}',
-                                            ));
-                                            ScaffoldMessenger.of(context)
-                                                .showSnackBar(
-                                              const SnackBar(
-                                                  content: Text(
-                                                      'Endereço da sala copiado!')),
-                                            );
-                                          },
-                                          icon: const Icon(Icons.copy,
-                                              size: 18,
-                                              color: NoirTheme.badgeGold),
-                                        ),
-                                      ],
+                                                  style: const TextStyle(
+                                                    fontWeight: FontWeight.w800,
+                                                    fontSize: 15,
+                                                  ),
+                                                ),
+                                                const Text(
+                                                  'Baralho de 94 cartas • Meta 200 pts • Flip 7 (+15 bônus)',
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    color:
+                                                        NoirTheme.textSecondary,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          IconButton(
+                                            tooltip: 'Copiar IP',
+                                            onPressed: () {
+                                              Clipboard.setData(ClipboardData(
+                                                text:
+                                                    '${state.hostIp}:${state.hostPort}',
+                                              ));
+                                              ScaffoldMessenger.of(context)
+                                                  .showSnackBar(
+                                                const SnackBar(
+                                                    content: Text(
+                                                        'Endereço da sala copiado!')),
+                                              );
+                                            },
+                                            icon: const Icon(Icons.copy,
+                                                size: 18,
+                                                color: NoirTheme.badgeGold),
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
-                                ),
                                 const SizedBox(height: 12),
                                 Card(
                                   child: Padding(

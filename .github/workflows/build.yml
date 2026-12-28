@@ -94,9 +94,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION=$(grep '^version:' app/pubspec.yaml | awk '{print $2}' | tr -d '\r')
-          TITLE="Hub de Jogos v${VERSION} — Android & iOS (Wi-Fi)"
+          TITLE="Hub de Jogos v${VERSION} — Android & iOS (Wi-Fi & Online P2P)"
           cat <<EOF > release_notes.md
-          Download direto da versão mais recente do **Hub de Jogos** (Deception, Coup, UNO, Fishing, Flip 7, Scout, The Mind, Unstable Unicorns e Command of Nature — Multiplayer local via Wi-Fi), compilada automaticamente pelo GitHub Actions no commit \`${GITHUB_SHA::7}\`.
+          Download direto da versão mais recente do **Hub de Jogos** (Deception, Coup, UNO, Fishing, Flip 7, Scout, The Mind, Unstable Unicorns e Command of Nature — Multiplayer via Wi-Fi local e **Online P2P WebRTC** com Chat de Voz integrado), compilada automaticamente pelo GitHub Actions no commit \`${GITHUB_SHA::7}\`.
 
           - **Android:** \`HubDeJogos-Android.apk\` (instale direto no celular habilitando fontes desconhecidas)
           - **iOS:** \`HubDeJogos-iOS-unsigned.ipa\` (instale via AltStore, Sideloadly ou TrollStore)

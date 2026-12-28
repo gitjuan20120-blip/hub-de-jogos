@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/voice/voice_widgets.dart';
+import '../../../../core/widgets/p2p_online_widgets.dart';
 import '../../models/cn_models.dart';
 import '../../network/cn_session_controller.dart';
 import '../widgets/cn_card_widget.dart';
@@ -62,6 +63,8 @@ class _CnLobbyScreenState extends State<CnLobbyScreen> {
         }
 
         final me = widget.controller.selfPlayer;
+        final isHost = widget.controller.isHost;
+        final isP2p = widget.controller.isP2pOnline;
         final t0Count = state.teamPlayers(0).length;
         final t1Count = state.teamPlayers(1).length;
         final perTeam = state.isFourPlayer ? 2 : 1;
@@ -100,15 +103,17 @@ class _CnLobbyScreenState extends State<CnLobbyScreen> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: cnPrimary.withValues(alpha: 0.2),
+                        color: (isP2p ? kP2pOnlineAccent : cnPrimary)
+                            .withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: cnPrimary),
+                        border: Border.all(
+                            color: isP2p ? kP2pOnlineAccent : cnPrimary),
                       ),
                       child: Text(
-                        state.roomCode,
-                        style: const TextStyle(
+                        isP2p ? 'P2P • ${state.roomCode}' : state.roomCode,
+                        style: TextStyle(
                           fontWeight: FontWeight.w900,
-                          color: cnPrimary,
+                          color: isP2p ? kP2pOnlineAccentLight : cnPrimary,
                         ),
                       ),
                     ),
@@ -126,53 +131,66 @@ class _CnLobbyScreenState extends State<CnLobbyScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Card(
-                            child: Padding(
-                              padding: const EdgeInsets.all(14),
-                              child: Row(
-                                children: [
-                                  const Icon(Icons.wifi,
-                                      color: NoirTheme.locationGreen),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          'Wi-Fi: ${state.hostIp}:${state.hostPort}',
-                                          style: const TextStyle(
-                                              fontWeight: FontWeight.w800),
-                                        ),
-                                        Text(
-                                          'Modo ${state.isFourPlayer ? "4P (2x2 Duplas • 6 AP)" : "2P (1x1 Duelo • 4 AP)"} • ${state.players.length}/${state.targetPlayerCount} jogadores',
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            color: NoirTheme.textSecondary,
+                          if (isP2p)
+                            P2pLobbyRoomCard(
+                              roomCode: state.roomCode,
+                              subtitle: state.isFourPlayer
+                                  ? '4P (2x2 Duplas • 6 AP)'
+                                  : '2P (1x1 Duelo • 4 AP)',
+                              isHost: isHost,
+                              connectedRelays:
+                                  widget.controller.p2pConnectedRelays,
+                              remotePeersCount:
+                                  widget.controller.p2pRemotePeersCount,
+                            )
+                          else
+                            Card(
+                              child: Padding(
+                                padding: const EdgeInsets.all(14),
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.wifi,
+                                        color: NoirTheme.locationGreen),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Wi-Fi: ${state.hostIp}:${state.hostPort}',
+                                            style: const TextStyle(
+                                                fontWeight: FontWeight.w800),
                                           ),
-                                        ),
-                                      ],
+                                          Text(
+                                            'Modo ${state.isFourPlayer ? "4P (2x2 Duplas • 6 AP)" : "2P (1x1 Duelo • 4 AP)"} • ${state.players.length}/${state.targetPlayerCount} jogadores',
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              color: NoirTheme.textSecondary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
-                                  ),
-                                  IconButton(
-                                    tooltip: 'Copiar IP',
-                                    icon: const Icon(Icons.copy_rounded,
-                                        size: 18),
-                                    onPressed: () {
-                                      Clipboard.setData(ClipboardData(
-                                          text:
-                                              '${state.hostIp}:${state.hostPort}'));
-                                      ScaffoldMessenger.of(context)
-                                          .showSnackBar(
-                                        const SnackBar(
-                                            content: Text('IP copiado!')),
-                                      );
-                                    },
-                                  ),
-                                ],
+                                    IconButton(
+                                      tooltip: 'Copiar IP',
+                                      icon: const Icon(Icons.copy_rounded,
+                                          size: 18),
+                                      onPressed: () {
+                                        Clipboard.setData(ClipboardData(
+                                            text:
+                                                '${state.hostIp}:${state.hostPort}'));
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          const SnackBar(
+                                              content: Text('IP copiado!')),
+                                        );
+                                      },
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
                           const SizedBox(height: 10),
                           SharedVoiceBar(session: widget.controller),
                           const SizedBox(height: 12),

@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/noir_theme.dart';
+import '../../../../core/widgets/p2p_online_widgets.dart';
 import '../../data/scout_catalog.dart';
+import '../../engine/scout_engine.dart';
 import '../../network/scout_session_controller.dart';
 import '../widgets/scout_card_widget.dart';
 import 'scout_create_room_screen.dart';
 import 'scout_join_room_screen.dart';
+import 'scout_lobby_screen.dart';
 import 'scout_rules_screen.dart';
 
 class ScoutHomeScreen extends StatefulWidget {
@@ -143,6 +146,17 @@ class _ScoutHomeScreenState extends State<ScoutHomeScreen> {
                       label: const Text('ENTRAR EM SALA (WI-FI)'),
                     ),
                     const SizedBox(height: 12),
+                    P2pOnlineMenuButton(
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                _ScoutOnlineP2pScreen(controller: _controller),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 12),
                     TextButton.icon(
                       onPressed: () {
                         Navigator.of(context).push(
@@ -203,6 +217,57 @@ class _ScoutHomeScreenState extends State<ScoutHomeScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _ScoutOnlineP2pScreen extends StatefulWidget {
+  final ScoutSessionController controller;
+
+  const _ScoutOnlineP2pScreen({required this.controller});
+
+  @override
+  State<_ScoutOnlineP2pScreen> createState() => _ScoutOnlineP2pScreenState();
+}
+
+class _ScoutOnlineP2pScreenState extends State<_ScoutOnlineP2pScreen> {
+  int _playerCount = 4;
+
+  @override
+  Widget build(BuildContext context) {
+    return P2pOnlineRoomScreen(
+      gameTitle: 'Scout',
+      defaultRoomName: 'Circo Scout Online',
+      defaultHostName: 'Anfitrião',
+      defaultGuestName: 'Artista',
+      controllerListenable: widget.controller,
+      isConnecting: () => widget.controller.isConnecting,
+      statusText: () => widget.controller.p2pStatusText,
+      errorMessage: () => widget.controller.errorMessage,
+      onClearError: widget.controller.clearError,
+      createOptions: P2pPlayerCountCard(
+        value: _playerCount,
+        min: ScoutEngine.minPlayers,
+        max: ScoutEngine.maxPlayers,
+        onChanged: (v) => setState(() => _playerCount = v),
+        helperText: _playerCount == 2
+            ? 'Variante oficial de 2 jogadores (3 fichas Scout & Show).'
+            : '$_playerCount rodadas • 45 cartas de dupla face • Mão fixa.',
+      ),
+      onCreateRoom: ({required hostName, required roomName, required iceConfig}) =>
+          widget.controller.createOnlineP2pRoom(
+        hostName: hostName,
+        roomName: roomName,
+        targetPlayerCount: _playerCount,
+        iceConfig: iceConfig,
+      ),
+      onJoinRoom: ({required roomCode, required playerName, required iceConfig}) =>
+          widget.controller.joinOnlineP2pRoom(
+        roomCode: roomCode,
+        playerName: playerName,
+        iceConfig: iceConfig,
+      ),
+      lobbyBuilder: (_) => ScoutLobbyScreen(controller: widget.controller),
     );
   }
 }

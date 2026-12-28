@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../../../core/network/network_info_service.dart';
+import '../../../core/network/p2p_online_transport.dart';
+import '../../../core/network/p2p_session_bridge.dart';
 import '../../../core/voice/voice_chat_service.dart';
 import '../../../core/voice/voice_widgets.dart';
 import '../engine/cn_engine.dart';
@@ -20,6 +22,7 @@ class CnSessionController extends ChangeNotifier
   WebSocketChannel? _channel;
   StreamSubscription<dynamic>? _wsSub;
   Timer? _localBotTimer;
+  final P2pSessionBridge _p2p = P2pSessionBridge();
 
   CnState? _state;
   CnState? _localAuthoritativeState;
@@ -38,6 +41,11 @@ class CnSessionController extends ChangeNotifier
   String? get errorMessage => _errorMessage;
   bool get isConnecting => _isConnecting;
   bool get isLocalDemoMode => _isLocalDemoMode;
+  @override
+  bool get isP2pOnline => _p2p.isActive;
+  String get p2pStatusText => _p2p.statusText;
+  List<String> get p2pConnectedRelays => _p2p.connectedRelays;
+  int get p2pRemotePeersCount => _p2p.remotePeersCount;
 
   @override
   NetworkConnectionType get activeConnectionType =>
@@ -335,8 +343,183 @@ class CnSessionController extends ChangeNotifier
     }
   }
 
+  // ==================== MODO ONLINE P2P (WebRTC) ====================
+
+  Future<bool> createOnlineP2pRoom({
+    required String hostName,
+    required String roomName,
+    required bool isFourPlayer,
+    CnFaction hostFaction = CnFaction.droplet,
+    P2pIceConfig iceConfig = const P2pIceConfig(),
+  }) async {
+    await leaveSession();
+    _isConnecting = true;
+    _errorMessage = null;
+    _safeNotify();
+
+    final playerId = _generatePlayerId();
+    final roomCode = _generateRoomCode();
+    final cleanHost = hostName.trim().isEmpty ? 'Sábio 1' : hostName.trim();
+    final cleanRoom =
+        roomName.trim().isEmpty ? 'Arena Elemental Online' : roomName.trim();
+    _selfId = playerId;
+
+    final startRes = await _p2p.startHost(
+      gameId: 'command_nature',
+      gameDisplayName: 'Command of Nature',
+      roomCode: roomCode,
+      hostPlayerId: playerId,
+      roomName: cleanRoom,
+      hostName: cleanHost,
+      iceConfig: iceConfig,
+      voice: voice,
+      onClientJoin: _onP2pClientJoin,
+      onClientAction: _applyAuthoritativeAction,
+      onClientDisconnected: _onP2pClientDisconnected,
+      onVoiceLevelsUpdated: (levels) {
+        _remoteVoiceLevels
+          ..clear()
+          ..addAll(levels);
+        _safeNotify();
+      },
+      onStatusNotify: _safeNotify,
+    );
+
+    if (!startRes.ok) {
+      _errorMessage = startRes.error;
+      await leaveSession();
+      _isConnecting = false;
+      _safeNotify();
+      return false;
+    }
+
+    _localAuthoritativeState = _localEngine.createLobby(
+      roomCode: roomCode,
+      roomName: cleanRoom,
+      hostIp: 'P2P • $roomCode',
+      hostPort: CnHostServer.defaultPort,
+      connectionType: NetworkConnectionType.wifi,
+      isFourPlayer: isFourPlayer,
+      hostId: playerId,
+      hostName: cleanHost,
+      hostFaction: hostFaction,
+    );
+    _broadcastP2pHostState();
+    _localBotTimer = Timer.periodic(
+      const Duration(milliseconds: 900),
+      (_) => _tickLocalBots(),
+    );
+
+    _isConnecting = false;
+    _safeNotify();
+    return true;
+  }
+
+  Future<bool> joinOnlineP2pRoom({
+    required String roomCode,
+    required String playerName,
+    P2pIceConfig iceConfig = const P2pIceConfig(),
+  }) async {
+    await leaveSession();
+    _isConnecting = true;
+    _errorMessage = null;
+    _safeNotify();
+
+    final playerId = _generatePlayerId();
+    final cleanName = playerName.trim().isEmpty ? 'Sábio' : playerName.trim();
+    _selfId = playerId;
+
+    final res = await _p2p.startClient(
+      gameId: 'command_nature',
+      roomCode: roomCode,
+      clientPlayerId: playerId,
+      playerName: cleanName,
+      iceConfig: iceConfig,
+      voice: voice,
+      onStateReceived: (stateMap) {
+        _state = CnState.fromJson(stateMap);
+        _errorMessage = null;
+        _safeNotify();
+      },
+      onErrorMessage: (msg) {
+        _errorMessage = msg;
+        _safeNotify();
+      },
+      onVoiceLevelsUpdated: (levels) {
+        _remoteVoiceLevels
+          ..clear()
+          ..addAll(levels);
+        _safeNotify();
+      },
+      onDisconnected: () {
+        _errorMessage = 'Túnel P2P encerrado pelo anfitrião ou queda de rede.';
+        _safeNotify();
+      },
+      onStatusNotify: _safeNotify,
+    );
+
+    if (!res.ok) {
+      _errorMessage = res.error;
+      await leaveSession();
+      _isConnecting = false;
+      _safeNotify();
+      return false;
+    }
+
+    _isConnecting = false;
+    _safeNotify();
+    return true;
+  }
+
+  void _onP2pClientJoin(String peerId, String pid, String name) {
+    final auth = _localAuthoritativeState;
+    if (auth == null) return;
+    final existing = auth.playerById(pid);
+    if (existing != null) {
+      _localAuthoritativeState = auth.copyWith(
+        players: auth.players
+            .map((p) => p.id == pid ? p.copyWith(isConnected: true) : p)
+            .toList(),
+      );
+      _p2p.bindAcceptedClient(peerId, pid);
+      _broadcastP2pHostState();
+      return;
+    }
+    final res = _localEngine.addPlayer(auth, playerId: pid, name: name);
+    if (!res.isOk) {
+      _p2p.sendErrorToPeer(peerId, res.error ?? 'Não foi possível entrar na sala.');
+      return;
+    }
+    _localAuthoritativeState = res.state;
+    _p2p.bindAcceptedClient(peerId, pid);
+    _broadcastP2pHostState();
+  }
+
+  void _onP2pClientDisconnected(String pid) {
+    final auth = _localAuthoritativeState;
+    if (auth == null) return;
+    _localAuthoritativeState = auth.copyWith(
+      players: auth.players
+          .map((p) => p.id == pid ? p.copyWith(isConnected: false) : p)
+          .toList(),
+    );
+    _broadcastP2pHostState();
+  }
+
+  void _broadcastP2pHostState() {
+    final auth = _localAuthoritativeState;
+    if (auth == null || _selfId.isEmpty) return;
+    _state = auth.forPlayer(_selfId);
+    _p2p.broadcastStatePerPlayer((pid) => auth.forPlayer(pid).toJson());
+    _safeNotify();
+  }
+
   void _sendVoiceSignal(Map<String, dynamic> payload) {
-    if (_isLocalDemoMode) return;
+    if (_p2p.isClient) {
+      _p2p.sendFromClient(payload);
+      return;
+    }
+    if (_isLocalDemoMode || _p2p.isHost) return;
     try {
       _channel?.sink.add(jsonEncode(payload));
     } catch (_) {}
@@ -344,8 +527,12 @@ class CnSessionController extends ChangeNotifier
 
   void _sendAction(Map<String, dynamic> payload) {
     _errorMessage = null;
-    if (_isLocalDemoMode) {
-      _applyLocalDemoAction(payload);
+    if (_p2p.isClient) {
+      _p2p.sendFromClient(payload);
+      return;
+    }
+    if (_p2p.isHost || _isLocalDemoMode) {
+      _applyAuthoritativeAction(_selfId, payload);
       return;
     }
     try {
@@ -356,8 +543,10 @@ class CnSessionController extends ChangeNotifier
     }
   }
 
-  void _applyLocalDemoAction(Map<String, dynamic> payload) {
+  void _applyAuthoritativeAction(String pid, Map<String, dynamic> payload) {
     if (_localAuthoritativeState == null) return;
+    final actor = _localAuthoritativeState!.playerById(pid);
+    if (actor == null) return;
     final type = payload['type'] as String? ?? '';
     CnActionResult res = CnActionResult(_localAuthoritativeState!);
 
@@ -369,12 +558,13 @@ class CnSessionController extends ChangeNotifier
           orElse: () => CnFaction.droplet,
         );
         res = _localEngine.selectFaction(
-            _localAuthoritativeState!, _selfId, faction);
+            _localAuthoritativeState!, pid, faction);
         break;
       case 'switch_team':
-        res = _localEngine.switchTeam(_localAuthoritativeState!, _selfId);
+        res = _localEngine.switchTeam(_localAuthoritativeState!, pid);
         break;
       case 'add_bot':
+        if (!actor.isHost) return;
         final botNum =
             _localAuthoritativeState!.players.where((p) => p.isBot).length + 1;
         res = _localEngine.addPlayer(
@@ -385,9 +575,11 @@ class CnSessionController extends ChangeNotifier
         );
         break;
       case 'fill_bots':
+        if (!actor.isHost) return;
         res = _localEngine.fillWithBots(_localAuthoritativeState!);
         break;
       case 'remove_player':
+        if (!actor.isHost) return;
         res = _localEngine.removePlayer(
           _localAuthoritativeState!,
           payload['targetPlayerId'] as String? ?? '',
@@ -395,6 +587,7 @@ class CnSessionController extends ChangeNotifier
         break;
       case 'start_game':
       case 'play_again':
+        if (!actor.isHost) return;
         res = _localEngine.startGame(_localAuthoritativeState!);
         break;
       case 'activate_daybreak':
@@ -402,20 +595,20 @@ class CnSessionController extends ChangeNotifier
         if (rawSlot != null) {
           res = _localEngine.activateDaybreak(
             _localAuthoritativeState!,
-            _selfId,
+            pid,
             CnSlotCoord.fromJson(rawSlot),
           );
         }
         break;
       case 'end_phase_1':
-        res = _localEngine.endPhase1(_localAuthoritativeState!, _selfId);
+        res = _localEngine.endPhase1(_localAuthoritativeState!, pid);
         break;
       case 'summon_elemental':
         final rawSlot = payload['targetSlot'] as Map<String, dynamic>?;
         if (rawSlot != null) {
           res = _localEngine.summonElemental(
             _localAuthoritativeState!,
-            playerId: _selfId,
+            playerId: pid,
             cardId: payload['cardId'] as String? ?? '',
             targetSlot: CnSlotCoord.fromJson(rawSlot),
           );
@@ -428,7 +621,7 @@ class CnSessionController extends ChangeNotifier
             .toList();
         res = _localEngine.playCommand(
           _localAuthoritativeState!,
-          playerId: _selfId,
+          playerId: pid,
           cardId: payload['cardId'] as String? ?? '',
           attackerSlot: attRaw == null ? null : CnSlotCoord.fromJson(attRaw),
           targetSlots: tRaw,
@@ -440,29 +633,29 @@ class CnSessionController extends ChangeNotifier
         if (aRaw != null && bRaw != null) {
           res = _localEngine.swapUnits(
             _localAuthoritativeState!,
-            playerId: _selfId,
+            playerId: pid,
             slotA: CnSlotCoord.fromJson(aRaw),
             slotB: CnSlotCoord.fromJson(bRaw),
           );
         }
         break;
       case 'draw_action':
-        res = _localEngine.drawAction(_localAuthoritativeState!, _selfId);
+        res = _localEngine.drawAction(_localAuthoritativeState!, pid);
         break;
       case 'use_faction_action':
         res = _localEngine.useFactionAction(
           _localAuthoritativeState!,
-          _selfId,
+          pid,
           payload['level'] as int? ?? 4,
         );
         break;
       case 'end_phase_2':
-        res = _localEngine.endPhase2(_localAuthoritativeState!, _selfId);
+        res = _localEngine.endPhase2(_localAuthoritativeState!, pid);
         break;
       case 'respond_instant':
         res = _localEngine.respondInstant(
           _localAuthoritativeState!,
-          playerId: _selfId,
+          playerId: pid,
           instantCardId: payload['cardId'] as String?,
         );
         break;
@@ -470,7 +663,7 @@ class CnSessionController extends ChangeNotifier
         final sRaw = payload['summonSlot'] as Map<String, dynamic>?;
         res = _localEngine.buyMarketCard(
           _localAuthoritativeState!,
-          playerId: _selfId,
+          playerId: pid,
           isElementalMarket: payload['isElementalMarket'] as bool? ?? true,
           openIndex: payload['openIndex'] as int? ?? 0,
           directSummon: payload['directSummon'] as bool? ?? false,
@@ -480,24 +673,24 @@ class CnSessionController extends ChangeNotifier
       case 'sell_card':
         res = _localEngine.sellHandCard(
           _localAuthoritativeState!,
-          _selfId,
+          pid,
           payload['cardId'] as String? ?? '',
         );
         break;
       case 'refresh_market':
         res = _localEngine.refreshMarket(
           _localAuthoritativeState!,
-          _selfId,
+          pid,
           payload['isElementalMarket'] as bool? ?? true,
         );
         break;
       case 'end_phase_3':
-        res = _localEngine.endPhase3(_localAuthoritativeState!, _selfId);
+        res = _localEngine.endPhase3(_localAuthoritativeState!, pid);
         break;
       case 'finish_cleanup':
         res = _localEngine.finishCleanup(
           _localAuthoritativeState!,
-          playerId: _selfId,
+          playerId: pid,
           discardCardIds: (payload['discardCardIds'] as List? ?? const [])
               .map((e) => e.toString())
               .toList(),
@@ -508,7 +701,7 @@ class CnSessionController extends ChangeNotifier
         if (rawSlot != null) {
           res = _localEngine.submitMandatoryShift(
             _localAuthoritativeState!,
-            _selfId,
+            pid,
             CnSlotCoord.fromJson(rawSlot),
           );
         }
@@ -516,7 +709,7 @@ class CnSessionController extends ChangeNotifier
       case 'submit_choice':
         res = _localEngine.submitChoice(
           _localAuthoritativeState!,
-          playerId: _selfId,
+          playerId: pid,
           skip: payload['skip'] as bool? ?? false,
           selectedSlots: (payload['selectedSlots'] as List? ?? const [])
               .map((e) => CnSlotCoord.fromJson(e as Map<String, dynamic>))
@@ -530,20 +723,35 @@ class CnSessionController extends ChangeNotifier
     }
 
     if (!res.isOk) {
-      _errorMessage = res.error;
-      _safeNotify();
+      if (pid == _selfId) {
+        _errorMessage = res.error;
+        _safeNotify();
+      } else {
+        _p2p.sendErrorToPlayer(pid, res.error ?? 'Ação inválida.');
+      }
       return;
     }
     _localAuthoritativeState = res.state;
-    _syncLocalDemoView();
+    if (_p2p.isHost) {
+      _broadcastP2pHostState();
+    } else {
+      _syncLocalDemoView();
+    }
   }
 
   void _tickLocalBots() {
-    if (_localAuthoritativeState == null) return;
+    if ((!_isLocalDemoMode && !_p2p.isHost) ||
+        _localAuthoritativeState == null) {
+      return;
+    }
     final next = _localEngine.stepBotIfNeeded(_localAuthoritativeState!);
     if (next != null) {
       _localAuthoritativeState = next;
-      _syncLocalDemoView();
+      if (_p2p.isHost) {
+        _broadcastP2pHostState();
+      } else {
+        _syncLocalDemoView();
+      }
     }
   }
 
@@ -662,6 +870,7 @@ class CnSessionController extends ChangeNotifier
       await _channel?.sink.close();
     } catch (_) {}
     _channel = null;
+    await _p2p.stop();
     await voice.disposeVoice(notify: notify);
     await _hostServer.stop();
     _state = null;

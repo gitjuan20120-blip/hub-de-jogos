@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/noir_theme.dart';
+import '../../../../core/widgets/p2p_online_widgets.dart';
 import '../../data/fishing_catalog.dart';
+import '../../engine/fishing_engine.dart';
 import '../../network/fishing_session_controller.dart';
 import 'fishing_create_room_screen.dart';
 import 'fishing_join_room_screen.dart';
+import 'fishing_lobby_screen.dart';
 import 'fishing_rules_screen.dart';
 
 class FishingHomeScreen extends StatefulWidget {
@@ -148,6 +151,17 @@ class _FishingHomeScreenState extends State<FishingHomeScreen> {
                       ),
                     ),
                     const SizedBox(height: 12),
+                    P2pOnlineMenuButton(
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                _FishingOnlineP2pScreen(controller: _controller),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 12),
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         side: const BorderSide(
@@ -176,6 +190,56 @@ class _FishingHomeScreenState extends State<FishingHomeScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _FishingOnlineP2pScreen extends StatefulWidget {
+  final FishingSessionController controller;
+
+  const _FishingOnlineP2pScreen({required this.controller});
+
+  @override
+  State<_FishingOnlineP2pScreen> createState() =>
+      _FishingOnlineP2pScreenState();
+}
+
+class _FishingOnlineP2pScreenState extends State<_FishingOnlineP2pScreen> {
+  int _playerCount = 4;
+
+  @override
+  Widget build(BuildContext context) {
+    return P2pOnlineRoomScreen(
+      gameTitle: 'Fishing',
+      defaultRoomName: 'Pescaria Online',
+      defaultHostName: 'Anfitrião',
+      defaultGuestName: 'Pescador',
+      controllerListenable: widget.controller,
+      isConnecting: () => widget.controller.isConnecting,
+      statusText: () => widget.controller.p2pStatusText,
+      errorMessage: () => widget.controller.errorMessage,
+      onClearError: widget.controller.clearError,
+      createOptions: P2pPlayerCountCard(
+        value: _playerCount,
+        min: FishingEngine.minPlayers,
+        max: FishingEngine.maxPlayers,
+        onChanged: (v) => setState(() => _playerCount = v),
+        helperText: '8 Rodadas • Baralho do Oceano 1★ a 5★ • 3 a 5 jogadores.',
+      ),
+      onCreateRoom: ({required hostName, required roomName, required iceConfig}) =>
+          widget.controller.createOnlineP2pRoom(
+        hostName: hostName,
+        roomName: roomName,
+        targetPlayerCount: _playerCount,
+        iceConfig: iceConfig,
+      ),
+      onJoinRoom: ({required roomCode, required playerName, required iceConfig}) =>
+          widget.controller.joinOnlineP2pRoom(
+        roomCode: roomCode,
+        playerName: playerName,
+        iceConfig: iceConfig,
+      ),
+      lobbyBuilder: (_) => FishingLobbyScreen(controller: widget.controller),
     );
   }
 }

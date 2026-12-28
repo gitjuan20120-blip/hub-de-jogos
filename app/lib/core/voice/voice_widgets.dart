@@ -10,6 +10,7 @@ import 'voice_chat_service.dart';
 abstract class VoiceSessionView implements Listenable {
   VoiceChatService get voice;
   NetworkConnectionType get activeConnectionType;
+  bool get isP2pOnline;
   List<SpeakingParticipant> get activeSpeakers;
   void toggleVoiceMute();
 }
@@ -191,15 +192,19 @@ class SharedVoiceBar extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    const Icon(
-                      Icons.wifi,
+                    Icon(
+                      session.isP2pOnline ? Icons.hub_rounded : Icons.wifi,
                       size: 13,
-                      color: NoirTheme.weaponCyan,
+                      color: session.isP2pOnline
+                          ? const Color(0xFF26C6DA)
+                          : NoirTheme.weaponCyan,
                     ),
                     const SizedBox(width: 4),
                     Flexible(
                       child: Text(
-                        'Chat de Voz Wi-Fi • ${voice.connectedPeersCount} conectados',
+                        session.isP2pOnline
+                            ? 'Chat de Voz Online P2P • ${voice.connectedPeersCount} conectados'
+                            : 'Chat de Voz Wi-Fi • ${voice.connectedPeersCount} conectados',
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 11.5,
