@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/voice/voice_widgets.dart';
+import '../../../../core/widgets/card_clear_delay.dart';
 import '../../../../core/widgets/card_draw_widgets.dart';
 import '../../data/scout_catalog.dart';
 import '../../engine/scout_engine.dart';
@@ -38,13 +39,25 @@ class _ScoutGameScreenState extends State<ScoutGameScreen> {
   bool _returnedToLobby = false;
   int _lastAnimSeq = 0;
   String _lastActiveSetSig = '';
+  List<ScoutCard> _lastNonEmptyActiveSet = const [];
+  String? _lastActiveOwnerName;
+  ScoutPhase? _lastPhase;
   final CardDrawAnimationController _flightCtrl = CardDrawAnimationController();
+  final CardClearHoldController<List<ScoutCard>> _capturedSetHold =
+      CardClearHoldController<List<ScoutCard>>();
+  final CardClearHoldController<List<ScoutCard>> _roundEndHold =
+      CardClearHoldController<List<ScoutCard>>();
 
   @override
   void initState() {
     super.initState();
     final s = widget.controller.state;
     _lastAnimSeq = s?.scoutAnimSeq ?? 0;
+    _lastPhase = s?.phase;
+    if (s != null && s.activeSet.isNotEmpty) {
+      _lastNonEmptyActiveSet = List<ScoutCard>.from(s.activeSet);
+      _lastActiveOwnerName = s.activeSetOwner?.name;
+    }
     _lastActiveSetSig =
         '${s?.activeSetOwnerId ?? ""}:${s?.activeSet.map((c) => c.id).join(",") ?? ""}';
     widget.controller.addListener(_onChanged);
@@ -56,6 +69,8 @@ class _ScoutGameScreenState extends State<ScoutGameScreen> {
     _opponentsScrollCtrl.dispose();
     _handScrollCtrl.dispose();
     _flightCtrl.dispose();
+    _capturedSetHold.dispose();
+    _roundEndHold.dispose();
     super.dispose();
   }
 
@@ -80,12 +95,29 @@ class _ScoutGameScreenState extends State<ScoutGameScreen> {
       _triggerScoutFlyingAnimation(state.lastScoutedAssetPath);
     }
 
-    // Dispara animação de SHOW voando da mão (ou oponente) até o centro da mesa!
+    // Dispara animação de SHOW e retém cartas capturadas/finais na mesa por 2,2s antes de sumirem!
+    final prevPhase = _lastPhase;
+    _lastPhase = state.phase;
     final newSig =
         '${state.activeSetOwnerId ?? ""}:${state.activeSet.map((c) => c.id).join(",")}';
     if (newSig != _lastActiveSetSig) {
       final hadPrev = _lastActiveSetSig.isNotEmpty;
+      final prevCards = List<ScoutCard>.from(_lastNonEmptyActiveSet);
+      final prevOwnerName = _lastActiveOwnerName;
       _lastActiveSetSig = newSig;
+      if (hadPrev &&
+          prevCards.isNotEmpty &&
+          state.activeSet.isNotEmpty &&
+          state.activeSetOwnerId != null &&
+          prevOwnerName != null &&
+          prevOwnerName != state.activeSetOwner?.name) {
+        final newOwner = state.activeSetOwner?.name ?? 'Jogador';
+        _capturedSetHold.hold(
+          prevCards,
+          caption: '$newOwner superou e capturou o Show de $prevOwnerName!',
+          duration: const Duration(milliseconds: 2200),
+        );
+      }
       if (hadPrev && state.activeSet.isNotEmpty) {
         final owner = state.playerById(state.activeSetOwnerId);
         final isSelf = state.activeSetOwnerId == widget.controller.selfId;
@@ -107,6 +139,24 @@ class _ScoutGameScreenState extends State<ScoutGameScreen> {
           );
         });
       }
+    }
+
+    if (state.activeSet.isNotEmpty) {
+      _lastNonEmptyActiveSet = List<ScoutCard>.from(state.activeSet);
+      _lastActiveOwnerName = state.activeSetOwner?.name;
+    }
+
+    if ((prevPhase == ScoutPhase.playerTurn ||
+            prevPhase == ScoutPhase.scoutAndShowPendingShow) &&
+        (state.phase == ScoutPhase.roundEnd ||
+            state.phase == ScoutPhase.gameOver) &&
+        _lastNonEmptyActiveSet.isNotEmpty) {
+      _roundEndHold.hold(
+        List<ScoutCard>.from(_lastNonEmptyActiveSet),
+        caption: state.roundEndReason ??
+            'Fim da Rodada ${state.round} • Último Show na mesa!',
+        duration: const Duration(milliseconds: 2300),
+      );
     }
 
     // Limpa seleções inválidas se a mão mudou ou saiu do turno
@@ -262,7 +312,8 @@ class _ScoutGameScreenState extends State<ScoutGameScreen> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: widget.controller,
+      listenable: Listenable.merge(
+          [widget.controller, _capturedSetHold, _roundEndHold]),
       builder: (context, _) {
         final state = widget.controller.state;
         final self = widget.controller.selfPlayer;
@@ -417,7 +468,19 @@ class _ScoutGameScreenState extends State<ScoutGameScreen> {
                               ),
                             ),
 
-                          if (state.phase ==
+                          if (_roundEndHold.isHolding)
+                            _buildActiveTablePanel(
+                              state,
+                              self,
+                              canScoutNow: false,
+                              isPendingShow: false,
+                              overrideCards: _roundEndHold.heldValue,
+                              holdCaption: _roundEndHold.caption,
+                              holdDuration: _roundEndHold.duration,
+                              holdSeq: _roundEndHold.holdSeq,
+                              onDismissHold: _roundEndHold.clearNow,
+                            )
+                          else if (state.phase ==
                               ScoutPhase.chooseInitialOrientation)
                             _buildInitialOrientationPanel(state, self)
                           else if (state.phase == ScoutPhase.roundEnd ||
@@ -664,108 +727,75 @@ class _ScoutGameScreenState extends State<ScoutGameScreen> {
     ScoutPlayer self, {
     required bool canScoutNow,
     required bool isPendingShow,
+    List<ScoutCard>? overrideCards,
+    String? holdCaption,
+    Duration? holdDuration,
+    int? holdSeq,
+    VoidCallback? onDismissHold,
   }) {
+    final cardsOnTable = overrideCards ?? state.activeSet;
     final owner = state.activeSetOwner;
-    final tableEval = state.activeSet.isNotEmpty
-        ? ScoutEngine.evaluateCards(state.activeSet)
+    final tableEval = cardsOnTable.isNotEmpty
+        ? ScoutEngine.evaluateCards(cardsOnTable)
         : null;
     final turnName = state.currentPlayer?.name ?? '...';
     final isMyTurn = state.currentPlayer?.id == self.id;
 
-    return Container(
+    // Cartas do Show diretamente sobre o picadeiro (sem caixa retangular pesada)
+    return Padding(
       key: _tableKey,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: NoirTheme.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isMyTurn
-              ? scoutGold.withValues(alpha: 0.8)
-              : NoirTheme.border,
-          width: isMyTurn ? 1.6 : 1.0,
-        ),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
       child: Column(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Row(
-                  children: [
-                    Icon(
-                      isMyTurn
-                          ? Icons.play_circle_fill_rounded
-                          : Icons.hourglass_bottom_rounded,
-                      color: isMyTurn ? scoutGold : NoirTheme.textSecondary,
-                      size: 18,
-                    ),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        isPendingShow
-                            ? 'SCOUT & SHOW: FAÇA SEU SHOW AGORA!'
-                            : (isMyTurn
-                                ? 'SUA VEZ DE JOGAR!'
-                                : 'Vez de $turnName'),
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w900,
-                          fontSize: 13.5,
-                          color: isMyTurn ? scoutGold : NoirTheme.textPrimary,
-                        ),
-                      ),
-                    ),
-                  ],
+          if (holdCaption != null &&
+              holdDuration != null &&
+              holdSeq != null) ...[
+            CardClearHoldPill(
+              identity: GameVisualIdentity.scout,
+              caption: holdCaption,
+              duration: holdDuration,
+              holdSeq: holdSeq,
+              accentColor: scoutGold,
+              onDismiss: onDismissHold,
+            ),
+            const SizedBox(height: 10),
+          ] else
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              alignment: WrapAlignment.center,
+              children: [
+                TabletopFloatingLabel(
+                  icon: isMyTurn
+                      ? Icons.play_circle_fill_rounded
+                      : Icons.hourglass_bottom_rounded,
+                  text: isPendingShow
+                      ? 'SCOUT & SHOW: FAÇA SEU SHOW AGORA!'
+                      : (isMyTurn ? 'SUA VEZ DE JOGAR!' : 'Vez de $turnName'),
+                  color: isMyTurn ? scoutGold : const Color(0xFFE7D3C2),
                 ),
-              ),
-              if (owner != null)
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: scoutIndigo.withValues(alpha: 0.35),
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: const Color(0xFF818CF8)),
+                if (owner != null)
+                  TabletopFloatingLabel(
+                    text: 'Dono: ${owner.name}',
+                    color: const Color(0xFF93C5FD),
                   ),
-                  child: Text(
-                    'Dono: ${owner.name}',
-                    style: const TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
+              ],
+            ),
+          const SizedBox(height: 12),
 
-          if (state.activeSet.isEmpty)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 14),
-              decoration: BoxDecoration(
-                color: NoirTheme.surfaceElevated.withValues(alpha: 0.55),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: scoutAccent.withValues(alpha: 0.4),
-                  style: BorderStyle.solid,
-                ),
-              ),
+          if (cardsOnTable.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 14),
               child: Column(
                 children: [
                   const Icon(Icons.festival_rounded,
                       color: scoutGold, size: 32),
                   const SizedBox(height: 6),
-                  Text(
-                    isMyTurn
-                        ? 'Mesa livre! Selecione 1 ou mais cartas adjacentes da sua mão e toque em SHOW!'
-                        : 'Mesa livre — aguardando $turnName abrir a jogada com um Show.',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      color: NoirTheme.textSecondary,
-                      fontWeight: FontWeight.w700,
-                    ),
+                  TabletopFloatingLabel(
+                    text: isMyTurn
+                        ? 'Mesa livre! Selecione cartas adjacentes e toque em SHOW!'
+                        : 'Mesa livre — aguardando $turnName abrir o Show.',
+                    color: const Color(0xFFE7D3C2),
                   ),
                 ],
               ),
@@ -774,45 +804,29 @@ class _ScoutGameScreenState extends State<ScoutGameScreen> {
             if (tableEval != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: scoutAccent.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: scoutAccent),
-                      ),
-                      child: Text(
-                        'CONJUNTO ATIVO: ${tableEval.summaryPtBr}',
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w900,
-                          color: scoutGold,
-                        ),
-                      ),
-                    ),
-                  ],
+                child: TabletopFloatingLabel(
+                  icon: Icons.auto_awesome_rounded,
+                  text: 'CONJUNTO ATIVO: ${tableEval.summaryPtBr}',
+                  color: scoutGold,
                 ),
               ),
 
-            // Cartas do Conjunto Ativo na mesa
+            // Cartas do Conjunto Ativo direto sobre o picadeiro com sombra realista
             Wrap(
-              spacing: 8,
-              runSpacing: 8,
+              spacing: 10,
+              runSpacing: 10,
               alignment: WrapAlignment.center,
-              children: List.generate(state.activeSet.length, (i) {
-                final card = state.activeSet[i];
+              children: List.generate(cardsOnTable.length, (i) {
+                final card = cardsOnTable[i];
                 final isLeftEnd = i == 0;
-                final isRightEnd = i == state.activeSet.length - 1;
+                final isRightEnd = i == cardsOnTable.length - 1;
                 final isEnd = isLeftEnd || isRightEnd;
-                final canRecruitThis = canScoutNow && isEnd;
+                final canRecruitThis =
+                    overrideCards == null && canScoutNow && isEnd;
 
                 String? badge;
                 if (canRecruitThis) {
-                  if (state.activeSet.length == 1) {
+                  if (cardsOnTable.length == 1) {
                     badge = 'SCOUT';
                   } else if (isLeftEnd) {
                     badge = 'PONTA ESQ';
@@ -824,20 +838,24 @@ class _ScoutGameScreenState extends State<ScoutGameScreen> {
                 void openTableZoom() {
                   ScoutZoomDialog.showSwipeable(
                     context,
-                    cards: state.activeSet,
+                    cards: cardsOnTable,
                     initialIndex: i,
                     actionLabelFor: (_, idx) {
                       final endL = idx == 0;
-                      final endR = idx == state.activeSet.length - 1;
-                      if (canScoutNow && (endL || endR)) {
+                      final endR = idx == cardsOnTable.length - 1;
+                      if (overrideCards == null &&
+                          canScoutNow &&
+                          (endL || endR)) {
                         return 'Recrutar (Scout)';
                       }
                       return null;
                     },
                     onActionFor: (_, idx) {
                       final endL = idx == 0;
-                      final endR = idx == state.activeSet.length - 1;
-                      if (canScoutNow && (endL || endR)) {
+                      final endR = idx == cardsOnTable.length - 1;
+                      if (overrideCards == null &&
+                          canScoutNow &&
+                          (endL || endR)) {
                         return () => _enterScoutMode(
                               side: endL
                                   ? ScoutEndSide.left
@@ -850,37 +868,62 @@ class _ScoutGameScreenState extends State<ScoutGameScreen> {
                   );
                 }
 
-                return ScoutCardWidget(
-                  card: card,
-                  width: 90,
-                  highlightRecruitable: canRecruitThis,
-                  selected: _scoutMode &&
-                      ((_scoutSide == ScoutEndSide.left && isLeftEnd) ||
-                          (_scoutSide == ScoutEndSide.right && isRightEnd)),
-                  topBadge: badge,
-                  topBadgeColor: const Color(0xFF0284C7),
-                  onTap: canRecruitThis
-                      ? () => _enterScoutMode(
-                            side: isLeftEnd
-                                ? ScoutEndSide.left
-                                : ScoutEndSide.right,
-                            withScoutAndShow: _scoutAndShowToggle,
-                          )
-                      : openTableZoom,
-                  onZoomTap: openTableZoom,
+                return TabletopCardShadow(
+                  glowColor: canRecruitThis ? const Color(0xFF38BDF8) : null,
+                  child: ScoutCardWidget(
+                    card: card,
+                    width: 92,
+                    highlightRecruitable: canRecruitThis,
+                    selected: _scoutMode &&
+                        ((_scoutSide == ScoutEndSide.left && isLeftEnd) ||
+                            (_scoutSide == ScoutEndSide.right && isRightEnd)),
+                    topBadge: badge,
+                    topBadgeColor: const Color(0xFF0284C7),
+                    onTap: canRecruitThis
+                        ? () => _enterScoutMode(
+                              side: isLeftEnd
+                                  ? ScoutEndSide.left
+                                  : ScoutEndSide.right,
+                              withScoutAndShow: _scoutAndShowToggle,
+                            )
+                        : openTableZoom,
+                    onZoomTap: openTableZoom,
+                  ),
                 );
               }),
             ),
-            if (canScoutNow && !_scoutMode)
+            if (_capturedSetHold.isHolding &&
+                _capturedSetHold.heldValue != null &&
+                overrideCards == null) ...[
+              const SizedBox(height: 12),
+              CardClearHoldPill(
+                identity: GameVisualIdentity.scout,
+                caption: _capturedSetHold.caption ?? 'Show anterior capturado!',
+                duration: _capturedSetHold.duration,
+                holdSeq: _capturedSetHold.holdSeq,
+                accentColor: scoutAccent,
+                onDismiss: _capturedSetHold.clearNow,
+              ),
+              const SizedBox(height: 6),
+              Opacity(
+                opacity: 0.78,
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  alignment: WrapAlignment.center,
+                  children: _capturedSetHold.heldValue!
+                      .map((c) => ScoutCardWidget(card: c, width: 52))
+                      .toList(),
+                ),
+              ),
+            ],
+            if (canScoutNow && !_scoutMode && overrideCards == null)
               const Padding(
                 padding: EdgeInsets.only(top: 8),
-                child: Text(
-                  'Dica: toque em uma das pontas azuis da mesa para Recrutar (Scout), ou selecione cartas na mão para fazer Show!',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: NoirTheme.textSecondary,
-                  ),
+                child: TabletopFloatingLabel(
+                  text:
+                      'Toque em uma ponta azul para Recrutar (Scout) ou selecione cartas para SHOW!',
+                  color: Color(0xFFD8BEAC),
                 ),
               ),
           ],
@@ -907,13 +950,12 @@ class _ScoutGameScreenState extends State<ScoutGameScreen> {
         ? null
         : (_scoutFlip ? activeRecruitCard.flipped() : activeRecruitCard);
 
-    return Container(
+    return ThemedPlayerHandTray(
       key: _handKey,
-      decoration: const BoxDecoration(
-        color: Color(0xFF0C101A),
-        border: Border(top: BorderSide(color: NoirTheme.border)),
-      ),
-      padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+      identity: GameVisualIdentity.scout,
+      isActiveTurn: isActiveTurn,
+      highlightColor: scoutGold,
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

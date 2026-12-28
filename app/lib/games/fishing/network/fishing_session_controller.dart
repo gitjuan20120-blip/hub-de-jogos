@@ -25,6 +25,7 @@ class FishingSessionController extends ChangeNotifier
   WebSocketChannel? _channel;
   StreamSubscription<dynamic>? _wsSub;
   Timer? _localBotTimer;
+  DateTime? _botHoldUntil;
   final P2pSessionBridge _p2p = P2pSessionBridge();
 
   FishingState? _state;
@@ -505,9 +506,16 @@ class FishingSessionController extends ChangeNotifier
         _selfId == null) {
       return;
     }
+    if (_botHoldUntil != null && DateTime.now().isBefore(_botHoldUntil!)) {
+      return;
+    }
+    final prevSeq = _localAuthoritative!.completedTrickSeq;
     final next = _localEngine.stepBotIfNeeded(_localAuthoritative!);
     if (next != null) {
       _localAuthoritative = next;
+      if (next.completedTrickSeq > prevSeq) {
+        _botHoldUntil = DateTime.now().add(const Duration(milliseconds: 2400));
+      }
       if (_p2p.isHost) {
         _broadcastP2pHostState();
       } else {
@@ -626,7 +634,11 @@ class FishingSessionController extends ChangeNotifier
       }
       return;
     }
+    final prevSeq = _localAuthoritative!.completedTrickSeq;
     _localAuthoritative = res.state;
+    if (res.state.completedTrickSeq > prevSeq) {
+      _botHoldUntil = DateTime.now().add(const Duration(milliseconds: 2400));
+    }
     _errorMessage = null;
     if (_p2p.isHost) {
       _broadcastP2pHostState();

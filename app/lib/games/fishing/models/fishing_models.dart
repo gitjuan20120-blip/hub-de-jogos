@@ -597,6 +597,9 @@ class FishingState {
   final List<String> oceanRefillQueue;
 
   final FishingTrick? currentTrick;
+  final FishingTrick? lastCompletedTrick;
+  final int completedTrickSeq;
+  final String? lastCompletedTrickSummary;
   final List<String> lastTrickPlayOrder;
   final String? lastWinnerId;
   final List<String> winnerIds;
@@ -623,6 +626,9 @@ class FishingState {
     this.pendingRefillOcean = const {},
     this.oceanRefillQueue = const [],
     this.currentTrick,
+    this.lastCompletedTrick,
+    this.completedTrickSeq = 0,
+    this.lastCompletedTrickSummary,
     this.lastTrickPlayOrder = const [],
     this.lastWinnerId,
     this.winnerIds = const [],
@@ -691,6 +697,10 @@ class FishingState {
     List<String>? oceanRefillQueue,
     FishingTrick? currentTrick,
     bool clearCurrentTrick = false,
+    FishingTrick? lastCompletedTrick,
+    bool clearLastCompletedTrick = false,
+    int? completedTrickSeq,
+    String? lastCompletedTrickSummary,
     List<String>? lastTrickPlayOrder,
     String? lastWinnerId,
     List<String>? winnerIds,
@@ -724,6 +734,13 @@ class FishingState {
       oceanRefillQueue: oceanRefillQueue ?? this.oceanRefillQueue,
       currentTrick:
           clearCurrentTrick ? null : (currentTrick ?? this.currentTrick),
+      lastCompletedTrick: clearLastCompletedTrick
+          ? null
+          : (lastCompletedTrick ?? this.lastCompletedTrick),
+      completedTrickSeq: completedTrickSeq ?? this.completedTrickSeq,
+      lastCompletedTrickSummary: clearLastCompletedTrick
+          ? null
+          : (lastCompletedTrickSummary ?? this.lastCompletedTrickSummary),
       lastTrickPlayOrder: lastTrickPlayOrder ?? this.lastTrickPlayOrder,
       lastWinnerId: lastWinnerId ?? this.lastWinnerId,
       winnerIds: winnerIds ?? this.winnerIds,
@@ -785,6 +802,9 @@ class FishingState {
       pendingRefillOcean: pendingRefillOcean,
       oceanRefillQueue: oceanRefillQueue,
       currentTrick: filteredTrick,
+      lastCompletedTrick: lastCompletedTrick,
+      completedTrickSeq: completedTrickSeq,
+      lastCompletedTrickSummary: lastCompletedTrickSummary,
       lastTrickPlayOrder: lastTrickPlayOrder,
       lastWinnerId: lastWinnerId,
       winnerIds: winnerIds,
@@ -812,6 +832,9 @@ class FishingState {
         'pendingRefillOcean': pendingRefillOcean,
         'oceanRefillQueue': oceanRefillQueue,
         'currentTrick': currentTrick?.toJson(),
+        'lastCompletedTrick': lastCompletedTrick?.toJson(),
+        'completedTrickSeq': completedTrickSeq,
+        'lastCompletedTrickSummary': lastCompletedTrickSummary,
         'lastTrickPlayOrder': lastTrickPlayOrder,
         'lastWinnerId': lastWinnerId,
         'winnerIds': winnerIds,
@@ -856,6 +879,13 @@ class FishingState {
             ? FishingTrick.fromJson(
                 json['currentTrick'] as Map<String, dynamic>)
             : null,
+        lastCompletedTrick: json['lastCompletedTrick'] != null
+            ? FishingTrick.fromJson(
+                json['lastCompletedTrick'] as Map<String, dynamic>)
+            : null,
+        completedTrickSeq: (json['completedTrickSeq'] as num?)?.toInt() ?? 0,
+        lastCompletedTrickSummary:
+            json['lastCompletedTrickSummary'] as String?,
         lastTrickPlayOrder:
             (json['lastTrickPlayOrder'] as List<dynamic>? ?? const [])
                 .map((e) => e as String)

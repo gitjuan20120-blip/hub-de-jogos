@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/voice/voice_widgets.dart';
+import '../../../../core/widgets/card_clear_delay.dart';
 import '../../../../core/widgets/card_draw_widgets.dart';
 import '../../data/cn_catalog.dart';
 import '../../models/cn_models.dart';
@@ -52,8 +53,13 @@ class _CnGameScreenState extends State<CnGameScreen>
   CnPhase? _lastPhase;
   int _lastDrawSeq = 0;
   int _lastPlaySeq = 0;
+  List<CnTurnCardPlay> _lastTurnPlays = const [];
 
   final CardDrawAnimationController _flightCtrl = CardDrawAnimationController();
+  final CardClearHoldController<List<CnTurnCardPlay>> _prevTurnPlaysHold =
+      CardClearHoldController<List<CnTurnCardPlay>>();
+  final CardClearHoldController<bool> _gameOverHold =
+      CardClearHoldController<bool>();
   final GlobalKey _stackKey = GlobalKey();
   final GlobalKey _enemyFormKey = GlobalKey();
   final GlobalKey _ownFormKey = GlobalKey();
@@ -79,6 +85,10 @@ class _CnGameScreenState extends State<CnGameScreen>
       });
     _lastDrawSeq = widget.controller.state?.lastDrawSeq ?? 0;
     _lastPlaySeq = widget.controller.state?.lastPlaySeq ?? 0;
+    _lastPhase = widget.controller.state?.phase;
+    _lastTurnPlays = List<CnTurnCardPlay>.from(
+      widget.controller.state?.turnCardPlays ?? const [],
+    );
     widget.controller.addListener(_onControllerChanged);
   }
 
@@ -87,6 +97,8 @@ class _CnGameScreenState extends State<CnGameScreen>
     widget.controller.removeListener(_onControllerChanged);
     _drawAnimCtrl.dispose();
     _flightCtrl.dispose();
+    _prevTurnPlaysHold.dispose();
+    _gameOverHold.dispose();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     super.dispose();
   }
@@ -166,8 +178,32 @@ class _CnGameScreenState extends State<CnGameScreen>
       }
     }
 
+    if (s.turnCardPlays.isNotEmpty) {
+      _lastTurnPlays = List<CnTurnCardPlay>.from(s.turnCardPlays);
+    } else if (_lastTurnPlays.isNotEmpty) {
+      // Retém as cartas usadas do turno anterior visíveis por 2,4s antes de sumirem na virada de turno!
+      final lastUsed = _lastTurnPlays.last;
+      _prevTurnPlaysHold.hold(
+        List<CnTurnCardPlay>.from(_lastTurnPlays),
+        caption:
+            'Último turno: ${lastUsed.playerName} ${lastUsed.verbLabel} ${lastUsed.cardName}',
+        duration: const Duration(milliseconds: 2400),
+      );
+      _lastTurnPlays = const [];
+    }
+
     if (s.phase != _lastPhase) {
+      final prevPhase = _lastPhase;
       _lastPhase = s.phase;
+      if (prevPhase != null &&
+          prevPhase != CnPhase.gameOver &&
+          s.phase == CnPhase.gameOver) {
+        _gameOverHold.hold(
+          true,
+          caption: 'Golpe final! Conferindo o campo de batalha...',
+          duration: const Duration(milliseconds: 2300),
+        );
+      }
       setState(() {
         _selectedHandCardId = null;
         _swapMode = false;
@@ -216,7 +252,8 @@ class _CnGameScreenState extends State<CnGameScreen>
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: widget.controller,
+      listenable: Listenable.merge(
+          [widget.controller, _prevTurnPlaysHold, _gameOverHold]),
       builder: (context, _) {
         final state = widget.controller.state;
         final me = widget.controller.selfPlayer;
@@ -256,7 +293,8 @@ class _CnGameScreenState extends State<CnGameScreen>
                         child: SharedVoiceBar(session: widget.controller),
                       ),
                       Expanded(
-                        child: state.phase == CnPhase.gameOver
+                        child: (state.phase == CnPhase.gameOver &&
+                                !_gameOverHold.isHolding)
                             ? _buildGameOverView(state, myTeam)
                             : SingleChildScrollView(
                                 padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
@@ -264,6 +302,23 @@ class _CnGameScreenState extends State<CnGameScreen>
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
+                                    if (_gameOverHold.isHolding &&
+                                        _gameOverHold.caption != null)
+                                      Center(
+                                        child: Padding(
+                                          padding:
+                                              const EdgeInsets.only(bottom: 8),
+                                          child: CardClearHoldPill(
+                                            identity: GameVisualIdentity
+                                                .commandNature,
+                                            caption: _gameOverHold.caption!,
+                                            duration: _gameOverHold.duration,
+                                            holdSeq: _gameOverHold.holdSeq,
+                                            accentColor: cnGold,
+                                            onDismiss: _gameOverHold.clearNow,
+                                          ),
+                                        ),
+                                      ),
                                     // Formação Inimiga (invertida: F3 -> F2 -> F1)
                                     KeyedSubtree(
                                       key: _enemyFormKey,
@@ -287,6 +342,16 @@ class _CnGameScreenState extends State<CnGameScreen>
                                     if (state.turnCardPlays.isNotEmpty) ...[
                                       const SizedBox(height: 6),
                                       _buildTurnPlaysRibbon(state),
+                                    ] else if (_prevTurnPlaysHold.isHolding &&
+                                        _prevTurnPlaysHold.heldValue !=
+                                            null) ...[
+                                      const SizedBox(height: 6),
+                                      _buildTurnPlaysRibbon(
+                                        state,
+                                        overridePlays:
+                                            _prevTurnPlaysHold.heldValue,
+                                        isHeldFromPrevTurn: true,
+                                      ),
                                     ],
                                     const SizedBox(height: 6),
 
@@ -579,31 +644,16 @@ class _CnGameScreenState extends State<CnGameScreen>
     final cardW = state.isFourPlayer ? 54.0 : 76.0;
     final cardH = state.isFourPlayer ? 76.0 : 106.0;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-      decoration: BoxDecoration(
-        color: isOwn
-            ? const Color(0xFF0E1B18).withValues(alpha: 0.72)
-            : const Color(0xFF1C1216).withValues(alpha: 0.72),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isOwn
-              ? cnPrimary.withValues(alpha: 0.35)
-              : const Color(0xFFEF4444).withValues(alpha: 0.32),
-        ),
-      ),
+    // Formação de Elementais apoiada diretamente na clareira ancestral (sem caixas retangulares opacas)
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
       child: Column(
         children: [
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w900,
-              letterSpacing: 0.5,
-              color: isOwn ? cnPrimary : const Color(0xFFFCA5A5),
-            ),
+          TabletopFloatingLabel(
+            text: title,
+            color: isOwn ? cnPrimary : const Color(0xFFFCA5A5),
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 6),
           for (final rowNum in rowsOrder) ...[
             _buildFormationRow(
               rowNum: rowNum,
@@ -873,72 +923,76 @@ class _CnGameScreenState extends State<CnGameScreen>
     }
   }
 
-  Widget _buildTurnPlaysRibbon(CnState state) {
-    final plays = state.turnCardPlays.reversed.toList();
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-      decoration: BoxDecoration(
-        color: NoirTheme.surface.withValues(alpha: 0.92),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFF97316).withValues(alpha: 0.45)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'CARTAS UTILIZADAS NESTE TURNO (visível até o fim do turno)',
-            style: TextStyle(
-              fontSize: 9.5,
-              fontWeight: FontWeight.w900,
-              letterSpacing: 0.4,
+  Widget _buildTurnPlaysRibbon(
+    CnState state, {
+    List<CnTurnCardPlay>? overridePlays,
+    bool isHeldFromPrevTurn = false,
+  }) {
+    final plays = (overridePlays ?? state.turnCardPlays).reversed.toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        if (isHeldFromPrevTurn && _prevTurnPlaysHold.caption != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 5),
+            child: CardClearHoldPill(
+              identity: GameVisualIdentity.commandNature,
+              caption: _prevTurnPlaysHold.caption!,
+              duration: _prevTurnPlaysHold.duration,
+              holdSeq: _prevTurnPlaysHold.holdSeq,
+              accentColor: const Color(0xFFF97316),
+              onDismiss: _prevTurnPlaysHold.clearNow,
+            ),
+          )
+        else
+          const Padding(
+            padding: EdgeInsets.only(bottom: 4),
+            child: TabletopFloatingLabel(
+              text: 'CARTAS UTILIZADAS NESTE TURNO',
               color: Color(0xFFFDBA74),
             ),
           ),
-          const SizedBox(height: 4),
-          SizedBox(
-            height: 36,
-            child: ScrollConfiguration(
-              behavior: const _InvisibleDragScrollBehavior(),
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: plays.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 6),
-                itemBuilder: (context, i) {
-                  final p = plays[i];
-                  final color = p.destination == 'attack'
-                      ? const Color(0xFFF97316)
-                      : (p.destination == 'instant'
-                          ? const Color(0xFFA855F7)
-                          : (p.destination == 'formation'
-                              ? cnPrimary
-                              : cnGold));
-                  return CardPlayActorPill(
-                    actorName: p.playerName,
-                    actionVerb: p.verbLabel,
-                    cardName: p.cardName,
-                    cardAssetPath: p.cardAssetPath,
-                    accentColor: color,
-                    onTap: () => showSwipeableCardZoom(
-                      context,
-                      initialIndex: i,
-                      items: [
-                        for (final x in plays)
-                          SwipeableZoomCardItem(
-                            title: x.cardName,
-                            assetPath: x.cardAssetPath,
-                            subtitle:
-                                '${x.playerName} ${x.verbLabel} ${x.cardName} neste turno.',
-                            accentColor: color,
-                          ),
-                      ],
-                    ),
-                  );
-                },
-              ),
+        SizedBox(
+          height: 36,
+          child: ScrollConfiguration(
+            behavior: const _InvisibleDragScrollBehavior(),
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: plays.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 6),
+              itemBuilder: (context, i) {
+                final p = plays[i];
+                final color = p.destination == 'attack'
+                    ? const Color(0xFFF97316)
+                    : (p.destination == 'instant'
+                        ? const Color(0xFFA855F7)
+                        : (p.destination == 'formation' ? cnPrimary : cnGold));
+                return CardPlayActorPill(
+                  actorName: p.playerName,
+                  actionVerb: p.verbLabel,
+                  cardName: p.cardName,
+                  cardAssetPath: p.cardAssetPath,
+                  accentColor: color,
+                  onTap: () => showSwipeableCardZoom(
+                    context,
+                    initialIndex: i,
+                    items: [
+                      for (final x in plays)
+                        SwipeableZoomCardItem(
+                          title: x.cardName,
+                          assetPath: x.cardAssetPath,
+                          subtitle:
+                              '${x.playerName} ${x.verbLabel} ${x.cardName} neste turno.',
+                          accentColor: color,
+                        ),
+                    ],
+                  ),
+                );
+              },
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -1437,12 +1491,11 @@ class _CnGameScreenState extends State<CnGameScreen>
     final canDrawPhase2 =
         isMyTurn && state.phase == CnPhase.phase2Actions && state.apRemaining > 0;
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
-      decoration: const BoxDecoration(
-        color: Color(0xFF0E141C),
-        border: Border(top: BorderSide(color: NoirTheme.border)),
-      ),
+    return ThemedPlayerHandTray(
+      identity: GameVisualIdentity.commandNature,
+      isActiveTurn: isMyTurn,
+      highlightColor: cnPrimary,
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

@@ -7,6 +7,7 @@ import '../../network/game_session_controller.dart';
 import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/voice/voice_widgets.dart';
+import '../../../../core/widgets/card_clear_delay.dart';
 import '../widgets/card_zoom_modal.dart';
 import '../widgets/game_card_widget.dart';
 import '../widgets/game_phase_panels.dart';
@@ -24,11 +25,16 @@ class GameScreen extends StatefulWidget {
 
 class _GameScreenState extends State<GameScreen> {
   final _chatCtrl = TextEditingController();
+  final CardClearHoldController<PlacedTile> _replacedTileHold =
+      CardClearHoldController<PlacedTile>();
   bool _returnedToLobby = false;
+  List<PlacedTile> _lastBoardTiles = const [];
 
   @override
   void initState() {
     super.initState();
+    _lastBoardTiles =
+        List<PlacedTile>.from(widget.controller.state?.boardTiles ?? const []);
     widget.controller.addListener(_onControllerChanged);
   }
 
@@ -36,12 +42,28 @@ class _GameScreenState extends State<GameScreen> {
   void dispose() {
     widget.controller.removeListener(_onControllerChanged);
     _chatCtrl.dispose();
+    _replacedTileHold.dispose();
     super.dispose();
   }
 
   void _onControllerChanged() {
     if (!mounted) return;
     final state = widget.controller.state;
+    if (state != null && state.boardTiles.isNotEmpty) {
+      final newIds = state.boardTiles.map((t) => t.tileId).toSet();
+      for (final oldTile in _lastBoardTiles) {
+        if (!newIds.contains(oldTile.tileId)) {
+          final tileDef = CardCatalog.scientistTileById(oldTile.tileId);
+          _replacedTileHold.hold(
+            oldTile,
+            caption: 'Ficha substituída pelo Forense: ${tileDef.title}',
+            duration: const Duration(milliseconds: 2400),
+          );
+          break;
+        }
+      }
+      _lastBoardTiles = List<PlacedTile>.from(state.boardTiles);
+    }
     if (state != null && state.phase == GamePhase.lobby && !_returnedToLobby) {
       _returnedToLobby = true;
       Navigator.of(context).pushReplacement(
@@ -86,7 +108,7 @@ class _GameScreenState extends State<GameScreen> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: widget.controller,
+      listenable: Listenable.merge([widget.controller, _replacedTileHold]),
       builder: (context, _) {
         final state = widget.controller.state;
         final self = widget.controller.selfPlayer;
@@ -489,69 +511,119 @@ class _GameScreenState extends State<GameScreen> {
 
   Widget _buildScientistBoardSection(BuildContext context, GameState state) {
     final sciPlayer = state.playerById(state.scientistId);
-    return PrecinctEvidenceBoardFrame(
-      headerTitle:
-          'QUADRO DE EVIDÊNCIAS • ${sciPlayer?.name.toUpperCase() ?? "FORENSE"} (${state.boardTiles.length})',
-      headerTrailing: const Text(
-        'Toque p/ zoom',
-        style: TextStyle(fontSize: 10.5, color: Color(0xFFCBBBA4)),
-      ),
-      child: SizedBox(
-        height: 274,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          itemCount: state.boardTiles.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 10),
-          itemBuilder: (ctx, i) {
-            final placed = state.boardTiles[i];
-            final tile = CardCatalog.scientistTileById(placed.tileId);
-            final optLabel = (placed.selectedOptionIndex != null &&
-                    placed.selectedOptionIndex! < tile.options.length)
-                ? tile.options[placed.selectedOptionIndex!]
-                : '';
-            return SizedBox(
-              width: 112,
-              child: Column(
-                children: [
-                  Expanded(
-                    child: ScientistTileWidget(
-                      tile: tile,
-                      selectedOptionIndex: placed.selectedOptionIndex,
-                      onZoomTap: () => CardZoomModal.showScientistTile(
-                        context,
-                        tile: tile,
-                        selectedOptionIndex: placed.selectedOptionIndex,
-                      ),
-                    ),
+    final replacedTile = _replacedTileHold.heldValue;
+    // Fichas forenses apoiadas diretamente na escrivaninha/mesa da Delegacia (sem caixa retangular pesada)
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: TabletopFloatingLabel(
+                    icon: Icons.push_pin_rounded,
+                    text:
+                        'EVIDÊNCIAS NA MESA • ${sciPlayer?.name.toUpperCase() ?? "FORENSE"} (${state.boardTiles.length})',
+                    color: const Color(0xFFE0A44C),
                   ),
-                  const SizedBox(height: 5),
-                  Container(
-                    width: double.infinity,
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF1A110B),
-                      borderRadius: BorderRadius.circular(5),
-                      border: Border.all(
-                          color: const Color(0xFFE0A44C).withValues(alpha: 0.65)),
-                    ),
-                    child: Text(
-                      optLabel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFFE0A44C),
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
-            );
-          },
-        ),
+              const SizedBox(width: 8),
+              const Text(
+                'Toque p/ zoom',
+                style: TextStyle(fontSize: 10.5, color: Color(0xFFCBBBA4)),
+              ),
+            ],
+          ),
+          if (replacedTile != null && _replacedTileHold.caption != null) ...[
+            const SizedBox(height: 8),
+            Center(
+              child: CardClearHoldPill(
+                identity: GameVisualIdentity.deception,
+                caption: _replacedTileHold.caption!,
+                duration: _replacedTileHold.duration,
+                holdSeq: _replacedTileHold.holdSeq,
+                accentColor: const Color(0xFFE0A44C),
+                onDismiss: _replacedTileHold.clearNow,
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 274,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: state.boardTiles.length + (replacedTile != null ? 1 : 0),
+              separatorBuilder: (_, __) => const SizedBox(width: 12),
+              itemBuilder: (ctx, i) {
+                final isReplacedGhost =
+                    replacedTile != null && i == state.boardTiles.length;
+                final placed =
+                    isReplacedGhost ? replacedTile : state.boardTiles[i];
+                final tile = CardCatalog.scientistTileById(placed.tileId);
+                final optLabel = (placed.selectedOptionIndex != null &&
+                        placed.selectedOptionIndex! < tile.options.length)
+                    ? tile.options[placed.selectedOptionIndex!]
+                    : '';
+                return Opacity(
+                  opacity: isReplacedGhost ? 0.58 : 1.0,
+                  child: SizedBox(
+                    width: 112,
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: TabletopCardShadow(
+                            child: ScientistTileWidget(
+                              tile: tile,
+                              selectedOptionIndex: placed.selectedOptionIndex,
+                              onZoomTap: () => CardZoomModal.showScientistTile(
+                                context,
+                                tile: tile,
+                                selectedOptionIndex: placed.selectedOptionIndex,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.58),
+                            borderRadius: BorderRadius.circular(5),
+                            border: Border.all(
+                              color: (isReplacedGhost
+                                      ? NoirTheme.crimsonGlow
+                                      : const Color(0xFFE0A44C))
+                                  .withValues(alpha: 0.72),
+                            ),
+                          ),
+                          child: Text(
+                            isReplacedGhost ? 'SUBSTITUÍDA: $optLabel' : optLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              color: isReplacedGhost
+                                  ? NoirTheme.crimsonGlow
+                                  : const Color(0xFFE0A44C),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -972,22 +1044,17 @@ class _PlayerTableCard extends StatelessWidget {
         state.chosenWeaponId != null &&
         state.chosenClueId != null;
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      color: const Color(0xFF1D1510).withValues(alpha: 0.92),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(9),
-        side: BorderSide(
-          color: isCurrentSpeaker
-              ? const Color(0xFFE0A44C)
-              : (isWitnessSuspect
-                  ? NoirTheme.crimsonGlow
-                  : const Color(0xFF6B4C2E)),
-          width: isCurrentSpeaker ? 2.1 : 1.2,
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(10),
+    // Caixa exclusiva personalizada de Dossiê do Suspeito (cartas do jogador)
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: ThemedPlayerHandTray(
+        identity: GameVisualIdentity.deception,
+        isActiveTurn: isCurrentSpeaker || isWitnessSuspect,
+        highlightColor: isWitnessSuspect
+            ? NoirTheme.crimsonGlow
+            : const Color(0xFFE0A44C),
+        roundedCard: true,
+        padding: const EdgeInsets.all(11),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

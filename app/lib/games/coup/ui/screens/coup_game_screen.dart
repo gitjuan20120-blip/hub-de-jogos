@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/voice/voice_widgets.dart';
+import '../../../../core/widgets/card_clear_delay.dart';
 import '../../../../core/widgets/card_draw_widgets.dart';
 import '../../engine/coup_engine.dart';
 import '../../models/coup_models.dart';
@@ -24,14 +25,23 @@ class _CoupGameScreenState extends State<CoupGameScreen> {
   bool _returnedToLobby = false;
   final Set<String> _exchangeSelectedIds = {};
   final CardDrawAnimationController _drawAnim = CardDrawAnimationController();
+  final CardClearHoldController<CoupCharacter> _revealedCardHold =
+      CardClearHoldController<CoupCharacter>();
   final GlobalKey _stackKey = GlobalKey();
   final GlobalKey _courtDeckKey = GlobalKey();
   final GlobalKey _selfHandKey = GlobalKey();
   String? _lastPendingActionKey;
+  CoupCharacter? _lastClaimedChar;
+  String? _lastClaimedActor;
+  CoupPhase? _lastPhase;
+  int _lastLogCount = 0;
 
   @override
   void initState() {
     super.initState();
+    final s = widget.controller.state;
+    _lastPhase = s?.phase;
+    _lastLogCount = s?.logs.length ?? 0;
     widget.controller.addListener(_onChanged);
   }
 
@@ -39,6 +49,7 @@ class _CoupGameScreenState extends State<CoupGameScreen> {
   void dispose() {
     widget.controller.removeListener(_onChanged);
     _drawAnim.dispose();
+    _revealedCardHold.dispose();
     super.dispose();
   }
 
@@ -75,7 +86,9 @@ class _CoupGameScreenState extends State<CoupGameScreen> {
       widget.controller.clearError();
     }
 
-    // Anima carta de personagem declarada/bloqueada voando para a Corte com o nome de quem usou!
+    // Anima carta de personagem declarada/bloqueada e retém a última carta revelada/contestada na mesa por 2,4s!
+    final prevPhase = _lastPhase;
+    _lastPhase = state?.phase;
     final pa = state?.pendingAction;
     if (state != null && pa != null) {
       final claimed = pa.blockerCharacter ?? pa.type.claimedCharacter;
@@ -85,6 +98,8 @@ class _CoupGameScreenState extends State<CoupGameScreen> {
       if (claimed != null && sig != _lastPendingActionKey) {
         _lastPendingActionKey = sig;
         final actorName = state.playerById(actorId)?.name ?? 'Jogador';
+        _lastClaimedChar = claimed;
+        _lastClaimedActor = actorName;
         final isSelf = actorId == widget.controller.selfId;
         final verb = pa.blockerCharacter != null ? 'bloqueou com' : 'usou';
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -103,7 +118,39 @@ class _CoupGameScreenState extends State<CoupGameScreen> {
         });
       }
     } else {
+      if (state != null &&
+          _lastPendingActionKey != null &&
+          _lastClaimedChar != null &&
+          state.logs.length > _lastLogCount) {
+        final latestMsg = state.logs.last.text;
+        if (latestMsg.contains('contest') ||
+            latestMsg.contains('provou') ||
+            latestMsg.contains('revelou') ||
+            latestMsg.contains('perdeu') ||
+            state.phase == CoupPhase.gameOver) {
+          _revealedCardHold.hold(
+            _lastClaimedChar!,
+            caption: latestMsg,
+            duration: const Duration(milliseconds: 2400),
+          );
+        }
+      }
       _lastPendingActionKey = null;
+    }
+    if (state != null) {
+      if (prevPhase != null &&
+          prevPhase != CoupPhase.gameOver &&
+          state.phase == CoupPhase.gameOver &&
+          !_revealedCardHold.isHolding &&
+          _lastClaimedChar != null) {
+        _revealedCardHold.hold(
+          _lastClaimedChar!,
+          caption: state.lastAnnouncement ??
+              '${_lastClaimedActor ?? "Jogador"} encerrou a disputa na Corte!',
+          duration: const Duration(milliseconds: 2400),
+        );
+      }
+      _lastLogCount = state.logs.length;
     }
   }
 
@@ -135,7 +182,7 @@ class _CoupGameScreenState extends State<CoupGameScreen> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: widget.controller,
+      listenable: Listenable.merge([widget.controller, _revealedCardHold]),
       builder: (context, _) {
         final state = widget.controller.state;
         final self = widget.controller.selfPlayer;
@@ -233,7 +280,43 @@ class _CoupGameScreenState extends State<CoupGameScreen> {
                               accentColor: NoirTheme.badgeGold,
                             ),
 
-                          // Painel interativo da fase atual + Baralho da Corte sempre visível ao lado
+                          // Carta revelada/contestada retida visivelmente sobre a mesa por 2,4s antes de sumir
+                          if (_revealedCardHold.isHolding &&
+                              _revealedCardHold.heldValue != null) ...[
+                            Center(
+                              child: Column(
+                                children: [
+                                  CardClearHoldPill(
+                                    identity: GameVisualIdentity.coup,
+                                    caption: _revealedCardHold.caption ??
+                                        'Carta revelada na Corte',
+                                    duration: _revealedCardHold.duration,
+                                    holdSeq: _revealedCardHold.holdSeq,
+                                    accentColor: NoirTheme.badgeGold,
+                                    onDismiss: _revealedCardHold.clearNow,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  TabletopCardShadow(
+                                    glowColor: NoirTheme.badgeGold,
+                                    child: SizedBox(
+                                      width: 92,
+                                      child: CoupCardWidget(
+                                        card: CoupInfluenceCard(
+                                          id: 'held_preview',
+                                          character:
+                                              _revealedCardHold.heldValue,
+                                          isRevealed: false,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+
+                          // Painel interativo da fase atual + Baralho da Corte apoiado direto na mesa
                           _buildPhaseAndCourtDeckRow(context, state, self),
                           const SizedBox(height: 12),
 
@@ -296,17 +379,13 @@ class _CoupGameScreenState extends State<CoupGameScreen> {
       BuildContext context, CoupState state, CoupPlayer self) {
     final isMyTurn = state.phase == CoupPhase.awaitingAction &&
         state.currentTurnPlayer?.id == self.id;
-    return Card(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(
-          color: isMyTurn ? NoirTheme.badgeGold : NoirTheme.border,
-          width: isMyTurn ? 2.0 : 1.1,
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
+    return ThemedPlayerHandTray(
+      identity: GameVisualIdentity.coup,
+      isActiveTurn: isMyTurn,
+      highlightColor: NoirTheme.badgeGold,
+      roundedCard: true,
+      padding: const EdgeInsets.all(14),
+      child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
@@ -379,8 +458,7 @@ class _CoupGameScreenState extends State<CoupGameScreen> {
             ),
           ],
         ),
-      ),
-    );
+      );
   }
 
   Widget _buildOpponentCard(
@@ -528,19 +606,11 @@ class _CoupGameScreenState extends State<CoupGameScreen> {
         pending.drawPlayerId == self.id;
     final drawQty = pending?.drawCount ?? 1;
 
-    final deckCard = Card(
-      color: const Color(0xFF171321),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(
-          color: canDrawNow
-              ? NoirTheme.badgeGold
-              : NoirTheme.badgeGold.withValues(alpha: 0.4),
-          width: canDrawNow ? 2.0 : 1.1,
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+    // Baralho da Corte apoiado diretamente sobre o veludo real da mesa (sem caixa retangular)
+    final deckCard = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+      child: TabletopCardShadow(
+        glowColor: canDrawNow ? NoirTheme.badgeGold : null,
         child: StackedDrawDeckWidget(
           key: _courtDeckKey,
           title: 'Baralho da Corte',
@@ -548,7 +618,7 @@ class _CoupGameScreenState extends State<CoupGameScreen> {
           accentColor: NoirTheme.badgeGold,
           canDraw: canDrawNow,
           actionLabel: 'COMPRAR +$drawQty',
-          width: 78,
+          width: 82,
           aspectRatio: 0.66,
           onTap: canDrawNow ? () => _onClickCourtDeck(drawQty) : null,
         ),

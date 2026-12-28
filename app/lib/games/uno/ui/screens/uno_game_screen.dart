@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/voice/voice_widgets.dart';
+import '../../../../core/widgets/card_clear_delay.dart';
 import '../../../../core/widgets/card_draw_widgets.dart';
 import '../../data/uno_catalog.dart';
 import '../../models/uno_models.dart';
@@ -28,6 +29,8 @@ class _UnoGameScreenState extends State<UnoGameScreen> {
   final ScrollController _handScrollController = ScrollController();
   final ScrollController _opponentsScrollController = ScrollController();
   final CardDrawAnimationController _drawAnim = CardDrawAnimationController();
+  final CardClearHoldController<UnoCard> _finalCardHold =
+      CardClearHoldController<UnoCard>();
   final GlobalKey _stackKey = GlobalKey();
   final GlobalKey _monteKey = GlobalKey();
   final GlobalKey _discardKey = GlobalKey();
@@ -35,12 +38,14 @@ class _UnoGameScreenState extends State<UnoGameScreen> {
   int? _lastSelfHandCount;
   String? _lastTopDiscardId;
   String? _lastPlayedActorName;
+  UnoPhase? _lastPhase;
 
   @override
   void initState() {
     super.initState();
     _lastSelfHandCount = widget.controller.selfPlayer?.hand.length;
     _lastTopDiscardId = widget.controller.state?.topDiscardCard?.id;
+    _lastPhase = widget.controller.state?.phase;
     widget.controller.addListener(_onChanged);
   }
 
@@ -50,6 +55,7 @@ class _UnoGameScreenState extends State<UnoGameScreen> {
     _handScrollController.dispose();
     _opponentsScrollController.dispose();
     _drawAnim.dispose();
+    _finalCardHold.dispose();
     super.dispose();
   }
 
@@ -81,6 +87,22 @@ class _UnoGameScreenState extends State<UnoGameScreen> {
     if (err != null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
       widget.controller.clearError();
+    }
+
+    // Segura a carta final vencedora visível sobre o feltro por 2,3s antes de mostrar a tela de Fim de Jogo
+    final prevPhase = _lastPhase;
+    _lastPhase = state?.phase;
+    if (state != null &&
+        prevPhase == UnoPhase.playing &&
+        state.phase == UnoPhase.gameOver &&
+        state.topDiscardCard != null) {
+      final winnerName = state.playerById(state.winnerId)?.name ?? 'Vencedor';
+      _finalCardHold.hold(
+        state.topDiscardCard!,
+        caption:
+            '🏆 $winnerName bateu com ${state.topDiscardCard!.displayName}!',
+        duration: const Duration(milliseconds: 2300),
+      );
     }
 
     // Dispara animação de carta voando para o MONTE CENTRAL quando qualquer jogador joga uma carta!
@@ -261,7 +283,7 @@ class _UnoGameScreenState extends State<UnoGameScreen> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: widget.controller,
+      listenable: Listenable.merge([widget.controller, _finalCardHold]),
       builder: (context, _) {
         final state = widget.controller.state;
         final self = widget.controller.selfPlayer;
@@ -394,15 +416,32 @@ class _UnoGameScreenState extends State<UnoGameScreen> {
                                     ),
                                   ),
 
-                                if (state.phase == UnoPhase.gameOver)
+                                if (state.phase == UnoPhase.gameOver &&
+                                    !_finalCardHold.isHolding)
                                   _buildGameOverCard(state)
-                                else
+                                else ...[
+                                  if (_finalCardHold.isHolding &&
+                                      _finalCardHold.caption != null)
+                                    Padding(
+                                      padding:
+                                          const EdgeInsets.only(bottom: 10),
+                                      child: CardClearHoldPill(
+                                        identity: GameVisualIdentity.uno,
+                                        caption: _finalCardHold.caption!,
+                                        duration: _finalCardHold.duration,
+                                        holdSeq: _finalCardHold.holdSeq,
+                                        accentColor: NoirTheme.badgeGold,
+                                        onDismiss: _finalCardHold.clearNow,
+                                      ),
+                                    ),
                                   _buildCenterTable(
                                     context,
                                     state,
-                                    isMyTurn: isMyTurn,
+                                    isMyTurn: isMyTurn &&
+                                        !_finalCardHold.isHolding,
                                     activeUiColor: activeUiColor,
                                   ),
+                                ],
 
                                 const SizedBox(height: 12),
 
@@ -455,39 +494,14 @@ class _UnoGameScreenState extends State<UnoGameScreen> {
                           ),
                         ),
 
-                        // Borda de madeira da sua cadeira na mesa (sua mão de cartas)
+                        // Caixa personalizada da mão do jogador (madeira nogueira com detalhes dourados)
                         if (state.phase == UnoPhase.playing)
-                          Container(
+                          ThemedPlayerHandTray(
                             key: _handKey,
+                            identity: GameVisualIdentity.uno,
+                            isActiveTurn: isMyTurn,
+                            highlightColor: const Color(0xFF4ADE80),
                             padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [
-                                  const Color(0xFF2B190E).withValues(alpha: 0.94),
-                                  const Color(0xFF170D08).withValues(alpha: 0.98),
-                                ],
-                              ),
-                              border: Border(
-                                top: BorderSide(
-                                  color: isMyTurn
-                                      ? const Color(0xFF4ADE80)
-                                      : const Color(0xFF7B4F2C),
-                                  width: isMyTurn ? 2.6 : 2.0,
-                                ),
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: (isMyTurn
-                                          ? const Color(0xFF4ADE80)
-                                          : Colors.black)
-                                      .withValues(alpha: isMyTurn ? 0.25 : 0.5),
-                                  blurRadius: 16,
-                                  offset: const Offset(0, -4),
-                                ),
-                              ],
-                            ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               mainAxisSize: MainAxisSize.min,
@@ -724,121 +738,77 @@ class _UnoGameScreenState extends State<UnoGameScreen> {
     final top = state.topDiscardCard;
     final canDraw = isMyTurn && state.pendingDrawnCardId == null;
 
-    return Container(
-      width: double.infinity,
-      constraints: const BoxConstraints(maxWidth: 680),
-      padding: const EdgeInsets.all(5),
-      decoration: BoxDecoration(
-        // Borda externa de madeira nobre da mesa de jogos
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF7A4B28),
-            Color(0xFF472813),
-            Color(0xFF6B3E1E),
-          ],
-        ),
-        borderRadius: BorderRadius.circular(42),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.65),
-            blurRadius: 22,
-            offset: const Offset(0, 8),
-          ),
-          BoxShadow(
-            color: activeUiColor.withValues(alpha: 0.22),
-            blurRadius: 20,
-          ),
-        ],
-      ),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 300),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        decoration: BoxDecoration(
-          // Feltro verde-esmeralda iluminado com halo da cor ativa do UNO
-          gradient: RadialGradient(
-            center: Alignment.center,
-            radius: 0.95,
-            colors: [
-              Color.lerp(const Color(0xFF164A3E), activeUiColor, 0.14)!,
-              const Color(0xFF0E322B),
-              const Color(0xFF09221D),
-            ],
-          ),
-          borderRadius: BorderRadius.circular(37),
-          border: Border.all(
-            color: activeUiColor.withValues(alpha: 0.72),
-            width: 2.0,
-          ),
-        ),
-        child: Column(
-          children: [
-            // Faixa de direção da mesa (Sentido Horário / Anti-horário)
-            Container(
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.32),
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(
-                  color: activeUiColor.withValues(alpha: 0.55),
-                ),
+    // Cartas centrais (Monte e Descarte) apoiadas DIRETAMENTE sobre o feltro da mesa oval (sem caixa extra)
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+      child: Column(
+        children: [
+          // Faixa flutuante de direção da mesa (Sentido Horário / Anti-horário)
+          Container(
+            margin: const EdgeInsets.only(bottom: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.45),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: activeUiColor.withValues(alpha: 0.72),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    state.direction == 1
-                        ? Icons.rotate_right_rounded
-                        : Icons.rotate_left_rounded,
-                    size: 14,
-                    color: activeUiColor,
-                  ),
-                  const SizedBox(width: 5),
-                  Flexible(
-                    child: Text(
-                      '${state.direction == 1 ? "HORÁRIO" : "ANTI-HORÁRIO"} • COR ${state.activeColor.displayName.toUpperCase()}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0.6,
-                        color: activeUiColor,
-                      ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  state.direction == 1
+                      ? Icons.rotate_right_rounded
+                      : Icons.rotate_left_rounded,
+                  size: 14,
+                  color: activeUiColor,
+                ),
+                const SizedBox(width: 5),
+                Flexible(
+                  child: Text(
+                    '${state.direction == 1 ? "HORÁRIO" : "ANTI-HORÁRIO"} • COR ${state.activeColor.displayName.toUpperCase()}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.6,
+                      color: activeUiColor,
                     ),
                   ),
-                ],
+                ),
+              ],
+            ),
+          ),
+
+          if (state.pendingDrawCount > 0)
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: const Color(0xFFE53935).withValues(alpha: 0.34),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFFF6E6E)),
+              ),
+              child: Text(
+                '+${state.pendingDrawCount} CARTAS ACUMULADAS! Empilhe ou toque no monte para comprar.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w900,
+                  color: Color(0xFFFF8A80),
+                ),
               ),
             ),
 
-            if (state.pendingDrawCount > 0)
-              Container(
-                margin: const EdgeInsets.only(bottom: 12),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE53935).withValues(alpha: 0.28),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFFF6E6E)),
-                ),
-                child: Text(
-                  '+${state.pendingDrawCount} CARTAS ACUMULADAS! Empilhe ou toque no monte para comprar.',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w900,
-                    color: Color(0xFFFF8A80),
-                  ),
-                ),
-              ),
-
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                // Monte de compra empilhado com animação de compra
-                StackedDrawDeckWidget(
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              // Monte de compra empilhado diretamente sobre o feltro
+              TabletopCardShadow(
+                glowColor: canDraw ? const Color(0xFF4ADE80) : null,
+                child: StackedDrawDeckWidget(
                   key: _monteKey,
                   title: 'Monte',
                   cardCount: state.drawPileCount,
@@ -851,14 +821,17 @@ class _UnoGameScreenState extends State<UnoGameScreen> {
                   width: 96,
                   onTap: canDraw ? widget.controller.drawCard : null,
                 ),
-                const SizedBox(width: 24),
+              ),
+              const SizedBox(width: 28),
 
-                // Pilha de descarte (topo) — destino da animação de jogada
-                Column(
-                  key: _discardKey,
-                  children: [
-                    SizedBox(
-                      width: 108,
+              // Pilha de descarte (topo) diretamente sobre o feltro — destino da animação de jogada
+              Column(
+                key: _discardKey,
+                children: [
+                  TabletopCardShadow(
+                    glowColor: activeUiColor,
+                    child: SizedBox(
+                      width: 112,
                       child: UnoCardWidget(
                         card: top,
                         highlighted: true,
@@ -867,40 +840,40 @@ class _UnoGameScreenState extends State<UnoGameScreen> {
                             : () => UnoZoomModal.show(context, top),
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.35),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        top?.displayName ?? 'Descarte',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w900,
-                          color: activeUiColor,
-                        ),
+                  ),
+                  const SizedBox(height: 7),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.48),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      top?.displayName ?? 'Descarte',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w900,
+                        color: activeUiColor,
                       ),
                     ),
-                  ],
-                ),
-              ],
-            ),
-            if (top != null && _lastPlayedActorName != null) ...[
-              const SizedBox(height: 10),
-              CardPlayActorPill(
-                actorName: _lastPlayedActorName!,
-                actionVerb: 'jogou',
-                cardName: top.displayName,
-                cardAssetPath: top.assetPath,
-                accentColor: activeUiColor,
-                onTap: () => UnoZoomModal.show(context, top),
+                  ),
+                ],
               ),
             ],
+          ),
+          if (top != null && _lastPlayedActorName != null) ...[
+            const SizedBox(height: 12),
+            CardPlayActorPill(
+              actorName: _lastPlayedActorName!,
+              actionVerb: 'jogou',
+              cardName: top.displayName,
+              cardAssetPath: top.assetPath,
+              accentColor: activeUiColor,
+              onTap: () => UnoZoomModal.show(context, top),
+            ),
           ],
-        ),
+        ],
       ),
     );
   }

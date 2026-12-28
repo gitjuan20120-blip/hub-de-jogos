@@ -2,10 +2,19 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:detetive_forense/core/theme/game_atmosphere.dart';
+import 'package:detetive_forense/core/widgets/card_clear_delay.dart';
 import 'package:detetive_forense/games/detetive_forense/engine/game_engine.dart';
 import 'package:detetive_forense/games/detetive_forense/models/game_models.dart';
 import 'package:detetive_forense/games/detetive_forense/network/game_session_controller.dart';
 import 'package:detetive_forense/games/detetive_forense/ui/screens/game_screen.dart';
+import 'package:detetive_forense/games/fishing/engine/fishing_engine.dart';
+import 'package:detetive_forense/games/fishing/models/fishing_models.dart';
+import 'package:detetive_forense/games/fishing/network/fishing_session_controller.dart';
+import 'package:detetive_forense/games/fishing/ui/screens/fishing_game_screen.dart';
+import 'package:detetive_forense/games/the_mind/engine/the_mind_engine.dart';
+import 'package:detetive_forense/games/the_mind/models/the_mind_models.dart';
+import 'package:detetive_forense/games/the_mind/network/the_mind_session_controller.dart';
+import 'package:detetive_forense/games/the_mind/ui/screens/the_mind_game_screen.dart';
 import 'package:detetive_forense/games/uno/engine/uno_engine.dart';
 import 'package:detetive_forense/games/uno/models/uno_models.dart';
 import 'package:detetive_forense/games/uno/network/uno_session_controller.dart';
@@ -54,6 +63,52 @@ class _TestDeceptionController extends GameSessionController {
 
   @override
   PlayerState? get selfPlayer => _injectedState?.playerById(_injectedSelfId);
+
+  @override
+  bool get isHost => true;
+}
+
+class _TestFishingController extends FishingSessionController {
+  FishingState? _injectedState;
+  String? _injectedSelfId;
+
+  void inject(FishingState state, String selfId) {
+    _injectedState = state;
+    _injectedSelfId = selfId;
+    notifyListeners();
+  }
+
+  @override
+  FishingState? get state => _injectedState;
+
+  @override
+  String? get selfId => _injectedSelfId;
+
+  @override
+  FishingPlayer? get selfPlayer => _injectedState?.playerById(_injectedSelfId);
+
+  @override
+  bool get isHost => true;
+}
+
+class _TestTheMindController extends TheMindSessionController {
+  TheMindState? _injectedState;
+  String? _injectedSelfId;
+
+  void inject(TheMindState state, String selfId) {
+    _injectedState = state;
+    _injectedSelfId = selfId;
+    notifyListeners();
+  }
+
+  @override
+  TheMindState? get state => _injectedState;
+
+  @override
+  String? get selfId => _injectedSelfId;
+
+  @override
+  TheMindPlayer? get selfPlayer => _injectedState?.playerById(_injectedSelfId);
 
   @override
   bool get isHost => true;
@@ -185,6 +240,114 @@ void main() {
     await tester.pump();
     expect(find.byType(PrecinctEvidenceBoardFrame), findsOneWidget);
     expect(find.text('Causa da Morte'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'Fishing retém todas as cartas da vaza concluída na mesa por 2,4s antes de limpar e exibe bandeja personalizada',
+      (WidgetTester tester) async {
+    final engine = FishingEngine(random: Random(7));
+    var st = engine.createLobby(
+      roomCode: 'FSH1',
+      roomName: 'Mesa Fishing',
+      hostIp: '127.0.0.1',
+      hostPort: 4549,
+      connectionType: NetworkConnectionType.wifi,
+      targetPlayerCount: 3,
+      hostId: 'p1',
+      hostName: 'Capitão',
+    );
+    st = engine.addPlayer(st, playerId: 'b2', name: 'Bot 2', isBot: true).state;
+    st = engine.addPlayer(st, playerId: 'b3', name: 'Bot 3', isBot: true).state;
+    st = engine.startGame(st).state;
+
+    final controller = _TestFishingController()..inject(st, 'p1');
+    addTearDown(controller.dispose);
+
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(home: FishingGameScreen(controller: controller)),
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.byType(ThemedPlayerHandTray), findsOneWidget);
+
+    // Todos os 3 jogadores jogam a vaza #1 até concluir!
+    for (int i = 0; i < 3; i++) {
+      final cur = st.currentTurnPlayer!;
+      final legal = engine.legalCardsForPlayer(st, cur.id);
+      st = engine.playCard(st, playerId: cur.id, cardId: legal.first.id).state;
+      controller.inject(st, 'p1');
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    // Engine guardou a vaza completa e a tela está segurando as cartas visíveis com CardClearHoldPill!
+    expect(st.completedTrickSeq, 1);
+    expect(st.lastCompletedTrick, isNotNull);
+    expect(st.lastCompletedTrick!.plays.length, 3);
+    expect(find.byType(CardClearHoldPill), findsOneWidget);
+    expect(find.text('🏆 VENCEU'), findsOneWidget);
+
+    // Após os 2,4s do delay, o hold limpa automaticamente!
+    await tester.pump(const Duration(milliseconds: 2500));
+    expect(find.byType(CardClearHoldPill), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'The Mind renderiza cartas direto sobre a mesa (sem caixa extra) com bandeja cósmica personalizada e delay ao fim do nível',
+      (WidgetTester tester) async {
+    final engine = TheMindEngine(random: Random(9));
+    var st = engine.createLobby(
+      roomCode: 'MND1',
+      roomName: 'Sincronia',
+      hostIp: '127.0.0.1',
+      hostPort: 4552,
+      connectionType: NetworkConnectionType.wifi,
+      targetPlayerCount: 2,
+      hostId: 'p1',
+      hostName: 'Mente 1',
+    );
+    st = engine.addPlayer(st, playerId: 'b2', name: 'Mente 2', isBot: true).state;
+    st = engine.startGame(st).state;
+    st = engine.setReady(st, 'p1').state;
+    st = engine.setReady(st, 'b2').state;
+
+    final controller = _TestTheMindController()..inject(st, 'p1');
+    addTearDown(controller.dispose);
+
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(home: TheMindGameScreen(controller: controller)),
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.byType(ThemedPlayerHandTray), findsOneWidget);
+    expect(find.byType(TabletopCardShadow), findsWidgets);
+
+    // Joga as 2 cartas em ordem crescente para encerrar o Nível 1
+    final order = [...st.players]
+      ..sort((a, b) => a.hand.first.compareTo(b.hand.first));
+    for (final p in order) {
+      st = engine.playLowestCard(st, p.id).state;
+      controller.inject(st, 'p1');
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    // Antes de mostrar o painel de nível concluído, segura a última carta por 2,3s na mesa!
+    expect(st.phase, TheMindPhase.levelClear);
+    expect(find.byType(CardClearHoldPill), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 2400));
+    expect(find.byType(CardClearHoldPill), findsNothing);
+    expect(find.textContaining('CONCLUÍDO'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 }

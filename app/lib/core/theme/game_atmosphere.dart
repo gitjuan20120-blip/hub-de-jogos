@@ -681,3 +681,236 @@ class ThemedTableSurface extends StatelessWidget {
     );
   }
 }
+
+/// Bandeja personalizada exclusiva para a área onde ficam as cartas do jogador
+/// (Sua Mão / Suas Influências / Estábulo / Dossiê).
+///
+/// Cada um dos 9 jogos recebe material, textura de gradiente, borda superior
+/// temática e ornamentos próprios (madeira nogueira no UNO, teca náutica no Fishing,
+/// vidro cósmico no The Mind, veludo real no Coup, picadeiro no Scout, etc.),
+/// enquanto as cartas centrais ficam diretamente sobre a mesa sem caixas extras.
+class ThemedPlayerHandTray extends StatelessWidget {
+  final GameVisualIdentity identity;
+  final Widget child;
+  final bool isActiveTurn;
+  final Color? highlightColor;
+  final EdgeInsetsGeometry padding;
+  final bool roundedCard;
+
+  const ThemedPlayerHandTray({
+    super.key,
+    required this.identity,
+    required this.child,
+    this.isActiveTurn = false,
+    this.highlightColor,
+    this.padding = const EdgeInsets.fromLTRB(12, 10, 12, 12),
+    this.roundedCard = false,
+  });
+
+  List<Color> _trayGradientColors() {
+    switch (identity) {
+      case GameVisualIdentity.uno:
+        return const [Color(0xFF3E2414), Color(0xFF24140B), Color(0xFF150B06)];
+      case GameVisualIdentity.theMind:
+        return const [Color(0xE0131C3D), Color(0xEB0B1026), Color(0xF5070A18)];
+      case GameVisualIdentity.fishing:
+        return const [Color(0xFF2F2117), Color(0xFF1A1E24), Color(0xFF0A1B26)];
+      case GameVisualIdentity.scout:
+        return const [Color(0xFF381620), Color(0xFF231118), Color(0xFF140B10)];
+      case GameVisualIdentity.coup:
+        return const [Color(0xFF3A1220), Color(0xFF240B14), Color(0xFF16070C)];
+      case GameVisualIdentity.flip7:
+        return const [Color(0xFF123440), Color(0xFF0B222B), Color(0xFF07161C)];
+      case GameVisualIdentity.unstableUnicorns:
+        return const [Color(0xFF31194B), Color(0xFF201033), Color(0xFF140A21)];
+      case GameVisualIdentity.commandNature:
+        return const [Color(0xFF1A2F26), Color(0xFF11201A), Color(0xFF0B1511)];
+      case GameVisualIdentity.deception:
+        return const [Color(0xFF2D1F15), Color(0xFF1F150E), Color(0xFF140D09)];
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final activeColor = highlightColor ?? identity.accent;
+    final topBorderColor = isActiveTurn
+        ? activeColor
+        : identity.border.withValues(alpha: 0.92);
+    final colors = _trayGradientColors();
+
+    final topRadius = BorderRadius.vertical(
+      top: Radius.circular(identity.cardRadius + 4),
+    );
+    final allRadius = BorderRadius.circular(identity.cardRadius + 2);
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: colors,
+        ),
+        borderRadius: roundedCard ? allRadius : topRadius,
+        border: Border.all(
+          color: roundedCard
+              ? topBorderColor
+              : identity.border.withValues(alpha: 0.55),
+          width: roundedCard ? (isActiveTurn ? 2.1 : 1.4) : 1.0,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: (isActiveTurn ? activeColor : Colors.black)
+                .withValues(alpha: isActiveTurn ? 0.28 : 0.58),
+            blurRadius: isActiveTurn ? 18 : 14,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: roundedCard ? allRadius : topRadius,
+        child: Stack(
+          children: [
+            // Faixa superior luminosa exclusiva da bandeja do jogador
+            if (!roundedCard)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  height: isActiveTurn ? 2.6 : 1.6,
+                  color: topBorderColor,
+                ),
+              ),
+            // Detalhe ornamental sutil nos cantos superiores da bandeja do jogador
+            Positioned(
+              top: 6,
+              left: 8,
+              child: _TrayCornerAccent(
+                color: isActiveTurn ? activeColor : identity.accent,
+              ),
+            ),
+            Positioned(
+              top: 6,
+              right: 8,
+              child: _TrayCornerAccent(
+                color: isActiveTurn ? activeColor : identity.accent,
+              ),
+            ),
+            Padding(
+              padding: padding,
+              child: child,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TrayCornerAccent extends StatelessWidget {
+  final Color color;
+
+  const _TrayCornerAccent({required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 6,
+      height: 6,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.72),
+        shape: BoxShape.circle,
+        boxShadow: [
+          BoxShadow(
+            color: color.withValues(alpha: 0.45),
+            blurRadius: 4,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Sombra realista de carta apoiada diretamente sobre a superfície da mesa.
+class TabletopCardShadow extends StatelessWidget {
+  final Widget child;
+  final Color? glowColor;
+
+  const TabletopCardShadow({
+    super.key,
+    required this.child,
+    this.glowColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.52),
+            blurRadius: 16,
+            offset: const Offset(0, 7),
+          ),
+          if (glowColor != null)
+            BoxShadow(
+              color: glowColor!.withValues(alpha: 0.28),
+              blurRadius: 18,
+            ),
+        ],
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Etiqueta flutuante leve sobre a mesa (substitui caixas pesadas em volta das cartas centrais).
+class TabletopFloatingLabel extends StatelessWidget {
+  final String text;
+  final Color color;
+  final IconData? icon;
+
+  const TabletopFloatingLabel({
+    super.key,
+    required this.text,
+    required this.color,
+    this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.48),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withValues(alpha: 0.65)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 13, color: color),
+            const SizedBox(width: 5),
+          ],
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 0.5,
+                color: color,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

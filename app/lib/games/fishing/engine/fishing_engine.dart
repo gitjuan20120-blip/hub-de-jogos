@@ -198,6 +198,8 @@ class FishingEngine {
       oceanStack: oceanStack,
       oceanStackCount: oceanStack.length,
       currentTrick: trick,
+      clearLastCompletedTrick: true,
+      completedTrickSeq: 0,
       lastTrickPlayOrder: const [],
       winnerIds: const [],
       lastAnnouncement: msg,
@@ -744,6 +746,9 @@ class FishingEngine {
 
     working = working.copyWith(
       currentTrick: trick.copyWith(remainingCards: const []),
+      lastCompletedTrick: trick,
+      completedTrickSeq: working.completedTrickSeq + 1,
+      lastCompletedTrickSummary: winMsg,
       lastAnnouncement: winMsg,
       logs: _appendLog(working.logs, winMsg),
     );

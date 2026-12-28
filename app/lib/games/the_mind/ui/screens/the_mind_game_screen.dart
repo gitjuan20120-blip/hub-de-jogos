@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/voice/voice_widgets.dart';
+import '../../../../core/widgets/card_clear_delay.dart';
 import '../../../../core/widgets/card_draw_widgets.dart';
 import '../../data/the_mind_catalog.dart';
 import '../../models/the_mind_models.dart';
@@ -29,11 +30,15 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
   final ScrollController _teamScrollCtrl = ScrollController();
   final ScrollController _handScrollCtrl = ScrollController();
   final CardDrawAnimationController _flightCtrl = CardDrawAnimationController();
+  final CardClearHoldController<List<TheMindPlayedCard>> _tableClearHold =
+      CardClearHoldController<List<TheMindPlayedCard>>();
 
   bool _returnedToLobby = false;
   int _lastDealSeq = 0;
   int _lastPlaySeq = 0;
   int _lastDiscardCount = 0;
+  TheMindPhase? _lastPhase;
+  List<TheMindPlayedCard> _lastNonEmptyTablePile = const [];
 
   @override
   void initState() {
@@ -42,6 +47,10 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
     _lastDealSeq = s?.dealAnimSeq ?? 0;
     _lastPlaySeq = s?.playAnimSeq ?? 0;
     _lastDiscardCount = s?.discardPile.length ?? 0;
+    _lastPhase = s?.phase;
+    if (s != null && s.tablePile.isNotEmpty) {
+      _lastNonEmptyTablePile = List<TheMindPlayedCard>.from(s.tablePile);
+    }
     widget.controller.addListener(_onChanged);
   }
 
@@ -51,6 +60,7 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
     _teamScrollCtrl.dispose();
     _handScrollCtrl.dispose();
     _flightCtrl.dispose();
+    _tableClearHold.dispose();
     super.dispose();
   }
 
@@ -69,8 +79,31 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
       return;
     }
 
+    if (state.tablePile.isNotEmpty) {
+      _lastNonEmptyTablePile = List<TheMindPlayedCard>.from(state.tablePile);
+    }
+
+    // Segura a última carta jogada visível sobre a mesa por 2,3s antes de limpar/mudar para Tela de Nível Concluído ou Fim de Jogo
+    final prevPhase = _lastPhase;
+    _lastPhase = state.phase;
+    if (prevPhase == TheMindPhase.realtimePlay &&
+        (state.phase == TheMindPhase.levelClear ||
+            state.phase == TheMindPhase.victory ||
+            state.phase == TheMindPhase.defeat) &&
+        _lastNonEmptyTablePile.isNotEmpty) {
+      final finalEntry = _lastNonEmptyTablePile.last;
+      _tableClearHold.hold(
+        List<TheMindPlayedCard>.from(_lastNonEmptyTablePile),
+        caption: state.phase == TheMindPhase.defeat
+            ? 'Última carta na mesa: ${finalEntry.cardNumber} (${finalEntry.playerName})'
+            : 'Nível ${state.currentLevel} fechado com ${finalEntry.cardNumber} (${finalEntry.playerName})!',
+        duration: const Duration(milliseconds: 2300),
+      );
+    }
+
     if (state.dealAnimSeq > _lastDealSeq) {
       _lastDealSeq = state.dealAnimSeq;
+      _tableClearHold.clearNow();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         _flightCtrl.triggerFlight(
@@ -209,7 +242,7 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: widget.controller,
+      listenable: Listenable.merge([widget.controller, _tableClearHold]),
       builder: (context, _) {
         final state = widget.controller.state;
         final self = widget.controller.selfPlayer;
@@ -294,7 +327,7 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
                               margin: const EdgeInsets.only(bottom: 10),
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
-                                color: NoirTheme.crimson.withValues(alpha: 0.25),
+                                color: NoirTheme.crimson.withValues(alpha: 0.28),
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
                                   color: NoirTheme.crimsonGlow,
@@ -319,31 +352,41 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
                                 ],
                               ),
                             )
-                          else if (state.lastAnnouncement != null)
-                            Container(
-                              margin: const EdgeInsets.only(bottom: 10),
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 8),
-                              decoration: BoxDecoration(
-                                color: NoirTheme.surfaceElevated,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: isRealtime
-                                      ? mindAccent.withValues(alpha: 0.7)
-                                      : mindGlow.withValues(alpha: 0.5),
-                                ),
-                              ),
-                              child: Text(
-                                state.lastAnnouncement!,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontSize: 12.2,
-                                  fontWeight: FontWeight.w700,
+                          else if (state.lastAnnouncement != null && !isSync)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: Center(
+                                child: TabletopFloatingLabel(
+                                  icon: Icons.psychology_rounded,
+                                  text: state.lastAnnouncement!,
+                                  color: isRealtime ? mindAccent : mindGlow,
                                 ),
                               ),
                             ),
 
-                          if (isEnded)
+                          if (_tableClearHold.isHolding) ...[
+                            Center(
+                              child: Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: CardClearHoldPill(
+                                  identity: GameVisualIdentity.theMind,
+                                  caption: _tableClearHold.caption ??
+                                      'Última carta jogada na mesa',
+                                  duration: _tableClearHold.duration,
+                                  holdSeq: _tableClearHold.holdSeq,
+                                  accentColor: mindAccent,
+                                  onDismiss: _tableClearHold.clearNow,
+                                ),
+                              ),
+                            ),
+                            _buildCenterTable(
+                              context,
+                              state,
+                              deckRemaining: deckRemaining,
+                              isRealtime: false,
+                              overrideTablePile: _tableClearHold.heldValue,
+                            ),
+                          ] else if (isEnded)
                             _buildEndGamePanel(state)
                           else if (state.phase == TheMindPhase.levelClear)
                             _buildLevelClearPanel(state)
@@ -351,7 +394,7 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
                             if (isVote) _buildShurikenVotePanel(state, self),
                             if (isSync) _buildSyncCheckPanel(state, self),
 
-                            // Mesa principal: Baralho Empilhado + Pilha Central + Carta de Nível
+                            // Mesa principal aberta: Baralho + Pilha Central + Carta de Nível direto na mesa
                             _buildCenterTable(
                               context,
                               state,
@@ -359,7 +402,7 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
                               isRealtime: isRealtime,
                             ),
 
-                            // Cartas descartadas visíveis (erros ou Estrela Ninja)
+                            // Cartas descartadas flutuantes sobre a mesa
                             if (state.discardPile.isNotEmpty)
                               _buildDiscardStrip(context, state),
                           ],
@@ -752,122 +795,101 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
     TheMindState state, {
     required int deckRemaining,
     required bool isRealtime,
+    List<TheMindPlayedCard>? overrideTablePile,
   }) {
-    final top = state.tablePile.isNotEmpty ? state.tablePile.last : null;
+    final pile = overrideTablePile ?? state.tablePile;
+    final top = pile.isNotEmpty ? pile.last : null;
 
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: NoirTheme.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isRealtime
-              ? mindAccent.withValues(alpha: 0.75)
-              : NoirTheme.border,
-          width: isRealtime ? 1.6 : 1.0,
-        ),
-      ),
+    // Cartas centrais diretamente sobre a mesa cósmica (sem caixa retangular pesada)
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 14),
       child: Column(
         children: [
           if (isRealtime)
-            Container(
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: mindAccent.withValues(alpha: 0.18),
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: mindAccent),
-              ),
-              child: const Text(
-                'TEMPO REAL • SEM TURNOS • SILÊNCIO MENTAL!',
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w900,
-                  color: mindAccent,
-                  letterSpacing: 0.5,
-                ),
+            const Padding(
+              padding: EdgeInsets.only(bottom: 14),
+              child: TabletopFloatingLabel(
+                icon: Icons.bolt_rounded,
+                text: 'TEMPO REAL • SEM TURNOS • SILÊNCIO MENTAL!',
+                color: mindAccent,
               ),
             ),
           Wrap(
-            spacing: 16,
-            runSpacing: 14,
+            spacing: 22,
+            runSpacing: 16,
             alignment: WrapAlignment.center,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              // Baralho empilhado do The Mind ao lado da mesa
-              StackedDrawDeckWidget(
-                key: _deckKey,
-                title: 'BARALHO',
-                cardCount: deckRemaining,
-                cardBackAsset: TheMindCatalog.cardBackPath,
-                accentColor: mindGlow,
-                canDraw: false,
-                width: 82,
+              // Baralho empilhado direto sobre a mesa
+              TabletopCardShadow(
+                child: StackedDrawDeckWidget(
+                  key: _deckKey,
+                  title: 'BARALHO',
+                  cardCount: deckRemaining,
+                  cardBackAsset: TheMindCatalog.cardBackPath,
+                  accentColor: mindGlow,
+                  canDraw: false,
+                  width: 84,
+                ),
               ),
 
-              // Pilha central da mesa (última carta jogada)
-              Container(
+              // Pilha central da mesa (carta apoiada diretamente sobre a mesa cósmica)
+              KeyedSubtree(
                 key: _tableKey,
-                width: 118,
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF0A0F1D),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: top != null
-                        ? mindAccent
-                        : mindGlow.withValues(alpha: 0.45),
-                    width: 1.8,
-                  ),
-                ),
                 child: top != null
                     ? Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          TheMindNumberCardWidget(
-                            number: top.cardNumber,
-                            width: 96,
-                            onZoomTap: () => TheMindZoomDialog.showSwipeableNumbers(
-                              context,
-                              numbers: state.tablePile
-                                  .map((e) => e.cardNumber)
-                                  .toList(),
-                              initialIndex: state.tablePile.length - 1,
-                              subtitleFor: (_, idx) =>
-                                  'Jogada por ${state.tablePile[idx].playerName} na pilha central.',
+                          TabletopCardShadow(
+                            glowColor: mindAccent,
+                            child: TheMindNumberCardWidget(
+                              number: top.cardNumber,
+                              width: 102,
+                              onZoomTap: () =>
+                                  TheMindZoomDialog.showSwipeableNumbers(
+                                context,
+                                numbers:
+                                    pile.map((e) => e.cardNumber).toList(),
+                                initialIndex: pile.length - 1,
+                                subtitleFor: (_, idx) =>
+                                    'Jogada por ${pile[idx].playerName} na pilha central.',
+                              ),
                             ),
                           ),
-                          const SizedBox(height: 5),
-                          Text(
-                            'Por ${top.playerName}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w800,
-                              color: mindGlow,
-                            ),
+                          const SizedBox(height: 6),
+                          TabletopFloatingLabel(
+                            text: 'Por ${top.playerName}',
+                            color: mindGlow,
                           ),
                         ],
                       )
-                    : SizedBox(
-                        height: 152,
+                    : Container(
+                        width: 102,
+                        height: 148,
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: mindGlow.withValues(alpha: 0.42),
+                            width: 1.4,
+                          ),
+                        ),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Icon(
                               Icons.psychology_alt_rounded,
-                              color: mindGlow.withValues(alpha: 0.75),
-                              size: 36,
+                              color: mindGlow.withValues(alpha: 0.78),
+                              size: 34,
                             ),
                             const SizedBox(height: 6),
                             const Text(
                               'MESA\n(1 → 100)',
                               textAlign: TextAlign.center,
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: 10.5,
                                 fontWeight: FontWeight.w900,
-                                color: NoirTheme.textSecondary,
+                                color: Color(0xFFB4C0E0),
                               ),
                             ),
                           ],
@@ -875,7 +897,7 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
                       ),
               ),
 
-              // Carta oficial do Nível atual (tappable para zoom)
+              // Carta oficial do Nível atual diretamente sobre a mesa
               InkWell(
                 borderRadius: BorderRadius.circular(10),
                 onTap: () => TheMindZoomDialog.show(
@@ -889,31 +911,29 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Container(
-                      width: 82,
-                      height: 122,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                            color: mindAccent.withValues(alpha: 0.65)),
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(9),
-                        child: Image.asset(
-                          TheMindCatalog.levelCardPath(state.currentLevel),
-                          fit: BoxFit.cover,
-                          cacheWidth: 200,
+                    TabletopCardShadow(
+                      child: Container(
+                        width: 84,
+                        height: 124,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                              color: mindAccent.withValues(alpha: 0.75)),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(9),
+                          child: Image.asset(
+                            TheMindCatalog.levelCardPath(state.currentLevel),
+                            fit: BoxFit.cover,
+                            cacheWidth: 200,
+                          ),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'NÍVEL ${state.currentLevel}',
-                      style: const TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w900,
-                        color: mindAccent,
-                      ),
+                    const SizedBox(height: 5),
+                    TabletopFloatingLabel(
+                      text: 'NÍVEL ${state.currentLevel}',
+                      color: mindAccent,
                     ),
                   ],
                 ),
@@ -926,40 +946,29 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
   }
 
   Widget _buildDiscardStrip(BuildContext context, TheMindState state) {
-    return Container(
-      margin: const EdgeInsets.only(top: 10),
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: NoirTheme.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: NoirTheme.border),
-      ),
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'CARTAS DESCARTADAS VISÍVEIS (REFERÊNCIA DA EQUIPE)',
-            style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w900,
-              color: NoirTheme.textSecondary,
-              letterSpacing: 0.5,
-            ),
+          const TabletopFloatingLabel(
+            text: 'CARTAS DESCARTADAS VISÍVEIS',
+            color: Color(0xFFB4C0E0),
           ),
           const SizedBox(height: 6),
           Wrap(
             spacing: 6,
             runSpacing: 6,
+            alignment: WrapAlignment.center,
             children: state.discardPile.map((d) {
               final isStar = d.reason == 'shuriken';
               final c = isStar ? mindAccent : NoirTheme.crimsonGlow;
               return Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
-                  color: c.withValues(alpha: 0.16),
+                  color: Colors.black.withValues(alpha: 0.55),
                   borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: c.withValues(alpha: 0.7)),
+                  border: Border.all(color: c.withValues(alpha: 0.8)),
                 ),
                 child: Text(
                   '${isStar ? "★" : "✕"} ${d.cardNumber} (${d.playerName})',
@@ -985,13 +994,12 @@ class _TheMindGameScreenState extends State<TheMindGameScreen> {
   }) {
     final lowest = self.hand.isNotEmpty ? self.hand.first : null;
 
-    return Container(
+    return ThemedPlayerHandTray(
       key: _handKey,
-      decoration: const BoxDecoration(
-        color: Color(0xFF0A0F1B),
-        border: Border(top: BorderSide(color: NoirTheme.border)),
-      ),
-      padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+      identity: GameVisualIdentity.theMind,
+      isActiveTurn: canPlayLowest,
+      highlightColor: mindAccent,
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

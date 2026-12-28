@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/voice/voice_widgets.dart';
+import '../../../../core/widgets/card_clear_delay.dart';
 import '../../../../core/widgets/card_draw_widgets.dart';
 import '../../data/flip7_catalog.dart';
 import '../../models/flip7_models.dart';
@@ -26,10 +27,13 @@ class Flip7GameScreen extends StatefulWidget {
 class _Flip7GameScreenState extends State<Flip7GameScreen> {
   bool _returnedToLobby = false;
   final CardDrawAnimationController _drawAnim = CardDrawAnimationController();
+  final CardClearHoldController<Flip7State> _roundEndHold =
+      CardClearHoldController<Flip7State>();
   final GlobalKey _stackKey = GlobalKey();
   final GlobalKey _deckKey = GlobalKey();
   final GlobalKey _selfRowKey = GlobalKey();
   int _lastLogCount = 0;
+  Flip7Phase? _lastPhase;
   String? _lastActionBannerText;
   String? _lastActionAssetPath;
   String? _lastActionActor;
@@ -38,6 +42,7 @@ class _Flip7GameScreenState extends State<Flip7GameScreen> {
   void initState() {
     super.initState();
     _lastLogCount = widget.controller.state?.logs.length ?? 0;
+    _lastPhase = widget.controller.state?.phase;
     widget.controller.addListener(_onChanged);
   }
 
@@ -45,6 +50,7 @@ class _Flip7GameScreenState extends State<Flip7GameScreen> {
   void dispose() {
     widget.controller.removeListener(_onChanged);
     _drawAnim.dispose();
+    _roundEndHold.dispose();
     super.dispose();
   }
 
@@ -63,6 +69,23 @@ class _Flip7GameScreenState extends State<Flip7GameScreen> {
     if (err != null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
       widget.controller.clearError();
+    }
+
+    // Segura as cartas finais da rodada visíveis por 2,3s antes de exibir o resumo ou fim de jogo
+    final prevPhase = _lastPhase;
+    _lastPhase = state?.phase;
+    if (state != null &&
+        prevPhase != null &&
+        prevPhase != Flip7Phase.roundSummary &&
+        prevPhase != Flip7Phase.gameOver &&
+        (state.phase == Flip7Phase.roundSummary ||
+            state.phase == Flip7Phase.gameOver)) {
+      _roundEndHold.hold(
+        state,
+        caption: state.lastAnnouncement ??
+            'Rodada ${state.round} concluída! Conferindo cartas finais...',
+        duration: const Duration(milliseconds: 2300),
+      );
     }
 
     // Dispara animação direcional quando uma carta de Ação ou Número é virada/aplicada!
@@ -153,7 +176,7 @@ class _Flip7GameScreenState extends State<Flip7GameScreen> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: widget.controller,
+      listenable: Listenable.merge([widget.controller, _roundEndHold]),
       builder: (context, _) {
         final state = widget.controller.state;
         final self = widget.controller.selfPlayer;
@@ -371,23 +394,15 @@ class _Flip7GameScreenState extends State<Flip7GameScreen> {
     required bool isMyTurn,
     required bool isMyAction,
   }) {
-    final deckPanel = Card(
-      color: const Color(0xFF171612),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(
-          color: mustClickDeck
-              ? const Color(0xFFF5B700)
-              : const Color(0xFFF5B700).withValues(alpha: 0.4),
-          width: mustClickDeck ? 2.2 : 1.1,
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            StackedDrawDeckWidget(
+    // Baralho Flip 7 apoiado diretamente sobre a mesa Art Déco (sem caixa retangular pesada)
+    final deckPanel = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TabletopCardShadow(
+            glowColor: mustClickDeck ? const Color(0xFFF5B700) : null,
+            child: StackedDrawDeckWidget(
               key: _deckKey,
               title: 'Baralho Flip 7',
               cardCount: state.deckCount,
@@ -397,25 +412,37 @@ class _Flip7GameScreenState extends State<Flip7GameScreen> {
               actionLabel: state.phase == Flip7Phase.flipThreeDraw
                   ? 'VIRAR (${self.flipThreeRemaining})'
                   : 'CLIQUE P/ VIRAR',
-              width: 82,
+              width: 84,
               aspectRatio: 0.66,
               onTap: mustClickDeck ? _onClickDeck : null,
             ),
-            if (state.discardCount > 0) ...[
-              const SizedBox(height: 6),
-              Text(
-                'Descarte: ${state.discardCount}',
-                style: const TextStyle(
-                  fontSize: 10.5,
-                  color: NoirTheme.textSecondary,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
+          ),
+          if (state.discardCount > 0) ...[
+            const SizedBox(height: 6),
+            TabletopFloatingLabel(
+              text: 'Descarte: ${state.discardCount}',
+              color: const Color(0xFFB8C9CE),
+            ),
           ],
-        ),
+        ],
       ),
     );
+
+    if (_roundEndHold.isHolding) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: CardClearHoldPill(
+            identity: GameVisualIdentity.flip7,
+            caption: _roundEndHold.caption ?? 'Conferindo cartas finais...',
+            duration: _roundEndHold.duration,
+            holdSeq: _roundEndHold.holdSeq,
+            accentColor: const Color(0xFFF5B700),
+            onDismiss: _roundEndHold.clearNow,
+          ),
+        ),
+      );
+    }
 
     final mainPanel = _buildPhasePanel(
       context,
@@ -729,25 +756,10 @@ class _Flip7GameScreenState extends State<Flip7GameScreen> {
     final roundPts = player.computeRoundScore();
     final isDealer = state.dealerPlayer?.id == player.id;
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(
-          color: isTurn
-              ? const Color(0xFF4ADE80)
-              : (isSelf
-                  ? const Color(0xFFF5B700).withValues(alpha: 0.7)
-                  : NoirTheme.border),
-          width: isTurn ? 2.0 : (isSelf ? 1.5 : 1.0),
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(11),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+    final cardContent = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
               children: [
                 AnimatedMicIcon(
                   isMuted: player.isMuted,
@@ -849,7 +861,34 @@ class _Flip7GameScreenState extends State<Flip7GameScreen> {
                 cardWidth: isSelf ? 72 : 58,
               ),
           ],
+        );
+
+    if (isSelf) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: ThemedPlayerHandTray(
+          identity: GameVisualIdentity.flip7,
+          isActiveTurn: isTurn,
+          highlightColor: const Color(0xFF4ADE80),
+          roundedCard: true,
+          padding: const EdgeInsets.all(12),
+          child: cardContent,
         ),
+      );
+    }
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: isTurn ? const Color(0xFF4ADE80) : const Color(0xFF8F742C),
+          width: isTurn ? 2.0 : 1.1,
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(11),
+        child: cardContent,
       ),
     );
   }

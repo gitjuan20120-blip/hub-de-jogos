@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/voice/voice_widgets.dart';
+import '../../../../core/widgets/card_clear_delay.dart';
 import '../../../../core/widgets/card_draw_widgets.dart';
 import '../../data/fishing_catalog.dart';
 import '../../models/fishing_models.dart';
@@ -28,6 +29,8 @@ class _FishingGameScreenState extends State<FishingGameScreen> {
   final ScrollController _handScrollController = ScrollController();
   final ScrollController _opponentsScrollController = ScrollController();
   final CardDrawAnimationController _drawAnim = CardDrawAnimationController();
+  final CardClearHoldController<FishingTrick> _trickClearHold =
+      CardClearHoldController<FishingTrick>();
   final GlobalKey _stackKey = GlobalKey();
   final GlobalKey _oceanDeckKey = GlobalKey();
   final GlobalKey _boatDeckKey = GlobalKey();
@@ -35,10 +38,12 @@ class _FishingGameScreenState extends State<FishingGameScreen> {
   final GlobalKey _handKey = GlobalKey();
   int _lastTrickNum = -1;
   int _lastTrickPlayCount = 0;
+  int _lastCompletedTrickSeq = 0;
 
   @override
   void initState() {
     super.initState();
+    _lastCompletedTrickSeq = widget.controller.state?.completedTrickSeq ?? 0;
     widget.controller.addListener(_onChanged);
   }
 
@@ -48,6 +53,7 @@ class _FishingGameScreenState extends State<FishingGameScreen> {
     _handScrollController.dispose();
     _opponentsScrollController.dispose();
     _drawAnim.dispose();
+    _trickClearHold.dispose();
     super.dispose();
   }
 
@@ -107,6 +113,43 @@ class _FishingGameScreenState extends State<FishingGameScreen> {
       widget.controller.clearError();
     }
 
+    // Quando uma vaza termina, mantém TODAS as cartas (inclusive a última jogada!) visíveis na mesa por 2,4s antes de limpar
+    if (state != null &&
+        state.completedTrickSeq > _lastCompletedTrickSeq &&
+        state.lastCompletedTrick != null) {
+      _lastCompletedTrickSeq = state.completedTrickSeq;
+      final completed = state.lastCompletedTrick!;
+      final winnerName =
+          state.playerById(completed.resolvedWinnerId)?.name ?? 'Vencedor';
+      final caption = state.lastCompletedTrickSummary ??
+          'Vaza #${completed.trickNumber} concluída • $winnerName levou!';
+      _trickClearHold.hold(
+        completed,
+        caption: caption,
+        duration: const Duration(milliseconds: 2400),
+      );
+      if (completed.plays.isNotEmpty) {
+        final lastPlay = completed.plays.last;
+        final actorName =
+            state.playerById(lastPlay.playerId)?.name ?? 'Jogador';
+        final isSelf = lastPlay.playerId == widget.controller.selfId;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _drawAnim.triggerFlight(
+            fromKey: isSelf ? _handKey : null,
+            toKey: _trickTableKey,
+            stackKey: _stackKey,
+            cardBackAsset: lastPlay.card.assetPath,
+            accentColor: fishingSuitColor(lastPlay.card.suit),
+            actorLabel: '$actorName fechou a vaza!',
+            fallbackStartFraction:
+                isSelf ? const Offset(0.5, 0.85) : const Offset(0.5, 0.16),
+            fallbackEndFraction: const Offset(0.45, 0.45),
+          );
+        });
+      }
+    }
+
     // Dispara animação de carta jogada voando para o centro da vaza com o nome de quem jogou!
     final trick = state?.currentTrick;
     if (state != null && trick != null) {
@@ -115,6 +158,9 @@ class _FishingGameScreenState extends State<FishingGameScreen> {
         _lastTrickPlayCount = 0;
       }
       if (trick.plays.length > _lastTrickPlayCount) {
+        if (_trickClearHold.isHolding) {
+          _trickClearHold.clearNow();
+        }
         final latest = trick.plays.last;
         _lastTrickPlayCount = trick.plays.length;
         final actorName = state.playerById(latest.playerId)?.name ?? 'Jogador';
@@ -165,7 +211,7 @@ class _FishingGameScreenState extends State<FishingGameScreen> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: widget.controller,
+      listenable: Listenable.merge([widget.controller, _trickClearHold]),
       builder: (context, _) {
         final state = widget.controller.state;
         final self = widget.controller.selfPlayer;
@@ -343,7 +389,8 @@ class _FishingGameScreenState extends State<FishingGameScreen> {
                             _buildDeckStatusRow(context, state, self),
                             const SizedBox(height: 10),
 
-                            if (state.phase == FishingPhase.gameOver)
+                            if (state.phase == FishingPhase.gameOver &&
+                                !_trickClearHold.isHolding)
                               _buildGameOverCard(state)
                             else
                               _buildTableWithSideDecks(
@@ -358,22 +405,15 @@ class _FishingGameScreenState extends State<FishingGameScreen> {
                       ),
                     ),
 
-                    // Sua mão na parte inferior (rolagem horizontal invisível por clique/toque e arrasto)
+                    // Sua mão na parte inferior (caixa personalizada náutica exclusiva das cartas do jogador)
                     if (state.phase != FishingPhase.gameOver)
-                      Container(
+                      ThemedPlayerHandTray(
                         key: _handKey,
+                        identity: GameVisualIdentity.fishing,
+                        isActiveTurn:
+                            isMyTrickTurn || isMyPassCard || isMyZeroChoice,
+                        highlightColor: const Color(0xFF4ADE80),
                         padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF0C121C),
-                          border: Border(
-                            top: BorderSide(
-                              color: (isMyTrickTurn || isMyPassCard)
-                                  ? const Color(0xFF4ADE80)
-                                  : NoirTheme.border,
-                              width: (isMyTrickTurn || isMyPassCard) ? 2.0 : 1.0,
-                            ),
-                          ),
-                        ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
@@ -537,25 +577,17 @@ class _FishingGameScreenState extends State<FishingGameScreen> {
         ? '★' * state.nextOceanStarTier!
         : null;
 
-    final decksPanel = Card(
-      color: const Color(0xFF0E1824),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(
-          color: (canDrawBoat || canDrawOcean)
-              ? const Color(0xFF4ADE80)
-              : const Color(0xFF1995AD).withValues(alpha: 0.45),
-          width: (canDrawBoat || canDrawOcean) ? 2.0 : 1.1,
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-        child: Wrap(
-          spacing: 12,
-          runSpacing: 10,
-          alignment: WrapAlignment.center,
-          children: [
-            StackedDrawDeckWidget(
+    // Baralhos do Oceano e do Barco apoiados diretamente sobre a mesa (sem caixa retangular em volta)
+    final decksPanel = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      child: Wrap(
+        spacing: 14,
+        runSpacing: 10,
+        alignment: WrapAlignment.center,
+        children: [
+          TabletopCardShadow(
+            glowColor: canDrawOcean ? const Color(0xFF38BDF8) : null,
+            child: StackedDrawDeckWidget(
               key: _oceanDeckKey,
               title: 'Oceano',
               cardCount: state.oceanStackCount,
@@ -564,11 +596,14 @@ class _FishingGameScreenState extends State<FishingGameScreen> {
               canDraw: canDrawOcean,
               actionLabel: 'COMPRAR +$oceanQty',
               badgeText: starBadge,
-              width: 74,
+              width: 76,
               aspectRatio: 0.65,
               onTap: canDrawOcean ? () => _onClickOceanDeck(oceanQty) : null,
             ),
-            StackedDrawDeckWidget(
+          ),
+          TabletopCardShadow(
+            glowColor: canDrawBoat ? const Color(0xFF4ADE80) : null,
+            child: StackedDrawDeckWidget(
               key: _boatDeckKey,
               title: 'Seu Barco',
               cardCount: self.stockCount,
@@ -576,30 +611,41 @@ class _FishingGameScreenState extends State<FishingGameScreen> {
               accentColor: const Color(0xFF4ADE80),
               canDraw: canDrawBoat,
               actionLabel: 'COMPRAR +$boatQty',
-              width: 74,
+              width: 76,
               aspectRatio: 0.65,
               onTap: canDrawBoat ? () => _onClickBoatDeck(boatQty) : null,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
 
+    final holdingCompletedTrick = _trickClearHold.heldValue;
     final mainBoard = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (isMyCallColor)
-          _buildCallColorPicker()
-        else if (state.phase == FishingPhase.passCardLeft)
-          _buildPassCardBanner(state, self)
-        else if (state.phase == FishingPhase.refillHands)
-          _buildRefillStatusCard(state, self),
-        if (state.phase != FishingPhase.refillHands)
+        if (holdingCompletedTrick != null)
           _buildTrickTable(
             context,
             state,
-            isMyZeroChoice: isMyZeroChoice,
-          ),
+            isMyZeroChoice: false,
+            overrideTrick: holdingCompletedTrick,
+            isCompletedPreview: true,
+          )
+        else ...[
+          if (isMyCallColor)
+            _buildCallColorPicker()
+          else if (state.phase == FishingPhase.passCardLeft)
+            _buildPassCardBanner(state, self)
+          else if (state.phase == FishingPhase.refillHands)
+            _buildRefillStatusCard(state, self),
+          if (state.phase != FishingPhase.refillHands)
+            _buildTrickTable(
+              context,
+              state,
+              isMyZeroChoice: isMyZeroChoice,
+            ),
+        ],
       ],
     );
 
@@ -808,15 +854,17 @@ class _FishingGameScreenState extends State<FishingGameScreen> {
     BuildContext context,
     FishingState state, {
     required bool isMyZeroChoice,
+    FishingTrick? overrideTrick,
+    bool isCompletedPreview = false,
   }) {
-    final trick = state.currentTrick;
+    final trick = overrideTrick ?? state.currentTrick;
     if (trick == null) return const SizedBox.shrink();
 
     final effectiveLed = trick.effectiveLedColor;
     final ledUiColor = effectiveLed != null
         ? fishingSuitColor(effectiveLed)
-        : const Color(0xFF1995AD);
-    final activeZero = trick.activeZeroChoicePlay;
+        : const Color(0xFF38BDF8);
+    final activeZero = isCompletedPreview ? null : trick.activeZeroChoicePlay;
     final selectableZeroIds = isMyZeroChoice && activeZero != null
         ? trick.remainingCards
             .where((c) => c.id != activeZero.card.id)
@@ -824,21 +872,23 @@ class _FishingGameScreenState extends State<FishingGameScreen> {
             .toSet()
         : <String>{};
 
-    return Card(
+    // Cartas da vaza apoiadas diretamente sobre a mesa oceânica (sem caixa retangular pesada)
+    return Padding(
       key: _trickTableKey,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: isMyZeroChoice
-              ? NoirTheme.badgeGold
-              : ledUiColor.withValues(alpha: 0.7),
-          width: isMyZeroChoice ? 2.2 : 1.4,
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          children: [
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+      child: Column(
+        children: [
+          if (isCompletedPreview && _trickClearHold.caption != null) ...[
+            CardClearHoldPill(
+              identity: GameVisualIdentity.fishing,
+              caption: _trickClearHold.caption!,
+              duration: _trickClearHold.duration,
+              holdSeq: _trickClearHold.holdSeq,
+              accentColor: NoirTheme.badgeGold,
+              onDismiss: _trickClearHold.clearNow,
+            ),
+            const SizedBox(height: 10),
+          ] else
             Wrap(
               spacing: 8,
               runSpacing: 6,
@@ -856,89 +906,107 @@ class _FishingGameScreenState extends State<FishingGameScreen> {
                     ledUiColor,
                   )
                 else
-                  _tagChip('Livre para abrir', NoirTheme.textSecondary),
+                  _tagChip('Livre para abrir', const Color(0xFFA7CBD9)),
                 if (trick.modifiersForThisTrick.lowestWins)
                   _tagChip('MENOR CARTA VENCE!', NoirTheme.badgeGold),
               ],
             ),
-            if (isMyZeroChoice) ...[
-              const SizedBox(height: 10),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                decoration: BoxDecoration(
-                  color: NoirTheme.badgeGold.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: NoirTheme.badgeGold),
-                ),
-                child: const Text(
-                  'SUA CARTA 0! Toque em 1 carta destacada abaixo para levá-la ao seu Pescador:',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w900,
-                    color: NoirTheme.badgeGold,
-                  ),
+          if (isMyZeroChoice) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: NoirTheme.badgeGold.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: NoirTheme.badgeGold),
+              ),
+              child: const Text(
+                'SUA CARTA 0! Toque em 1 carta destacada abaixo para levá-la ao seu Pescador:',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w900,
+                  color: NoirTheme.badgeGold,
                 ),
               ),
-            ],
-            const SizedBox(height: 14),
-            if (trick.plays.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 22),
-                child: Text(
-                  'Aguardando ${state.playerById(trick.leadPlayerId)?.name ?? "..."} abrir a vaza...',
-                  style: const TextStyle(
-                    color: NoirTheme.textSecondary,
-                    fontSize: 13,
-                  ),
-                ),
-              )
-            else
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                alignment: WrapAlignment.center,
-                children: [
-                  for (int pIdx = 0; pIdx < trick.plays.length; pIdx++)
-                    Builder(builder: (_) {
-                      final play = trick.plays[pIdx];
-                      final ownerName =
-                          state.playerById(play.playerId)?.name ?? '?';
-                      final stillOnTable =
-                          state.phase == FishingPhase.trickPlay ||
-                              trick.remainingCards
-                                  .any((c) => c.id == play.card.id);
-                      final canPickForZero =
-                          selectableZeroIds.contains(play.card.id);
-                      final tableCards =
-                          trick.plays.map((e) => e.card).toList();
-                      void openTableZoom() {
-                        FishingZoomModal.showSwipeable(
-                          context,
-                          cards: tableCards,
-                          initialIndex: pIdx,
-                          actionLabelFor: (c, _) =>
-                              selectableZeroIds.contains(c.id)
-                                  ? 'Capturar para o Pescador'
-                                  : null,
-                          onActionFor: (c, _) =>
-                              selectableZeroIds.contains(c.id)
-                                  ? () => widget.controller
-                                      .chooseZeroCapture(c.id)
-                                  : null,
-                        );
-                      }
+            ),
+          ],
+          const SizedBox(height: 14),
+          if (trick.plays.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 22),
+              child: TabletopFloatingLabel(
+                icon: Icons.sailing_rounded,
+                text:
+                    'Aguardando ${state.playerById(trick.leadPlayerId)?.name ?? "..."} abrir a vaza...',
+                color: const Color(0xFFA7CBD9),
+              ),
+            )
+          else
+            Wrap(
+              spacing: 14,
+              runSpacing: 14,
+              alignment: WrapAlignment.center,
+              children: [
+                for (int pIdx = 0; pIdx < trick.plays.length; pIdx++)
+                  Builder(builder: (_) {
+                    final play = trick.plays[pIdx];
+                    final ownerName =
+                        state.playerById(play.playerId)?.name ?? '?';
+                    final isWinnerCard = isCompletedPreview &&
+                        trick.resolvedWinnerId == play.playerId;
+                    final stillOnTable = isCompletedPreview ||
+                        state.phase == FishingPhase.trickPlay ||
+                        trick.remainingCards.any((c) => c.id == play.card.id);
+                    final canPickForZero =
+                        selectableZeroIds.contains(play.card.id);
+                    final tableCards = trick.plays.map((e) => e.card).toList();
+                    void openTableZoom() {
+                      FishingZoomModal.showSwipeable(
+                        context,
+                        cards: tableCards,
+                        initialIndex: pIdx,
+                        actionLabelFor: (c, _) =>
+                            selectableZeroIds.contains(c.id)
+                                ? 'Capturar para o Pescador'
+                                : null,
+                        onActionFor: (c, _) =>
+                            selectableZeroIds.contains(c.id)
+                                ? () =>
+                                    widget.controller.chooseZeroCapture(c.id)
+                                : null,
+                      );
+                    }
 
-                      return Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          SizedBox(
-                            width: 88,
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (isWinnerCard)
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 4),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 7, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: NoirTheme.badgeGold,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: const Text(
+                              '🏆 VENCEU',
+                              style: TextStyle(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w900,
+                                color: Colors.black,
+                              ),
+                            ),
+                          ),
+                        TabletopCardShadow(
+                          glowColor: isWinnerCard ? NoirTheme.badgeGold : null,
+                          child: SizedBox(
+                            width: 90,
                             child: FishingCardWidget(
                               card: play.card,
-                              playable: canPickForZero,
-                              highlighted: canPickForZero,
+                              playable: canPickForZero || isWinnerCard,
+                              highlighted: canPickForZero || isWinnerCard,
                               dimmed: !stillOnTable ||
                                   (isMyZeroChoice && !canPickForZero),
                               onTap: canPickForZero
@@ -948,30 +1016,35 @@ class _FishingGameScreenState extends State<FishingGameScreen> {
                               onZoomTap: openTableZoom,
                             ),
                           ),
-                          const SizedBox(height: 4),
-                          SizedBox(
-                            width: 90,
-                            child: Text(
-                              stillOnTable ? ownerName : '$ownerName (pega)',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: canPickForZero
-                                    ? NoirTheme.badgeGold
-                                    : NoirTheme.textSecondary,
-                              ),
+                        ),
+                        const SizedBox(height: 5),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.45),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            stillOnTable ? ownerName : '$ownerName (pega)',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              color: isWinnerCard || canPickForZero
+                                  ? NoirTheme.badgeGold
+                                  : const Color(0xFFE2F1F8),
                             ),
                           ),
-                        ],
-                      );
-                    }),
-                ],
-              ),
-          ],
-        ),
+                        ),
+                      ],
+                    );
+                  }),
+              ],
+            ),
+        ],
       ),
     );
   }

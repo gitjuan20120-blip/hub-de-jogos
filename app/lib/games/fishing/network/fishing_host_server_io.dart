@@ -20,6 +20,7 @@ class _IoFishingHostServer implements FishingHostServer {
   RawDatagramSocket? _udpSocket;
   Timer? _beaconTimer;
   Timer? _botTimer;
+  DateTime? _botHoldUntil;
 
   FishingState? _state;
 
@@ -440,15 +441,26 @@ class _IoFishingHostServer implements FishingHostServer {
       return;
     }
 
+    final prevCompletedSeq = _state?.completedTrickSeq ?? 0;
     _state = res.state;
+    if (_state!.completedTrickSeq > prevCompletedSeq) {
+      _botHoldUntil = DateTime.now().add(const Duration(milliseconds: 2400));
+    }
     _broadcastState();
   }
 
   void _tickBots() {
     if (_state == null) return;
+    if (_botHoldUntil != null && DateTime.now().isBefore(_botHoldUntil!)) {
+      return;
+    }
+    final prevCompletedSeq = _state!.completedTrickSeq;
     final stepped = _engine.stepBotIfNeeded(_state!);
     if (stepped != null) {
       _state = stepped;
+      if (stepped.completedTrickSeq > prevCompletedSeq) {
+        _botHoldUntil = DateTime.now().add(const Duration(milliseconds: 2400));
+      }
       _broadcastState();
     }
   }

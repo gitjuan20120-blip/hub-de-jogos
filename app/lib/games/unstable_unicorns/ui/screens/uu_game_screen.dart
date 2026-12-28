@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/game_atmosphere.dart';
 import '../../../../core/theme/noir_theme.dart';
 import '../../../../core/voice/voice_widgets.dart';
+import '../../../../core/widgets/card_clear_delay.dart';
 import '../../../../core/widgets/card_draw_widgets.dart';
 import '../../data/uu_catalog.dart';
 import '../../models/uu_models.dart';
@@ -25,6 +26,8 @@ class _UuGameScreenState extends State<UuGameScreen>
     with SingleTickerProviderStateMixin {
   final ScrollController _handScrollCtrl = ScrollController();
   final CardDrawAnimationController _flightCtrl = CardDrawAnimationController();
+  final CardClearHoldController<List<UuCard>> _resolvedPlayHold =
+      CardClearHoldController<List<UuCard>>();
   final GlobalKey _stackKey = GlobalKey();
   final GlobalKey _discardKey = GlobalKey();
   final GlobalKey _ownStableKey = GlobalKey();
@@ -35,6 +38,7 @@ class _UuGameScreenState extends State<UuGameScreen>
   int _lastDiscardCount = 0;
   String? _lastNeighCardId;
   int _lastNeighLen = 0;
+  List<UuCard> _lastNeighStackCards = const [];
   String? _lastPlayedActor;
   String? _lastPlayedVerb;
   UuCard? _lastPlayedCard;
@@ -59,6 +63,7 @@ class _UuGameScreenState extends State<UuGameScreen>
     widget.controller.removeListener(_onStateChanged);
     _drawAnimCtrl.dispose();
     _flightCtrl.dispose();
+    _resolvedPlayHold.dispose();
     _handScrollCtrl.dispose();
     super.dispose();
   }
@@ -73,6 +78,10 @@ class _UuGameScreenState extends State<UuGameScreen>
     // Dispara voo direcional quando uma carta entra na janela de Neigh (jogada!) ou recebe Neigh
     final ns = s?.neighStack;
     if (s != null && ns != null) {
+      _lastNeighStackCards = [
+        ns.pendingPlay.card,
+        ...ns.neighCards.map((e) => e.card),
+      ];
       if (ns.pendingPlay.card.id != _lastNeighCardId) {
         _lastNeighCardId = ns.pendingPlay.card.id;
         _lastNeighLen = ns.neighCards.length;
@@ -126,6 +135,20 @@ class _UuGameScreenState extends State<UuGameScreen>
         });
       }
     } else {
+      if (s != null &&
+          _lastNeighCardId != null &&
+          _lastNeighStackCards.isNotEmpty) {
+        final wasCancelled = _lastNeighLen.isOdd;
+        final lead = _lastNeighStackCards.first;
+        _resolvedPlayHold.hold(
+          List<UuCard>.from(_lastNeighStackCards),
+          caption: wasCancelled
+              ? 'NEIGH! ${lead.name} foi cancelada e foi ao Descarte!'
+              : '${_lastPlayedActor ?? "Jogador"} resolveu ${lead.name}!',
+          duration: const Duration(milliseconds: 2200),
+        );
+        _lastNeighStackCards = const [];
+      }
       _lastNeighCardId = null;
       _lastNeighLen = 0;
     }
@@ -447,7 +470,7 @@ class _UuGameScreenState extends State<UuGameScreen>
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: widget.controller,
+      listenable: Listenable.merge([widget.controller, _resolvedPlayHold]),
       builder: (context, _) {
         final state = widget.controller.state;
         final me = widget.controller.selfPlayer;
@@ -570,62 +593,98 @@ class _UuGameScreenState extends State<UuGameScreen>
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            // Área de Baralhos com compra interativa ao lado
-                            Container(
+                            // Baralhos (Principal, Descarte, Berçário) apoiados diretamente sobre o prado encantado (sem caixa pesada)
+                            Padding(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 10),
-                              decoration: BoxDecoration(
-                                color: NoirTheme.surface,
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: mustDrawNow
-                                      ? uuGold
-                                      : NoirTheme.border,
-                                  width: mustDrawNow ? 1.8 : 1,
-                                ),
-                              ),
+                                  horizontal: 6, vertical: 8),
                               child: Row(
                                 mainAxisAlignment:
                                     MainAxisAlignment.spaceEvenly,
                                 children: [
-                                  UuDeckPileWidget(
-                                    key: const Key('uu_draw_deck_pile'),
-                                    label: mustDrawNow
-                                        ? 'COMPRAR!'
-                                        : (canDrawAsAction
-                                            ? 'Comprar (Ação)'
-                                            : 'Baralho'),
-                                    count: state.effectiveDrawDeckCount,
-                                    highlightDraw: mustDrawNow,
-                                    onTap: (mustDrawNow || canDrawAsAction)
-                                        ? widget.controller.drawCard
-                                        : null,
+                                  TabletopCardShadow(
+                                    glowColor: mustDrawNow ? uuGold : null,
+                                    child: UuDeckPileWidget(
+                                      key: const Key('uu_draw_deck_pile'),
+                                      label: mustDrawNow
+                                          ? 'COMPRAR!'
+                                          : (canDrawAsAction
+                                              ? 'Comprar (Ação)'
+                                              : 'Baralho'),
+                                      count: state.effectiveDrawDeckCount,
+                                      highlightDraw: mustDrawNow,
+                                      onTap: (mustDrawNow || canDrawAsAction)
+                                          ? widget.controller.drawCard
+                                          : null,
+                                    ),
                                   ),
-                                  UuDeckPileWidget(
-                                    key: _discardKey,
-                                    label: 'Descarte',
-                                    count: state.discardPile.length,
-                                    assetPath: state.discardPile.isNotEmpty
-                                        ? state.discardPile.last.assetPath
-                                        : UuCatalog.cardBackPath,
-                                    onTap: () =>
-                                        _showDiscardPile(state.discardPile),
+                                  TabletopCardShadow(
+                                    child: UuDeckPileWidget(
+                                      key: _discardKey,
+                                      label: 'Descarte',
+                                      count: state.discardPile.length,
+                                      assetPath: state.discardPile.isNotEmpty
+                                          ? state.discardPile.last.assetPath
+                                          : UuCatalog.cardBackPath,
+                                      onTap: () =>
+                                          _showDiscardPile(state.discardPile),
+                                    ),
                                   ),
-                                  UuDeckPileWidget(
-                                    label: 'Berçário',
-                                    count: state.nurseryDeck.length,
-                                    assetPath: state.nurseryDeck.isNotEmpty
-                                        ? state.nurseryDeck.first.assetPath
-                                        : UuCatalog.cardBackPath,
-                                    onTap: state.nurseryDeck.isNotEmpty
-                                        ? () => showUuSwipeableCardZoom(
-                                            context,
-                                            cards: state.nurseryDeck)
-                                        : null,
+                                  TabletopCardShadow(
+                                    child: UuDeckPileWidget(
+                                      label: 'Berçário',
+                                      count: state.nurseryDeck.length,
+                                      assetPath: state.nurseryDeck.isNotEmpty
+                                          ? state.nurseryDeck.first.assetPath
+                                          : UuCatalog.cardBackPath,
+                                      onTap: state.nurseryDeck.isNotEmpty
+                                          ? () => showUuSwipeableCardZoom(
+                                              context,
+                                              cards: state.nurseryDeck)
+                                          : null,
+                                    ),
                                   ),
                                 ],
                               ),
                             ),
+
+                            // Delay de 2,2s para visualizar a pilha de cartas resolvida/cancelada antes de desaparecer
+                            if (_resolvedPlayHold.isHolding &&
+                                _resolvedPlayHold.heldValue != null &&
+                                state.phase != UuPhase.neighWindow) ...[
+                              Center(
+                                child: Column(
+                                  children: [
+                                    CardClearHoldPill(
+                                      identity:
+                                          GameVisualIdentity.unstableUnicorns,
+                                      caption: _resolvedPlayHold.caption ??
+                                          'Jogada resolvida',
+                                      duration: _resolvedPlayHold.duration,
+                                      holdSeq: _resolvedPlayHold.holdSeq,
+                                      accentColor: uuGold,
+                                      onDismiss: _resolvedPlayHold.clearNow,
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Wrap(
+                                      spacing: 8,
+                                      alignment: WrapAlignment.center,
+                                      children: _resolvedPlayHold.heldValue!
+                                          .map((c) => TabletopCardShadow(
+                                                child: UuCardWidget(
+                                                  card: c,
+                                                  width: 66,
+                                                  height: 92,
+                                                  onTap: () => showUuCardZoom(
+                                                      context, c),
+                                                ),
+                                              ))
+                                          .toList(),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                            ],
 
                             if (_lastPlayedCard != null &&
                                 _lastPlayedActor != null) ...[
@@ -1252,17 +1311,13 @@ class _UuGameScreenState extends State<UuGameScreen>
 
   Widget _buildOwnStablePanel(UuState state, UuPlayer me) {
     final all = me.allStableCards;
-    return Container(
+    return ThemedPlayerHandTray(
       key: _ownStableKey,
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: NoirTheme.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: widget.controller.isMyTurn ? uuAccent : NoirTheme.border,
-          width: widget.controller.isMyTurn ? 1.8 : 1,
-        ),
-      ),
+      identity: GameVisualIdentity.unstableUnicorns,
+      isActiveTurn: widget.controller.isMyTurn,
+      highlightColor: uuAccent,
+      roundedCard: true,
+      padding: const EdgeInsets.all(11),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1330,13 +1385,12 @@ class _UuGameScreenState extends State<UuGameScreen>
   Widget _buildOwnHandBar(UuState state, UuPlayer me) {
     final canAct = widget.controller.isMyActionPhase;
 
-    return Container(
+    return ThemedPlayerHandTray(
       key: _handKey,
-      padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
-      decoration: const BoxDecoration(
-        color: Color(0xFF0E0E15),
-        border: Border(top: BorderSide(color: NoirTheme.border)),
-      ),
+      identity: GameVisualIdentity.unstableUnicorns,
+      isActiveTurn: canAct,
+      highlightColor: uuAccent,
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
